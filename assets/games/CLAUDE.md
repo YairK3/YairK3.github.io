@@ -30,6 +30,7 @@ utils, data (TOOLS / UPG / AUTO), state (`S` save object, derived stats, `HOOK` 
 - `window.__g`, `__gA` … `__gF` are debug handles for testing in the browser console.
 
 ## History and docs
-- Git history is the change log; don't keep a separate log file. Use `git log -- assets/games/` to see what changed before.
+- Git history is the full record of code changes. Use `git log -- assets/games/` to see what changed before.
+- `CHANGELOG.md` is the short, readable summary. With any change a player would notice (new feature, tool, module, balance or save change) or a structural code change, add one line under today's date heading (`## YYYY-MM-DD`, newest first; create the heading if missing) in the same commit. Start the line with `New:`, `Changed:`, `Fixed:`, `Removed:` or `Code:`. Skip tiny tweaks and internal refactors nobody would notice.
 - Write commit messages that say what changed in the game and where, e.g. "Add weather module: rain, fog, thunder; writes ENV". Avoid vague messages like "update game".
 - Keep this file describing the current state. When a change affects the file layout, a module's role, or a rule, update this file in the same commit. Don't add history here.

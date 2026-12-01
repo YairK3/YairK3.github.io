@@ -7,3 +7,4 @@ header_pages:
   - projects.md
 exclude:
   - assets/games/CLAUDE.md
+  - assets/games/CHANGELOG.md
