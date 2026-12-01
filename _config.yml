@@ -1,0 +1,5 @@
+title: My Personal Site
+theme: minima
+header_pages:
+  - about.md
+  - projects.md
