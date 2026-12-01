@@ -30,8 +30,9 @@ function update(dt){
  if(keys.KeyW){mx+=f[0];mz+=f[1];}if(keys.KeyS){mx-=f[0];mz-=f[1];}if(keys.KeyD){mx+=rt[0];mz+=rt[1];}if(keys.KeyA){mx-=rt[0];mz-=rt[1];}
  const ml=Math.hypot(mx,mz);if(ml>0){mx/=ml;mz/=ml;}
  const sprint=(keys.ShiftLeft||keys.ShiftRight)&&ml>0?1.5:1;const sp=speedOf()*sprint;const k=1-Math.exp(-dt*(P.onGround?10:3));P.vx=lerp(P.vx,mx*sp,k);P.vz=lerp(P.vz,mz*sp,k);
+ if(DEV.fly&&DEV.flyStep)DEV.flyStep(dt);else{
  movePlayer(P.vx*dt,P.vz*dt,S.tool==='sweeper'?1.15:P_R);P.spd=Math.hypot(P.vx,P.vz);
- const gh=groundAt(P.x,P.z,S.tool==='sweeper'?0:P_R,P.y);P.vy-=15*dt;P.y+=P.vy*dt;if(P.y<=gh){if(!P.onGround&&P.vy<-3)sfx.step();P.y=gh;P.vy=0;P.onGround=true;}else if(P.y-gh>.02&&P.vy<0)P.onGround=false;if(P.onGround&&P.y<gh+.2)P.y=lerp(P.y,gh,Math.min(1,dt*20));
+ const gh=groundAt(P.x,P.z,S.tool==='sweeper'?0:P_R,P.y);P.vy-=15*dt;P.y+=P.vy*dt;if(P.y<=gh){if(!P.onGround&&P.vy<-3)sfx.step();P.y=gh;P.vy=0;P.onGround=true;}else if(P.y-gh>.02&&P.vy<0)P.onGround=false;if(P.onGround&&P.y<gh+.2)P.y=lerp(P.y,gh,Math.min(1,dt*20));}
  if(P.onGround&&P.spd>.5){P.walk+=P.spd*dt;const ph=Math.floor(P.walk/1.6);if(ph!==stepPhase){stepPhase=ph;if(S.tool!=='sweeper')sfx.step();}}
  // click to clean
  cdT=Math.max(0,cdT-dt);passT=Math.max(0,passT-dt);
@@ -45,7 +46,8 @@ function update(dt){
    if(!S.firstSell){S.firstSell=1;toast('💰 Nice! Press E to open the shop and buy a better tool');}}}
  else P.sellT=0;
  dumpLinger=Math.max(0,dumpLinger-dt);dumping=inZone&&(bag.n>0||dumpLinger>0);if(bag.n===0&&dumpLinger<=0)dumpStarted=false;
- if(lv('autosell')&&bag.n>=cap()&&!inZone){autoT+=dt;if(autoT>.7){autoT=0;const v=bag.val*.75*sellMult();addCoins(v);ftext(P.x+f[0]*2.5,P.y+1.6,P.z+f[1]*2.5,'📦 Shipped +'+fmt(v),'#ffe066',22,1.4);for(let q=0;q<14;q++)shipFly();coinFly(P.x+f[0]*2,P.y+1.4,P.z+f[1]*2,8);sfx.whoosh();bag.n=0;bag.val=0;}}
+ if(S.shipT>0)S.shipT=Math.max(0,S.shipT-dt);
+ if(lv('autosell')&&bag.n>=cap()&&!inZone&&S.shipT<=0){autoT+=dt;if(autoT>.7){autoT=0;S.shipT=shipCd(lv('autosell'));const v=bag.val*shipVal(lv('autosell'))*sellMult();addCoins(v);ftext(P.x+f[0]*2.5,P.y+1.6,P.z+f[1]*2.5,'📦 Shipped +'+fmt(v),'#ffe066',22,1.4);for(let q=0;q<14;q++)shipFly();coinFly(P.x+f[0]*2,P.y+1.4,P.z+f[1]*2,8);sfx.whoosh();bag.n=0;bag.val=0;}}
  // flying trash
  for(let q=flying.length-1;q>=0;q--){const fl=flying[q];if(fl.delay>0){fl.delay-=dt;continue;}
   const tg=fl.seq[fl.k](),last=fl.k===fl.seq.length-1;

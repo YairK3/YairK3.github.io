@@ -1,10 +1,11 @@
 /* ===================== state ===================== */
 const HOOK={update:[],visuals:[],collect:[],pick:[],sell:[],key:[],mouse:[],buy:[],fx:[],hud:[],start:[],save:[]};
+const DEV={on:false,fly:false,money:false,flyStep:null};// developer mode (module H): free-roam flying and unlimited money
 const MODE={build:false};// shared input mode: true while placing conveyor belts (module G); tools and abilities stay idle
 const ENV={wet:0,dark:0,fog:1,storm:0};// shared environment state: weather writes it, the realism module reacts to it
 function fire(n,a,b,c,d,e,f){const h=HOOK[n];let r=false;for(let k=0;k<h.length;k++)if(h[k](a,b,c,d,e,f))r=true;return r;}
 const KEY='cleanTheCityFPS_v2';
-const DEF={coins:0,total:0,tool:'hands',owned:{hands:1},tl:{},L:{},fc:0,px:70,pz:86,yaw:0,rate:0,irate:0,t:0,firstSell:0,mute:0,bagN:0,bagV:0,sens:1,q:'auto',ms:0,items:0,play:0,won:0};
+const DEF={coins:0,total:0,tool:'hands',owned:{hands:1},tl:{},L:{},fc:0,px:70,pz:86,yaw:0,rate:0,irate:0,t:0,firstSell:0,mute:0,bagN:0,bagV:0,sens:1,q:'auto',ms:0,items:0,play:0,won:0,shipT:0};
 let S=JSON.parse(JSON.stringify(DEF)),savedBits=null,offline=0;
 try{const raw=localStorage.getItem(KEY);if(raw){S=Object.assign(JSON.parse(JSON.stringify(DEF)),JSON.parse(raw));savedBits=localStorage.getItem(KEY+'_t');}}catch(e){}
 if(!TB[S.tool]||!S.owned[S.tool])S.tool='hands';
@@ -27,6 +28,8 @@ const sellMult=()=>1+.12*lv('sorter');
 const goldChance=()=>.01+.005*lv('luck');
 const comboCap=()=>30+8*lv('combo');
 const zoneR=()=>8.5+lv('magnet');
+const shipVal=l=>Math.min(.75,.25+.05*l);// Auto-Ship: share of the bag's value it pays (30% at level 1, 75% at 10)
+const shipCd=l=>Math.round(120*.8**Math.max(0,l-1));// ...and seconds between shipments (120s at level 1, 16s at 10)
 const frenzyDur=()=>8+2*lv('frenzy');
 const FNf=()=>fnAt(lv('fcharge'));
 const rMul=()=>1+.15*lv('rspd');

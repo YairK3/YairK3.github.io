@@ -38,6 +38,6 @@ const AUTO=[
  {id:'rspd',name:'Robot Motors',base:4000,gr:2.1,max:15,ic:'gear',need:robotNeed,eff:l=>`Robot speed +${l*15}% → +${(l+1)*15}%`},
  {id:'rarm',name:'Robot Arms',base:5000,gr:2.15,max:15,ic:'rarm',need:robotNeed,eff:l=>`Robot pickup speed +${l*20}% → +${(l+1)*20}%`},
  {id:'rcap',name:'Robot Storage',base:4500,gr:2.1,max:15,ic:'box',need:robotNeed,eff:l=>`Robot bag ${rcapAt(l)} → ${rcapAt(l+1)}`},
- {id:'autosell',name:'Auto-Ship',base:40000,gr:1,max:1,ic:'ship',eff:()=>`A full bag ships itself at 75% value`},
+ {id:'autosell',name:'Auto-Ship',base:12000,gr:1.9,max:10,ic:'ship',eff:l=>l?`A full bag ships at ${pctS(shipVal(l))} value every ${shipCd(l)}s → ${pctS(shipVal(l+1))}, every ${shipCd(l+1)}s`:`A full bag ships itself at ${pctS(shipVal(1))} value, once every ${shipCd(1)}s`},
  {id:'drones',name:'Sweeper Drone',base:80000,gr:2.6,max:8,ic:'drone',eff:l=>`Flies over everything, huge bag (${l} → ${l+1})`},
  {id:'trucks',name:'Garbage Truck',base:300000,gr:3.5,max:3,ic:'truck',eff:l=>`Patrols the streets, sells instantly (${l} → ${l+1})`}];

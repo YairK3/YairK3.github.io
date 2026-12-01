@@ -3,6 +3,11 @@
 Changes that matter to a player or to whoever works on the game next, newest first. One line per change. See [CLAUDE.md](CLAUDE.md) for how to add entries.
 
 ## 2026-12-01
+- Changed: Auto-Ship starts weak (30% value, once every 120 s) and has 10 upgrade levels, up to 75% value every 16 s.
+- Changed: the right-click ability is now Line Clean for every tool: it cleans a long strip straight ahead.
+- Changed: the Trash Magnet has a 90 s cooldown between throws.
+- Fixed: the clock pill shown while speeding up time no longer hides under the ability card.
+- New: developer mode, unlocked with a code in the pause menu: free-roam flying (V) and unlimited money.
 - New: conveyor belts (Robots tab: Conveyor Belts, Belt Motors). Press B to build, hold and drag to draw a path, R to rotate, right-click to remove. Empty your bag next to a belt and it rides to the Recycling Center to be sold.
 - New: jump onto cars, benches and dumpsters; you can reach car hoods and roofs.
 - Changed: smaller player hitbox, so you no longer get stuck between objects.

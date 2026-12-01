@@ -7,7 +7,7 @@
 <title>Clean the City</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2026-12-01c">
+<link rel="stylesheet" href="style.css?v=2026-12-01d">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -23,7 +23,7 @@
   <div id="toasts"></div>
   <div id="bagBox"><div class="pill" id="bagPill"><span>🎒</span><div class="bar"><i id="bagFill"></i></div><b id="bagTxt">0/30</b></div><div id="toolName">Bare Hands</div></div>
   <div id="frenzy"><div id="frenzyIn"><b>F</b>Frenzy</div></div>
-  <div id="a-left"><div id="a-mis"><div class="a-mh"><span>Missions</span><kbd>J</kbd><b id="a-mdn"></b></div><div id="a-ml"></div></div><div id="a-achs"></div></div><div id="a-log" class="hidden"></div><div id="a-top"><div id="a-ev" class="hidden"><div class="a-evi"></div><div class="a-evc"><b class="a-evt"></b><span class="a-evs"></span><div class="a-evb"><i></i></div></div><div class="a-evtm"></div></div><div id="a-dist" class="hidden"></div></div><div class="pill" id="b-sky"><span id="b-skyI">☀️</span><b id="b-skyT"></b><small id="b-skyL"></small></div><div id="c-right"><div class="c-card" id="c-ab"><div class="c-ic"><img id="c-abIc" alt=""></div><div class="c-mid"><div class="c-nm"><span id="c-abNm">Scoop</span><kbd>RMB</kbd></div><div class="c-bar"><i id="c-abFill"></i></div><div class="c-sub" id="c-abSub">Charges as you clean</div></div></div><div class="c-card hidden" id="c-gad"><div class="c-ic"><img id="c-gIc" alt=""><i id="c-gN">0</i></div><div class="c-mid"><div class="c-nm"><span id="c-gNm">Trash Magnet</span><kbd>G</kbd></div><div id="c-gRow"></div><div class="c-sub"><kbd>Q</kbd>switch gadget</div></div></div><div id="c-fx"></div></div><div id="c-hot"></div><div id="c-pw"></div><div id="c-shock"></div><div id="c-ptxt"><b>PERFECT!</b><span id="c-pts"></span></div>
+  <div id="a-left"><div id="a-mis"><div class="a-mh"><span>Missions</span><kbd>J</kbd><b id="a-mdn"></b></div><div id="a-ml"></div></div><div id="a-achs"></div></div><div id="a-log" class="hidden"></div><div id="a-top"><div id="a-ev" class="hidden"><div class="a-evi"></div><div class="a-evc"><b class="a-evt"></b><span class="a-evs"></span><div class="a-evb"><i></i></div></div><div class="a-evtm"></div></div><div id="a-dist" class="hidden"></div></div><div class="pill" id="b-sky"><span id="b-skyI">☀️</span><b id="b-skyT"></b><small id="b-skyL"></small></div><div id="c-right"><div class="c-card" id="c-ab"><div class="c-ic"><img id="c-abIc" alt=""></div><div class="c-mid"><div class="c-nm"><span id="c-abNm">Line Clean</span><kbd>RMB</kbd></div><div class="c-bar"><i id="c-abFill"></i></div><div class="c-sub" id="c-abSub">Charges as you clean</div></div></div><div class="c-card hidden" id="c-gad"><div class="c-ic"><img id="c-gIc" alt=""><i id="c-gN">0</i></div><div class="c-mid"><div class="c-nm"><span id="c-gNm">Trash Magnet</span><kbd>G</kbd></div><div id="c-gRow"></div><div class="c-sub"><kbd>Q</kbd>switch gadget</div></div></div><div id="c-fx"></div></div><div id="c-hot"></div><div id="c-pw"></div><div id="c-shock"></div><div id="c-ptxt"><b>PERFECT!</b><span id="c-pts"></span></div>
   <!--@@HUD_D@@--><!--@@HUD_E@@--><!--@@HUD_F@@--><div id="f-wx"><span id="f-wxI">☀️</span><b id="f-wxT"></b></div>
   <div id="keys"><kbd>Click</kbd>clean · <kbd>WASD</kbd>move · <kbd>Shift</kbd>sprint · <kbd>Space</kbd>jump<br><kbd>E</kbd>shop · <kbd>F</kbd>frenzy · <span id="rKey" class="hidden"><kbd>R</kbd>bus · </span><kbd>M</kbd>sound · <kbd>Esc</kbd>pause</div>
 </div>
@@ -77,7 +77,7 @@ const loadTxt=t=>new Promise(r=>{$('loadTxt').textContent=t;requestAnimationFram
 let ctcFailed=false;
 window.addEventListener('error',e=>{ctcFailed=true;const l=$('loading');if(l&&l.isConnected){l.innerHTML='<div>Something went wrong while building the city.<small>'+String(e.message).replace(/[<>&]/g,'')+'</small></div>';}});
 (async function(){
-const BASE='js/',VER='2026-12-01c';// bump VER whenever a js/ file changes, so browsers never mix cached old files with new ones
+const BASE='js/',VER='2026-12-01d';// bump VER whenever a js/ file changes, so browsers never mix cached old files with new ones
 // [file, loading message shown before it runs]
 const FILES=[['01-utils.js'],['02-data.js'],['03-state.js'],
  ['04-renderer.js','Setting up the renderer…'],['05-textures.js','Painting the streets…'],['06-geometry-helpers.js'],
@@ -86,7 +86,7 @@ const FILES=[['01-utils.js'],['02-data.js'],['03-state.js'],
  ['13-player.js','Warming up your hands…'],['14-particles.js'],['15-audio.js'],['16-game-state.js'],['17-entity-models.js'],
  ['18-input.js'],['19-update.js'],['20-visuals.js'],['21-fx-canvas.js'],['22-minimap.js'],['23-icons.js'],['24-shop.js'],
  ['25-hud.js'],['26-welcome-win.js'],['27-module-a-missions.js'],['28-module-b-game-feel.js'],['29-module-c-mechanics.js'],
- ['30-module-d-surfaces.js'],['31-module-e-world.js'],['32-module-f-weather.js'],['33-module-g-belts.js'],['34-loop.js']];
+ ['30-module-d-surfaces.js'],['31-module-e-world.js'],['32-module-f-weather.js'],['33-module-g-belts.js'],['34-module-h-dev.js'],['35-loop.js']];
 if(!window.THREE){$('loadTxt').textContent='Could not load the 3D engine. Check your connection and reload.';return;}
 for(const[f]of FILES){const l=document.createElement('link');l.rel='preload';l.as='script';l.href=BASE+f+'?v='+VER;document.head.appendChild(l);}
 for(const[f,msg]of FILES){

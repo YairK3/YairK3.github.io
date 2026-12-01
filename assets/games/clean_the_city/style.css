@@ -338,3 +338,15 @@ body.b-photo #hud,body.b-photo #fx,body.b-photo #ftl{visibility:hidden}
 #c-ab .c-ic{width:34px;height:34px}
 #c-ab .c-ic img{width:28px;height:28px}
 .c-card{border-radius:14px;background:rgba(255,253,247,.9)}
+
+/* the time-of-day pill (shown while time speeds up) pushes the ability cards down instead of hiding under them */
+#c-right{transition:transform .4s}
+#b-sky.b-on ~ #c-right{transform:translateY(40px)}
+/* MODULE H: developer mode */
+#h-in{font-family:inherit;font-weight:700;font-size:15px;border:2px solid #e3d3b4;border-radius:10px;padding:5px 10px;width:150px;background:#fff;color:var(--ink)}
+#h-go{border:0;border-radius:10px;padding:6px 14px;font-family:inherit;font-weight:800;font-size:15px;background:#2b2d42;color:#fff;cursor:pointer}
+#h-msg{font-size:13px;color:#e63946;min-width:1px}
+#h-badge{position:absolute;left:18px;top:62px;background:#2b2d42;color:#ffd23f;font-weight:800;font-size:12px;letter-spacing:.06em;padding:3px 10px;border-radius:999px;pointer-events:none}
+#h-badge.hidden,#h-panel.hidden,#h-code.hidden{display:none}
+#hud:has(#h-badge:not(.hidden)) #a-left{top:96px}
+.h-help{font-size:13px;color:#7a6c55;font-weight:700;margin-top:-4px}

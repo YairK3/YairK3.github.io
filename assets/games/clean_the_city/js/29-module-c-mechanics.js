@@ -1,5 +1,5 @@
 /* ===================== MODULE C: new mechanics & tools ===================== */
-// Module C: perfect-timing clicks, right-click tool abilities, gadgets (G / Q), tool hotbar (1-8, wheel), prestige.
+// Module C: perfect-timing clicks, the right-click Line Clean ability, gadgets (G / Q), tool hotbar (1-8, wheel), prestige.
 // Wraps startAction / doPick / showWin / drawIcon and drives the C_MUL multipliers declared in the state section.
 (()=>{
 /* ---------- icons ---------- */
@@ -13,6 +13,9 @@ const cIco={
  c_beam(g){const gr=g.createLinearGradient(-6,0,16,0);gr.addColorStop(0,'rgba(110,195,255,.95)');gr.addColorStop(1,'rgba(110,195,255,.15)');g.fillStyle=gr;g.beginPath();g.moveTo(-6,-3);g.lineTo(16,-13);g.lineTo(16,13);g.lineTo(-6,3);g.closePath();g.fill();
   g.fillStyle='#343a40';rrect(g,-14,-4,10,8,2);g.fill();g.fillStyle='#e63946';g.fillRect(-17,-5,4,10);g.strokeStyle='#ffffff';g.lineWidth=1.8;for(const y of[-6,0,6]){const yy=y*.45;g.beginPath();g.moveTo(13,y);g.lineTo(2,yy);g.moveTo(2,yy);g.lineTo(5.5,yy-2.5);g.moveTo(2,yy);g.lineTo(5.5,yy+2.5);g.stroke();}},
  c_turbo(g){g.strokeStyle='#ff9f1c';g.lineWidth=2.5;for(const[y,l] of[[-6,8],[0,12],[6,8]]){g.beginPath();g.moveTo(-17,y);g.lineTo(-17+l,y);g.stroke();}g.fillStyle='#ffb703';rrect(g,-5,-9,20,16,4);g.fill();g.fillStyle='#fb8500';rrect(g,-5,-9,6,16,3);g.fill();g.fillStyle='#bde0fe';rrect(g,7,-6,6,7,2);g.fill();g.fillStyle='#212529';circ(g,1,9,3.5);g.fill();circ(g,11,9,3.5);g.fill();},
+ c_line(g){g.strokeStyle='rgba(255,210,63,.55)';g.lineWidth=9;g.beginPath();g.moveTo(-15,10);g.lineTo(13,-10);g.stroke();
+  for(const[x,y,c] of[[-12,8,'#e63946'],[-4,2,'#4facfe'],[4,-4,'#2ec27e'],[11,-9,'#ffd23f']]){g.fillStyle=c;g.fillRect(x-3,y-3,6,6);}
+  g.fillStyle='#2b2d42';g.beginPath();g.moveTo(17,-13);g.lineTo(8,-12);g.lineTo(14,-5);g.closePath();g.fill();},
  c_mag(g){g.save();g.translate(-2,0);g.rotate(-.5);g.strokeStyle='#e63946';g.lineWidth=7;g.beginPath();g.arc(0,-2,8,PI,0);g.stroke();g.fillStyle='#e9edf1';g.fillRect(-11.5,-2,7,8);g.fillRect(4.5,-2,7,8);g.restore();
   g.strokeStyle='#ffd23f';g.lineWidth=2;for(const[a,b,c,d] of[[7,9,11,13],[11,4,15,6],[2,12,3,16]]){g.beginPath();g.moveTo(a,b);g.lineTo(c,d);g.stroke();}g.fillStyle='#4facfe';g.fillRect(12,11,4,4);g.fillStyle='#2ec27e';g.fillRect(5,15,3,3);},
  c_boost(g){g.fillStyle='#1d2b24';g.beginPath();g.ellipse(-3,4,11,10,0,0,TAU);g.fill();g.fillStyle='#f4d35e';g.fillRect(-5,-8,4,4);g.fillStyle='#3ee89a';g.beginPath();g.moveTo(11,-15);g.lineTo(17,-7);g.lineTo(13.5,-7);g.lineTo(13.5,1);g.lineTo(8.5,1);g.lineTo(8.5,-7);g.lineTo(5,-7);g.closePath();g.fill();
@@ -37,7 +40,7 @@ try{const r=localStorage.getItem(C_PKEY);if(r)cPres=Object.assign(cPres,JSON.par
 cPres.n=Math.max(0,cPres.n|0);if(!Array.isArray(cPres.hist))cPres.hist=[];
 C_MUL.v=1+.25*cPres.n;
 const cSavePres=()=>{try{localStorage.setItem(C_PKEY,JSON.stringify(cPres));}catch(e){}};
-S.c=Object.assign({ch:0,sel:0,bt:0,best:0,perf:0},S.c||{});
+S.c=Object.assign({ch:0,sel:0,bt:0,best:0,perf:0,mcd:0},S.c||{});
 S.c.g=Object.assign({mag:0,boost:0,swarm:0},S.c.g||{});
 S.c.L=Object.assign({rate:0,pow:0,win:0,belt:0},S.c.L||{});
 S.c.tips=S.c.tips||{};
@@ -88,9 +91,10 @@ doPick=function(){const pf=PF.act;PF.act=false;let g=1,r=1;if(pf){g=pfGrab();r=1
 HOOK.collect.push((i,owner,val)=>{if(owner===P&&cPerfV[i]){bag.val+=val*cPerfV[i]/100;cPerfV[i]=0;}});
 
 /* ---------- ability charge ---------- */
-const FAM={hands:'scoop',grabber:'scoop',broom:'sweep',rake:'sweep',blower:'blast',backvac:'beam',megavac:'beam',sweeper:'turbo'};
-const ABN={scoop:'Scoop',sweep:'Wide Sweep',blast:'Blast',beam:'Pull Beam',turbo:'Turbo'};
-const ABI={scoop:'c_scoop',sweep:'c_sweep',blast:'c_blast',beam:'c_beam',turbo:'c_turbo'};
+// every tool has the same ability: Line Clean grabs a long strip straight ahead; its length and width grow with the tool's reach and area
+const FAM={hands:'line',grabber:'line',broom:'line',rake:'line',blower:'line',backvac:'line',megavac:'line',sweeper:'line'};
+const ABN={line:'Line Clean'};
+const ABI={line:'c_line'};
 const AB={kind:null,t:0,dur:.6,fired:false,A:null,pile:0,turbo:0,tick:0};
 const abPow=()=>1+.15*CL('pow');
 function cAddCharge(x){const was=S.c.ch;S.c.ch=Math.min(1,S.c.ch+x*(1+.2*CL('rate')));if(was<1&&S.c.ch>=1)cReady();}
@@ -104,65 +108,24 @@ function cNoCharge(){cCardFx('c-ab','no');tone(160,.1,'triangle',.05,.8);}
 function cFull(){sfx.full();const a=aimPoint();ftext(a[0],a[1]+.9,a[2],'BAG FULL!','#ff8fa3',24,1.1);}
 function cBlockClicks(d){if(cdT<d){cdT=d;lastCd=Math.max(lastCd,d);}PF.readyAt=time+cdT;PF.pend=false;}
 function cAbPicked(n,cx,cz,R){C.inAb=true;try{fire('pick',n,cx,cz,R,S.tool);}finally{C.inAb=false;}if(n>0)sfx.grab(n);}
-function cAbPress(){C.rmb=true;if(AB.kind||!cActive())return;const fam=FAM[S.tool];
- if(fam==='beam'){if(S.c.ch<.1)return cNoCharge();if(cSpace()<=0)return cFull();AB.kind='beam';AB.t=0;AB.tick=0;C.sndT=0;return;}
- if(S.c.ch<1)return cNoCharge();
- if((fam==='scoop'||fam==='sweep')&&cSpace()<=0)return cFull();
- S.c.ch=0;AB.kind=fam;AB.t=0;AB.fired=false;
- if(fam==='scoop'){AB.dur=.62;AB.A=aimPoint();cBlockClicks(.55);noise(.3,1200,3000,1,.12);}
- else if(fam==='sweep'){AB.dur=.75;cBlockClicks(.65);noise(.5,900,3600,.8,.2);}
- else if(fam==='blast'){AB.dur=.55;cBlockClicks(.45);noise(.7,250,1800,.6,.32,'lowpass');}
- else if(fam==='turbo'){AB.turbo=4*(1+.1*CL('pow'));AB.tick=0;C_MUL.spd=2;tone(90,.7,'sawtooth',.09,2.4);noise(.8,300,1400,.7,.18,'lowpass');const f=fwd();ftext(P.x+f[0]*4,P.y+2.2,P.z+f[1]*4,'TURBO!','#ffb703',30,1);}}
-function cAbEnd(){if(AB.kind==='turbo'){C_MUL.spd=1;toolRoot.rotation.set(0,0,0);}AB.kind=null;AB.turbo=0;cBeamM.visible=false;}
-function cAbFire(k){const f=fwd(),rt=cRt();
- if(k==='scoop'){const a=AB.A,R=Math.max(.9,radius()*2.4)*(1+.04*CL('pow')),max=Math.round(gBase()*5*abPow());
-  const L=cGather(a[0],a[2],R,null,Math.min(max,cSpace())),hand=S.tool==='hands',rel=time+.28*AB.dur;
-  for(let q=0;q<L.length;q++)startFly(L[q],P,hand?[()=>MK.hand,()=>MK.bag]:[()=>MK.tip,()=>MK.bag],{hold:true,ldur:.12,release:rel,delay:q*.004,hop:.25,sp:3});
-  cAbPicked(L.length,a[0],a[2],R);burst(a[0],a[1]+.05,a[2],22,DUST,1.8,.16,.7,3,.8);ftext(a[0],a[1]+.9,a[2],'SCOOP! +'+L.length,'#ffe066',22,1);}
- else if(k==='sweep'){const Rs=(reachD()*1.1+radius())*(1+.05*CL('pow')),half=1.25,max=Math.min(Math.round(gBase()*6*abPow()),cSpace());
-  const L=cGather(P.x,P.z,Rs,(x,z)=>{const dx=x-P.x,dz=z-P.z;if(dx*dx+dz*dz<.3)return true;return Math.abs(Math.atan2(dx*rt[0]+dz*rt[1],dx*f[0]+dz*f[1]))<=half;},max);
-  const gp=new THREE.Vector3(P.x+f[0]*.9,0,P.z+f[1]*.9);gp.y=hAt(gp.x,gp.z)+.04;
-  for(let q=0;q<L.length;q++){const i=L[q],dx=sx[i]+sox[i]-P.x,dz=sz[i]+soz[i]-P.z,ang=Math.atan2(dx*rt[0]+dz*rt[1],dx*f[0]+dz*f[1]);startFly(i,P,[()=>gp,()=>MK.bag],{slide:true,delay:Math.max(0,(half-ang)/(2*half)*.3),hop:.3,sp:4});}
-  cAbPicked(L.length,P.x+f[0]*Rs*.5,P.z+f[1]*Rs*.5,Rs);ftext(P.x+f[0]*2.2,P.y+1.2,P.z+f[1]*2.2,'SWEEP! +'+L.length,'#ffe066',22,1);}
- else if(k==='blast')cBlast(f,rt);}
-function cBlast(f,rt){cTweenEnd();const Lb=7.5*(1+.06*CL('pow')),tn=Math.tan(.55),piles=[2.8,4.9,7,9.1],M2=(MAXD*.97)**2,T=C.tw;let n=0;
- query(P.x+f[0]*Lb*.5,P.z+f[1]*Lb*.5,Lb*.62,i=>{if(n>=1500||salive[i]!==1)return;const ox=sox[i],oz=soz[i],x=sx[i]+ox,z=sz[i]+oz,dx=x-P.x,dz=z-P.z,lf=dx*f[0]+dz*f[1];if(lf<.5||lf>Lb)return;
-  const lx=dx*rt[0]+dz*rt[1];if(Math.abs(lx)>lf*tn+.3)return;
-  let tf=lf+1.3,best=piles[0];for(const p of piles)if(Math.abs(p-tf)<Math.abs(best-tf))best=p;tf=lerp(tf,best,.75);const tx=lx*.22;
-  const ddx=P.x+f[0]*tf+rt[0]*tx-x,ddz=P.z+f[1]*tf+rt[1]*tx-z,a=ddx*ddx+ddz*ddz;if(a<1e-4)return;
-  const b=2*(ox*ddx+oz*ddz),c=ox*ox+oz*oz-M2;if(c>=0)return;let s=Math.min(1,(-b+Math.sqrt(b*b-4*a*c))/(2*a));if(s<.03)return;
-  const h0=hAt(sx[i],sz[i]);for(let k=0;k<3;k++){const nx=ox+ddx*s,nz=oz+ddz*s,wx=sx[i]+nx,wz=sz[i]+nz;if(cellFree(wx,wz)&&Math.abs(hAt(wx,wz)-h0)<.05){T[n*5]=i;T[n*5+1]=x;T[n*5+2]=z;T[n*5+3]=wx;T[n*5+4]=wz;sox[i]=nx;soz[i]=nz;n++;return;}s*=.5;}});
- C.twN=n;C.twT=0;AB.pile=3;
- const tp=MK.tip;for(let q=0;q<110;q++){const sp=rnd(5,11),a=rnd(-.5,.5),dx=f[0]*Math.cos(a)-f[1]*Math.sin(a),dz=f[1]*Math.cos(a)+f[0]*Math.sin(a);addP(tp.x,tp.y,tp.z,dx*sp,rnd(-.6,.8),dz*sp,rnd(.35,.7),rnd(.05,.12),q%3?'#ffffff':'#d8f3ff',0,0);}
- for(let q=0;q<40;q++){const d=rnd(1,Lb),a=rnd(-.5,.5);addP(P.x+(f[0]*Math.cos(a)-f[1]*Math.sin(a))*d,P.y+.1,P.z+(f[1]*Math.cos(a)+f[0]*Math.sin(a))*d,f[0]*rnd(1,3),rnd(.3,1.2),f[1]*rnd(1,3),rnd(.6,1),rnd(.15,.35),DUST[q%3],0,0);}
- ftext(P.x+f[0]*3.5,P.y+1.4,P.z+f[1]*3.5,'BLAST! '+n+' piled up','#9ff0c8',22,1.1);}
+function cAbPress(){C.rmb=true;if(AB.kind||!cActive())return;
+ if(S.c.ch<1)return cNoCharge();if(cSpace()<=0)return cFull();
+ S.c.ch=0;AB.kind='line';AB.t=0;AB.fired=false;AB.dur=.6;cBlockClicks(.5);noise(.45,700,3200,.8,.18);}
+function cAbEnd(){AB.kind=null;}
+function cAbFire(k){if(k==='line')cLine(fwd(),cRt());}
+function cLine(f,rt){const Ll=(6+reachD()*1.6)*abPow(),w=Math.max(.45,radius()*.75)*(1+.04*CL('pow')),max=Math.min(Math.round(gBase()*7*abPow()),cSpace());
+ const L=cGather(P.x+f[0]*Ll*.5,P.z+f[1]*Ll*.5,Ll*.5+w,(x,z)=>{const dx=x-P.x,dz=z-P.z,lf=dx*f[0]+dz*f[1];return lf>-.2&&lf<Ll&&Math.abs(dx*rt[0]+dz*rt[1])<w;},max,P.x,P.z);
+ for(let q=0;q<L.length;q++){const i=L[q],d=(sx[i]+sox[i]-P.x)*f[0]+(sz[i]+soz[i]-P.z)*f[1];startFly(i,P,[()=>MK.bag],{hop:.45,sp:2.6,delay:clamp(d/Ll,0,1)*.3});}
+ cAbPicked(L.length,P.x+f[0]*Ll*.5,P.z+f[1]*Ll*.5,Ll*.5);
+ for(let q=0;q<46;q++){const d=rnd(.6,Ll),s=rnd(-w,w),x=P.x+f[0]*d+rt[0]*s,z=P.z+f[1]*d+rt[1]*s;addP(x,hAt(x,z)+.08,z,f[0]*rnd(-.6,.6),rnd(.4,1.3),f[1]*rnd(-.6,.6),rnd(.4,.8),rnd(.12,.28),q%3?DUST[q%3]:'#ffe066',0,0);}
+ ftext(P.x+f[0]*3,P.y+1.3,P.z+f[1]*3,'LINE CLEAN! +'+L.length,'#ffe066',22,1);}
 function cTweenEnd(){const T=C.tw;for(let q=0;q<C.twN;q++){const i=T[q*5];if(salive[i]===1)restSlot(i);}C.twN=0;}
 function cTweenUpd(dt){if(!C.twN)return;C.twT+=dt;const u=Math.min(1,C.twT/C.twDur),e=ease(u),h=Math.sin(PI*u),T=C.tw;
  for(let q=0;q<C.twN;q++){const o=q*5,i=T[o];if(salive[i]!==1)continue;const x0=T[o+1],z0=T[o+2],x1=T[o+3],z1=T[o+4],d=Math.hypot(x1-x0,z1-z0);wm(i,x0+(x1-x0)*e,sy[i]+h*.16*d,z0+(z1-z0)*e,syaw[i]+e*d*1.5,stilt[i],ssc[i]);}
  if(u>=1)cTweenEnd();}
 function cAbUpdate(dt){const k=AB.kind;if(!k)return;
- if(k==='beam'){AB.t+=dt;if(!C.rmb||S.c.ch<=0||FAM[S.tool]!=='beam'||!locked){cAbEnd();return;}
-  S.c.ch=Math.max(0,S.c.ch-dt/(3.2*(1+.1*CL('pow'))));
-  C.sndT-=dt;if(C.sndT<=0){C.sndT=.28;noise(.34,500,2600,1,.09);}
-  AB.tick-=dt;if(AB.tick<=0){AB.tick=.1;const sp=cSpace();if(sp<=0){cFull();cAbEnd();return;}
-   const f=fwd(),rt=cRt(),Lv=7*(1+.05*CL('pow')),tn=Math.tan(.42),per=Math.max(2,Math.round(gBase()*4*abPow()*.1));
-   const L=cGather(P.x+f[0]*Lv*.5,P.z+f[1]*Lv*.5,Lv*.62,(x,z)=>{const dx=x-P.x,dz=z-P.z,lf=dx*f[0]+dz*f[1];return lf>.5&&lf<Lv&&Math.abs(dx*rt[0]+dz*rt[1])<lf*tn+.35;},Math.min(per,sp),P.x,P.z);
-   for(let q=0;q<L.length;q++)startFly(L[q],P,[()=>MK.noz],{hop:.12,sp:1.5,delay:q*.006});
-   if(L.length)cAbPicked(L.length,P.x+f[0]*Lv*.5,P.z+f[1]*Lv*.5,Lv*.5);
-   const nz=MK.noz;for(let q=0;q<8;q++){const d=rnd(1.5,Lv),a=rnd(-.4,.4),x=P.x+(f[0]*Math.cos(a)-f[1]*Math.sin(a))*d,z=P.z+(f[1]*Math.cos(a)+f[0]*Math.sin(a))*d,y=hAt(x,z)+.15;addP(x,y,z,(nz.x-x)*2.6,(nz.y-y)*2.6,(nz.z-z)*2.6,.38,.07,q%2?'#ffffff':'#bfe9ff',0,0);}}
-  return;}
- if(k==='turbo'){AB.turbo-=dt;if(AB.turbo<=0||S.tool!=='sweeper'){cAbEnd();return;}
-  AB.tick-=dt;if(AB.tick<=0){AB.tick=.1;const f=fwd(),cx=P.x+f[0]*2.5,cz=P.z+f[1]*2.5,R=radius()*1.25;
-   const L=cGather(cx,cz,R,null,Math.min(cSpace(),Math.max(4,Math.round(gBase()*.3*abPow()))));
-   for(let q=0;q<L.length;q++)startFly(L[q],P,[()=>MK.noz],{hop:.15,sp:3,delay:q*.003});if(L.length)cAbPicked(L.length,cx,cz,R);}
-  const f=fwd();for(let q=0;q<2;q++)addP(P.x-f[0]*.6+rnd(-1,1),P.y+.15,P.z-f[1]*.6+rnd(-1,1),-f[0]*2+rnd(-.5,.5),rnd(.3,1),-f[1]*2+rnd(-.5,.5),.7,rnd(.2,.4),DUST[q%3],0,0);
-  if(Math.random()<dt*20)addP(P.x+rnd(-1,1),P.y+.4,P.z+rnd(-1,1),rnd(-1,1),rnd(1,2),rnd(-1,1),.4,.06,'#ffd23f',4,1);
-  return;}
- AB.t+=dt/AB.dur;if(!AB.fired&&AB.t>=(k==='scoop'?.28:k==='sweep'?.22:.16)){AB.fired=true;cAbFire(k);}
+ AB.t+=dt/AB.dur;if(!AB.fired&&AB.t>=.2){AB.fired=true;cAbFire(k);}
  if(AB.t>=1)AB.kind=null;}
-// beam cone mesh (shared, one draw call)
-const cBeamM=(()=>{const g=new THREE.ConeGeometry(1,1,20,1,true);g.translate(0,-.5,0);g.rotateX(-PI/2);
- const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:lin('#bfe9ff'),transparent:true,opacity:.2,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));m.visible=false;m.frustumCulled=false;m.renderOrder=6;world.add(m);return m;})();
 
 /* ---------- rig animation overrides (run after poseRig) ---------- */
 const C_SHR=[.2,1.22,.09],C_SHL=[-.2,1.22,.09];
@@ -175,24 +138,9 @@ function cPolePose(tip){const p=POSE[S.tool];if(!p||!p.L||!TR.pole)return;
  if(TR.head)TR.head.quaternion.copy(TR.pole.quaternion).invert();
  poseArm(ARM_R,C_SHR,pv,true);if(p.g2)poseArm(ARM_L,C_SHL,[pv[0]+qx/ql*p.g2,pv[1]+qy/ql*p.g2,pv[2]+qz/ql*p.g2],true);
  toWorld(pv,MK.hand);toWorld(tp,MK.tip);toWorld(tp,MK.noz);return tp;}
-function cAbPose(dt){const id=S.tool,p=POSE[id],k=AB.kind,t=clamp(AB.t,0,1);
- if(k==='scoop'&&id==='hands'){const R0=p.rest,A=toLocal(AB.A[0],AB.A[1],AB.A[2]);
-  const S1=cReach(C_SHR,[A[0]+.28,A[1]+.05,A[2]]),S2=cReach(C_SHR,[A[0]-.18,A[1]+.08,A[2]+.12]);
-  const h=t<.28?L3(R0,S1,ease(t/.28)):t<.58?L3(S1,S2,ease((t-.28)/.3)):L3(S2,R0,ease((t-.58)/.42));
-  const b0=[bagG.position.x,bagG.position.y,bagG.position.z],bt=cReach(C_SHL,[A[0]-.3,A[1]+.12,A[2]+.15]),kb=t<.25?ease(t/.25):t<.62?1:1-ease((t-.62)/.38),bp=L3(b0,bt,kb);
-  bagG.position.set(bp[0],bp[1],bp[2]);bagG.rotation.x=-kb*.6;
-  poseArm(ARM_R,C_SHR,h,t>.25&&t<.6);poseArm(ARM_L,C_SHL,bp,true);toWorld(h,MK.hand);toWorld(h,MK.tip);toWorld([bp[0]+.02,bp[1]+.05,bp[2]],MK.bag);}
- else if(k==='scoop'&&p.L){const rest=p.tip,A=toLocal(AB.A[0],AB.A[1],AB.A[2]),Ag=[A[0],A[1]+.05,A[2]],bm=[bagG.position.x+.04,bagG.position.y+.12,bagG.position.z];let tip;
-  if(t<.2)tip=L3(rest,Ag,ease(t/.2));else if(t<.55){const w=(t-.2)/.35*TAU*2;tip=[Ag[0]+Math.cos(w)*.2,Ag[1]+.02,Ag[2]+Math.sin(w)*.2];}else if(t<.78)tip=L3([Ag[0]+.2,Ag[1],Ag[2]],bm,ease((t-.55)/.23));else tip=L3(bm,rest,ease((t-.78)/.22));
-  cPolePose(tip);if(TR.jaws.length){const o=t<.2?1:t<.55?(Math.sin(t*70)>0?1:0):t<.8?0:1;TR.jaws[0].rotation.y=o*.4;TR.jaws[1].rotation.y=-o*.4;}}
- else if(k==='sweep'&&p.L){const rest=p.tip,rr=p.L*.92,a0=1.05,a1=-1.05,arc=a=>[Math.sin(a)*rr,.07,-Math.cos(a)*rr+.12];
-  const tip=t<.2?L3(rest,arc(a0),ease(t/.2)):t<.6?arc(lerp(a0,a1,ease((t-.2)/.4))):L3(arc(a1),rest,ease((t-.6)/.4));const tp=cPolePose(tip);
-  if(tp&&t>.2&&t<.6&&dt>0){toWorld(tp,cV);for(let q=0;q<2;q++)addP(cV.x+rnd(-.25,.25),cV.y+.05,cV.z+rnd(-.25,.25),rnd(-.8,.8),rnd(.3,.9),rnd(-.8,.8),.7,rnd(.15,.3),DUST[q],0,0);}}
- else if(k==='blast'&&p.L){const rest=p.tip,th=[rest[0]*.3,.42,-1.5];
-  const tip=t<.15?L3(rest,th,ease(t/.15)):t<.45?[th[0]+Math.sin(time*70)*.02,th[1]+Math.sin(time*53)*.015,th[2]+.06*Math.sin((t-.15)/.3*PI)]:L3(th,rest,ease((t-.45)/.55));cPolePose(tip);}
- else if(k==='beam'){if(id==='backvac')cPolePose([.02+Math.sin(time*45)*.012,.22+Math.sin(time*31)*.01,-1.55]);
-  else if(id==='megavac'&&TR.cart){const c=TR.cart.position;c.z-=.12;c.x+=Math.sin(time*40)*.015;poseArm(ARM_R,C_SHR,[c.x+.25,c.y+.9,c.z+.75],true);poseArm(ARM_L,C_SHL,[c.x-.25,c.y+.9,c.z+.75],true);toWorld([c.x,.12,c.z+p.noz],MK.noz);}}
- else if(k==='turbo'&&id==='sweeper'){for(const b of TR.brushes)b.rotation.y+=dt*50;toolRoot.rotation.x=Math.sin(time*37)*.006;if(TR.beacon)TR.beacon.visible=Math.sin(time*30)>0;}}
+function cAbPose(dt){const id=S.tool,p=POSE[id],t=clamp(AB.t,0,1);if(AB.kind!=='line'||!p)return;const k=t<.2?ease(t/.2):t<.5?1:1-ease((t-.5)/.5);// thrust the tool forward and back
+ if(p.L){const r=p.tip;cPolePose(L3(r,[r[0]*.4,r[1]-.05,r[2]-.55],k));}
+ else if(id==='hands'&&p.rest){const r=p.rest,h=L3(r,[r[0]*.5,r[1]+.05,r[2]-.35],k);poseArm(ARM_R,C_SHR,h,k>.5);toWorld(h,MK.hand);toWorld(h,MK.tip);}}
 function cThrowPose(){const k=C.throwT,back=[-.34,1.38,.22],fw=[-.12,1.42,-.62],rest=[-.3,1.0,-.45];
  const h=k<.35?L3(rest,back,ease(k/.35)):k<.6?L3(back,fw,ease((k-.35)/.25)):L3(fw,rest,ease((k-.6)/.4));poseArm(ARM_L,C_SHL,h,k<.5);}
 
@@ -205,7 +153,7 @@ const cMagR=()=>4.3+cBest().r*.75;
 const cSwarmEst=()=>4*3.2*rArm()*30*.55;
 const cGMax=g=>g.max+CL('belt');
 const cGPrice=g=>Math.max(g.id==='mag'?30:g.id==='boost'?60:150,Math.round((g.id==='mag'?cMagCap():g.id==='boost'?capAt(lv('bag')):cSwarmEst())*cVal()*.6));
-const cGDesc=g=>g.id==='mag'?`Throw it with G. It pulls in up to ${cMagCap()} pieces around where it lands, then ships them for cash`:g.id==='boost'?`Doubles your bag for 45 seconds (${fmt(capAt(lv('bag')))} → ${fmt(capAt(lv('bag'))*2)})`:'Calls four helper robots that clean around you for 30 seconds';
+const cGDesc=g=>g.id==='mag'?`Throw it with G. It pulls in up to ${cMagCap()} pieces around where it lands, then ships them for cash. ${MAG_CD}s between throws`:g.id==='boost'?`Doubles your bag for 45 seconds (${fmt(capAt(lv('bag')))} → ${fmt(capAt(lv('bag'))*2)})`:'Calls four helper robots that clean around you for 30 seconds';
 // magnet + swarm bot models (merged, one draw call each)
 let cMagGeo=null,cBotGeo=null,cBotSpin=null;
 const cMagG=()=>cMagGeo||(cMagGeo=mergeGeos([[ni(new THREE.TorusGeometry(.16,.055,8,18,PI)),new THREE.Matrix4(),'#e63946'],[G.box,Mx(-.16,-.06,0,0,.115,.12,.115),'#e9edf1'],[G.box,Mx(.16,-.06,0,0,.115,.12,.115),'#e9edf1'],[G.sph,Mx(0,.21,0,0,.045),'#ffd23f']]));
@@ -246,9 +194,11 @@ function cBotsUpd(dt){if(!C.bots.length)return;C.swarmT-=dt;const th=Math.min(12
    if(r.incoming===0){cShipBot(r);world.remove(r.g);r.gone=true;burst(r.x,hAt(r.x,r.z)+.4,r.z,20,['#ffd23f','#ffffff','#8fe3ff'],2.6,.12,.6,2,2);}else r.g.rotation.y+=dt*8;}}
  let all=true;for(const r of C.bots)if(!r.gone){all=false;break;}if(all){C.bots.length=0;C.swarmT=0;toast('🤖 The swarm went home. Their haul is on its way');}}
 function cGadPing(){cCardFx('c-gad','ping');}
+const MAG_CD=90;// seconds between Trash Magnet throws
+HOOK.update.push(dt=>{if(S.c.mcd>0)S.c.mcd=Math.max(0,S.c.mcd-dt);});
 function cUseGad(){const g=cGAD[S.c.sel];
  if(!(S.c.g[g.id]>0)){const k=cGAD.findIndex(x=>S.c.g[x.id]>0);if(k>=0){S.c.sel=k;cGadPing();toast('Out of '+g.name+'s. Switched to '+cGAD[k].name+': press G again');}else toast(S.owned.grabber?'No gadgets left. Buy more in the shop (E, then Gear)':'Gadgets unlock with the Litter Picker');tone(160,.1,'triangle',.05,.8);return;}
- if(g.id==='mag'){if(C.mags.length>=3||C.throwT>=0){toast('Three magnets are already working');return;}C.throwT=S.tool==='sweeper'?.5:0;C.throwFired=false;}
+ if(g.id==='mag'){if(S.c.mcd>0){toast('🧲 Trash Magnet recharging: '+Math.ceil(S.c.mcd)+'s');tone(160,.1,'triangle',.05,.8);return;}if(C.mags.length>=3||C.throwT>=0){toast('Three magnets are already working');return;}C.throwT=S.tool==='sweeper'?.5:0;C.throwFired=false;S.c.mcd=MAG_CD;}
  else if(g.id==='boost')cBoost();
  else if(g.id==='swarm'){if(C.bots.length){toast('Your swarm is already out');return;}cSwarm();}
  S.c.g[g.id]--;cGadPing();}
@@ -295,8 +245,6 @@ HOOK.update.push(dt=>{
 HOOK.visuals.push(dt=>{const id=S.tool;
  if(AB.kind&&builtTool===id)cAbPose(dt);
  if(C.throwT>=0&&id!=='sweeper')cThrowPose();
- if(AB.kind==='beam'){const f=fwd(),Lv=7*(1+.05*CL('pow')),tx=P.x+f[0]*Lv*.8,tz=P.z+f[1]*Lv*.8;cBeamM.visible=true;cBeamM.position.copy(MK.noz);cV.set(tx,hAt(tx,tz)+.05,tz);const len=cBeamM.position.distanceTo(cV),rad=Lv*.8*Math.tan(.42);cBeamM.lookAt(cV);cBeamM.scale.set(rad,rad*.5,len);cBeamM.material.opacity=.15+.06*Math.sin(time*30);}
- else if(cBeamM.visible)cBeamM.visible=false;
  for(const m of C.mags){if(m.st==='fly'){m.g.position.set(m.x,m.y,m.z);m.g.rotation.set(m.spin,m.spin*.6,0);m.g.scale.setScalar(.55+1.15*Math.min(1,m.age/.45));}
   else if(m.st==='pull'){m.g.position.set(m.x,m.y+Math.sin(time*5)*.05,m.z);m.g.rotation.set(0,time*6,Math.sin(time*9)*.15);const k=Math.min(1,m.t*3),pu=1+Math.sin(time*10)*.03;m.ring.scale.set(m.R*2*k*pu,m.R*2*k*pu,1);m.ring.rotation.z-=dt*2.5;}}
  if(C.mags.length)cRingM.opacity=.6+.25*Math.sin(time*8);});
@@ -309,10 +257,9 @@ let cHFam='',cHG='',cHKey=-1,cHOn=null,cFxS='';
 HOOK.hud.push(dt=>{
  const fam=FAM[S.tool];if(fam!==cHFam){cHFam=fam;$('c-abIc').src=icon(ABI[fam]);setTxt('c-abNm',ABN[fam]);}
  const ch=S.c.ch;setSt('c-abFill','width',(ch*100).toFixed(1)+'%');const ab=$('c-ab');ab.classList.toggle('ready',ch>=1&&!AB.kind);ab.classList.toggle('act',!!AB.kind);
- let sub;if(AB.kind==='beam')sub='Pulling! Keep holding';else if(AB.kind==='turbo')sub='TURBO '+Math.max(0,AB.turbo).toFixed(1)+'s';else if(AB.pile>0&&S.tool==='blower')sub='Pile-up: '+AB.pile+' double grabs';
- else if(dragLook&&!locked)sub='Needs the mouse locked';else if(fam==='beam')sub=ch>=.1?'Hold right mouse to pull':'Charges as you clean';else sub=ch>=1?'Ready! Right-click':'Charges as you clean';setTxt('c-abSub',sub);
+ let sub;if(dragLook&&!locked)sub='Needs the mouse locked';else sub=ch>=1?'Ready! Right-click':'Charges as you clean';setTxt('c-abSub',sub);
  const unl=!!(S.owned.grabber||S.c.g.mag||S.c.g.boost||S.c.g.swarm);$('c-gad').classList.toggle('hidden',!unl);
- if(unl){const g=cGAD[S.c.sel],key=S.c.sel+'|'+S.c.g.mag+'|'+S.c.g.boost+'|'+S.c.g.swarm;if(key!==cHG){cHG=key;$('c-gIc').src=icon(g.ic);setTxt('c-gNm',g.name);setTxt('c-gN',''+S.c.g[g.id]);$('c-gad').classList.toggle('empty',!(S.c.g[g.id]>0));
+ if(unl){const g=cGAD[S.c.sel],mcd=g.id==='mag'&&S.c.mcd>0?Math.ceil(S.c.mcd):0,key=S.c.sel+'|'+S.c.g.mag+'|'+S.c.g.boost+'|'+S.c.g.swarm+'|'+mcd;if(key!==cHG){cHG=key;$('c-gIc').src=icon(g.ic);setTxt('c-gNm',mcd?g.name+' · '+mcd+'s':g.name);setTxt('c-gN',''+S.c.g[g.id]);$('c-gad').classList.toggle('empty',!(S.c.g[g.id]>0)||mcd>0);
    cGAD.forEach((x,k)=>{const el=cMinis[k];el.classList.toggle('on',k===S.c.sel);el.classList.toggle('has',S.c.g[x.id]>0);el.querySelector('i').textContent=S.c.g[x.id];});}}
  if((C.chipT-=dt)<=0){C.chipT=.1;let s='';if(S.c.bt>0)s+=`<div class="c-chip">🎒 Booster ${Math.ceil(S.c.bt)}s</div>`;if(C.bots.length&&C.swarmT>0)s+=`<div class="c-chip">🤖 Swarm ${Math.ceil(C.swarmT)}s</div>`;
   let am=0;for(const m of C.mags)if(m.st!=='done')am++;if(am)s+=`<div class="c-chip">🧲 Magnet${am>1?' ×'+am:''} at work</div>`;if(PF.streak>=2)s+=`<div class="c-chip c-pchip">✨ Perfect streak ×${PF.streak}</div>`;if(s!==cFxS){cFxS=s;$('c-fx').innerHTML=s;}}
