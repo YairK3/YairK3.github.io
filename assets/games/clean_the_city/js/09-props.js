@@ -20,8 +20,9 @@ const PG={
  hoop:mergeGeos([[G.cyl8,Mx(0,1.7,0,0,.08,3.4,.08),'#3a3d40'],[G.box,Mx(0,3.3,.5,0,.06,.06,1),'#3a3d40'],[G.box,Mx(0,3.4,1,0,1.8,1.05,.06),'#f4f4f4'],[G.box,Mx(0,3.3,1.03,0,.6,.45,.02),'#d62828'],[G.tor,Mx(0,3.05,1.28,0,.23,.23,.23,PI/2),'#ff7b00']]),
  shelter:mergeGeos([[G.box,Mx(0,2.5,0,0,4.6,.08,1.6),'#3a3d40'],[G.box,Mx(-2.25,1.25,-.7,0,.08,2.5,.08),'#3a3d40'],[G.box,Mx(2.25,1.25,-.7,0,.08,2.5,.08),'#3a3d40'],[G.box,Mx(-2.25,1.25,.7,0,.08,2.5,.08),'#3a3d40'],[G.box,Mx(2.25,1.25,.7,0,.08,2.5,.08),'#3a3d40'],[G.box,Mx(0,.5,-.5,0,3.6,.06,.4),'#a0703f'],[G.box,Mx(2.2,1.35,0,0,.06,1.8,1.2),'#4ea8de']]),
  stall:(c)=>mergeGeos([[G.box,Mx(0,.85,0,0,3,.08,1.6),'#a0703f'],[G.box,Mx(0,.45,.75,0,3,.8,.06),'#8a5c32'],...[[-1.45,-.75],[1.45,-.75],[-1.45,.75],[1.45,.75]].map(([x,z])=>[G.cyl8,Mx(x,1.15,z,0,.05,2.3,.05),'#5c4630']),...[0,1,2,3,4,5,6,7].map(k=>[G.box,Mx(-1.5+.1875+k*.375,2.3,0,0,.375,.05,2.1,.18),k%2?'#f8f4ec':c]),...[0,1,2,3,4,5].map(k=>[G.box,Mx(-1.1+k*.44,1.0,0,0,.4,.2,.5),'#c89c68']),...Array.from({length:18},(_,k)=>[G.sph,Mx(-1.2+(k%6)*.44+rnd(-.06,.06),1.16,-.12+Math.floor(k/6)*.14,0,.075),['#e63946','#ffbe0b','#57cc99','#ff7b00','#9d4edd','#f4a261'][(k+Math.floor(k/6))%6]])])};
-inst(PG.trunk,PROPS.tree,t=>[Mx(t.x,t.y||0,t.z,t.c*6,t.s)],true,VCI0);
-inst(PG.canopy,PROPS.tree,t=>[Mx(t.x,t.y||0,t.z,t.c*6,t.s),['#4f8f3a','#5e9e44','#447f31','#6aab4c','#58923f'][Math.floor(t.c*5)]],true);
+// park trees stand taller (longer trunk, canopy 1 m higher) so the camera walks under the leaves, not through them
+inst(PG.trunk,PROPS.tree,t=>[Mx(t.x,t.y||0,t.z,t.c*6,t.s,t.park?t.s+1/2.2:t.s,t.s)],true,VCI0);
+inst(PG.canopy,PROPS.tree,t=>[Mx(t.x,(t.y||0)+(t.park?1:0),t.z,t.c*6,t.s),['#4f8f3a','#5e9e44','#447f31','#6aab4c','#58923f'][Math.floor(t.c*5)]],true);
 inst(PG.bush,PROPS.bush,t=>[Mx(t.x,(t.y||0)-1.6*t.s,t.z,t.c*6,t.s*.55),['#4a8a36','#5a9a40','#3f7a2f'][Math.floor(t.c*3)]],true);
 inst(PG.lamp,PROPS.lamp,l=>[Mx(l.x,l.y,l.z,l.ry+PI)],true,VCI0);
 inst(PG.bench,PROPS.bench,b=>[Mx(b.x,b.y,b.z,b.ry)],true,VCI0);

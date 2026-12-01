@@ -26,7 +26,7 @@ function tryCode(){if(inp.value.trim().toLowerCase()===DEV_CODE){inp.value='';$(
 function refreshUI(){$('h-code').classList.toggle('hidden',DEV.on);$('h-panel').classList.toggle('hidden',!DEV.on);$('h-fly').classList.toggle('on',DEV.fly);$('h-money').classList.toggle('on',DEV.money);
  const b=$('h-badge');b.classList.toggle('hidden',!DEV.on);b.textContent='DEV'+(DEV.fly?' · FLY':'')+(DEV.money?' · ∞$':'');}
 function setOn(on){if(!on){setFly(false);setMoney(false);}DEV.on=on;try{on?localStorage.setItem(DKEY,'1'):localStorage.removeItem(DKEY);}catch(e){}refreshUI();}
-function setFly(on){if(on&&!DEV.on)return;if(DEV.fly===on)return;DEV.fly=on;
+function setFly(on){if(on&&!DEV.on)return;if(DEV.fly===on)return;DEV.fly=on;rig.visible=!on;reachRing.visible=!on;/* no floating arms or aim ring while flying */
  if(on){P.vx=P.vz=P.vy=0;P.onGround=false;P.y+=.5;}
  else{// land somewhere the player fits, then fall to the ground
   if(blockedP(P.x,P.z,P_R,P.y)||P.x<1||P.z<1||P.x>MW-1||P.z>MD-1){const cx=clamp(P.x,1,MW-1),cz=clamp(P.z,1,MD-1);let done=false;

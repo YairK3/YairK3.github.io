@@ -3,6 +3,10 @@
 Changes that matter to a player or to whoever works on the game next, newest first. One line per change. See [CLAUDE.md](CLAUDE.md) for how to add entries.
 
 ## 2026-12-01
+- Fixed: traffic drove across the river; north-south cars now turn along the riverside road.
+- Fixed: a row of market stalls stood outside the map on the perimeter road.
+- Fixed: the camera walked into the park trees' leaves; park trees are taller with raised canopies.
+- Changed: no floating arms or aim ring while flying in developer mode.
 - New: the city map follows Kevin Lynch's five elements: a river with bridges along the south edge, four rooftop landmarks (Recycling Beacon, Old Town Clock, TV Tower, St. Cobble Spire), four named crossings with roundels and lantern posts, district-coloured lamp banners, and the orange Plaza Ring trail. The minimap shows them all. Saves stay valid.
 - Fixed: progress (cleaned trash) was lost on reload because the park's trees, bushes and flower beds were placed with Math.random, so the world changed every load. Saves now also carry a world signature.
 - Fixed: you kept walking on your own after a ⌘ shortcut or switching apps (stuck keys).

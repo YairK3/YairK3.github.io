@@ -27,7 +27,7 @@ for(const o of world.children){if(!o.isMesh||o.isInstancedMesh||!o.geometry)cont
  let ok=true;for(let i=0;i<p.count;i++){const y=p.getY(i);if(y<2.3||y>3.45){ok=false;break;}}if(!ok)continue;
  for(let q=0;q<p.count;q+=6){let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9,y0=1e9;for(let k=q;k<q+6;k++){const x=p.getX(k),z=p.getZ(k),y=p.getY(k);if(x<x0)x0=x;if(x>x1)x1=x;if(z<z0)z0=z;if(z>z1)z1=z;if(y<y0)y0=y;}
   if(y0>2.6)coverR(x0,z0,x1,z1,2.6-CURB);else dripLine(x0,z0,x1,z1,2.38);}}
-for(const t of PROPS.tree){const s=t.s||1;for(let k=0;k<5;k++){const a=k*1.26+t.c*6,r=1.25*s;DRIP.push(t.x+Math.cos(a)*r,(t.y||0)+2.2*s,t.z+Math.sin(a)*r);}}
+for(const t of PROPS.tree){const s=t.s||1;for(let k=0;k<5;k++){const a=k*1.26+t.c*6,r=1.25*s;DRIP.push(t.x+Math.cos(a)*r,(t.y||0)+2.2*s+(t.park?1:0),t.z+Math.sin(a)*r);}}
 const VTF=!!renderer.capabilities.vertexTextures;
 const HT=new Uint8Array(GW*GH*4);
 for(let i=0;i<GW*GH;i++){HT[i*4]=CV[i];HT[i*4+1]=Math.min(255,Math.round(hgt[i]*255));HT[i*4+2]=grid[i]||CV[i]?0:surf[i]===SU.grass?70:255;HT[i*4+3]=255;}
@@ -297,8 +297,13 @@ const carGeo=(()=>{const A={p:[],n:[],c:[]};for(const g of[PG.car,PG.carGlass]){
 const LANES=[{ax:0,c:-5,d:1},{ax:0,c:-8.2,d:-1},{ax:0,c:MD+5,d:-1},{ax:0,c:MD+8.2,d:1},{ax:1,c:-5,d:-1},{ax:1,c:-8.2,d:1},{ax:1,c:MW+5,d:1},{ax:1,c:MW+8.2,d:-1}];
 const NCAR=12,CARS=[];
 const carIM=new THREE.InstancedMesh(carGeo,carMat,NCAR);carIM.instanceMatrix.setUsage(THREE.DynamicDrawUsage);carIM.frustumCulled=false;carIM.receiveShadow=true;world.add(carIM);
-for(let k=0;k<NCAR;k++){const L=LANES[k%LANES.length];CARS.push({L,s:rnd(-90,230),v:rnd(9,14),x:0,z:0,vx:0,vz:0});carIM.setColorAt(k,tmpC2.set(CARC[(k*5+3)%CARC.length]).convertSRGBToLinear());}
-function carsStep(dt){for(let k=0;k<NCAR;k++){const c=CARS[k],L=c.L;c.s+=L.d*c.v*dt;if(c.s>235||c.s<-95){c.s=L.d>0?-95:235;c.v=rnd(9,14);}
+// the river (module I) lies south of the riverside road: north-south lanes turn onto it instead of crossing the water
+const QA=MD+5,QB=MD+8.2,laneOf=(ax,c)=>LANES.find(l=>l.ax===ax&&l.c===c);
+for(let k=0;k<NCAR;k++){const L=LANES[k%LANES.length];let s=rnd(-90,230);if(L.ax===1&&s>QA-4)s=rnd(-90,QA-8);CARS.push({L,s,v:rnd(9,14),x:0,z:0,vx:0,vz:0});carIM.setColorAt(k,tmpC2.set(CARC[(k*5+3)%CARC.length]).convertSRGBToLinear());}
+function carsStep(dt){for(let k=0;k<NCAR;k++){const c=CARS[k];let L=c.L;const prev=c.s;c.s+=L.d*c.v*dt;
+  if(L.ax===1&&L.d>0){const tz=L.c<MW/2?QB:QA;if(c.s>=tz){c.L=laneOf(0,tz);c.s=L.c;}}// southbound: turn along the river
+  else if(L.ax===0&&(L.c===QA||L.c===QB)){const tx=L.c===QB?MW+8.2:-5;if((prev-tx)*(c.s-tx)<=0&&Math.random()<.5){c.L=laneOf(1,tx);c.s=L.c;}}// riverside: sometimes turn north
+  if(c.s>235||c.s<-95){if(c.L.ax===1){c.L=laneOf(0,QB);c.s=-95;}else c.s=c.L.d>0?-95:235;c.v=rnd(9,14);}L=c.L;
   if(L.ax===0){c.x=c.s;c.z=L.c;c.vx=L.d*c.v;c.vz=0;}else{c.x=L.c;c.z=c.s;c.vx=0;c.vz=L.d*c.v;}
   o3.position.set(c.x,0,c.z);o3.rotation.set(0,L.ax===0?(L.d>0?0:PI):(L.d>0?-PI/2:PI/2),0);o3.scale.setScalar(1);o3.updateMatrix();carIM.setMatrixAt(k,o3.matrix);}
  carIM.instanceMatrix.needsUpdate=true;}
