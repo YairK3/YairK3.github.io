@@ -1,6 +1,12 @@
 /* ===================== player & tool rig ===================== */
 const P={x:S.px,z:S.pz,y:CURB,vy:0,yaw:S.yaw||0,pitch:-.42,vx:0,vz:0,walk:0,onGround:true,incoming:0,kind:'player',spd:0,sellT:0,bob:0,crouch:0};
 function blocked(x,z,r){if(x-r<.4||z-r<.4||x+r>MW-.4||z+r>MD-.4)return true;const c0=Math.floor((x-r)/CS),c1=Math.floor((x+r)/CS),r0=Math.floor((z-r)/CS),r1=Math.floor((z+r)/CS);for(let a=r0;a<=r1;a++)for(let b=c0;b<=c1;b++)if(grid[a*GW+b])return true;return false;}
+// the player: a slim hitbox, and solid cells with a TOP within reach of the feet can be stepped or jumped onto (cars, benches, dumpsters)
+const P_R=.22,STEP=.35,MANTLE=.55;// step up while walking; pull up onto things while in the air
+const reachUp=()=>P.onGround?STEP:MANTLE;
+function blockedP(x,z,r,feet){if(x-r<.4||z-r<.4||x+r>MW-.4||z+r>MD-.4)return true;const c0=Math.floor((x-r)/CS),c1=Math.floor((x+r)/CS),r0=Math.floor((z-r)/CS),r1=Math.floor((z+r)/CS);for(let a=r0;a<=r1;a++)for(let b=c0;b<=c1;b++){const k=a*GW+b;if(grid[k]&&!(TOP[k]>0&&TOP[k]<=feet+reachUp()))return true;}return false;}
+function movePlayer(dx,dz,r){const n=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/.1)),ddx=dx/n,ddz=dz/n;for(let k=0;k<n;k++){if(ddx&&!blockedP(P.x+ddx,P.z,r,P.y))P.x+=ddx;if(ddz&&!blockedP(P.x,P.z+ddz,r,P.y))P.z+=ddz;}}
+function groundAt(x,z,r,feet){let h=hAt(x,z);const c0=Math.floor((x-r)/CS),c1=Math.floor((x+r)/CS),r0=Math.floor((z-r)/CS),r1=Math.floor((z+r)/CS);for(let a=r0;a<=r1;a++)for(let b=c0;b<=c1;b++){const k=a*GW+b,t=TOP[k];if(t>h&&grid[k]&&t<=feet+reachUp())h=t;}return h;}
 function moveEnt(e,dx,dz,r){const n=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/.1)),ddx=dx/n,ddz=dz/n;let moved=false;for(let k=0;k<n;k++){if(ddx&&!blocked(e.x+ddx,e.z,r)){e.x+=ddx;moved=true;}if(ddz&&!blocked(e.x,e.z+ddz,r)){e.z+=ddz;moved=true;}}return moved;}
 if(blocked(P.x,P.z,.4)){P.x=70;P.z=86;}
 P.y=hAt(P.x,P.z);

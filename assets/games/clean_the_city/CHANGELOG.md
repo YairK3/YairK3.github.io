@@ -3,6 +3,13 @@
 Changes that matter to a player or to whoever works on the game next, newest first. One line per change. See [CLAUDE.md](CLAUDE.md) for how to add entries.
 
 ## 2026-12-01
+- New: conveyor belts (Robots tab: Conveyor Belts, Belt Motors). Press B to build, hold and drag to draw a path, R to rotate, right-click to remove. Empty your bag next to a belt and it rides to the Recycling Center to be sold.
+- New: jump onto cars, benches and dumpsters; you can reach car hoods and roofs.
+- Changed: smaller player hitbox, so you no longer get stuck between objects.
+- Changed: cleaner HUD: slimmer mission cards, a compact ability card, softer shadows, and the controls hint fades after 45 seconds of play.
+- Removed: the screen swirl distortion when using a vacuum tool.
+- Fixed: robots and drones no longer stop working (claims on trash were never released) or get stuck on poles while returning to the station.
+- Code: game files load with a version tag, so a browser never mixes cached old files with new ones.
 - Code: moved all game files into `assets/games/clean_the_city/`. The entry page is now `index.html`, and the game's URL is `/assets/games/clean_the_city/` (was `/assets/games/clean_the_city.html`).
 - Code: added a "History and docs" section to CLAUDE.md (commit messages, keeping docs current, this changelog).
 - Code: split the single page into `style.css` and 33 section files in `js/`, loaded in order by the entry page. No build step; gameplay and saves unchanged.

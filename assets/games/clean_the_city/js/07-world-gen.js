@@ -44,3 +44,11 @@ for(const p of PROPS.hydrant)p.y=CURB;for(const p of PROPS.lamp)p.y=CURB;for(con
 for(const c of PROPS.car)c.y=hAtRaw(c.x,c.z);
 function hAtRaw(x,z){const c=clamp(Math.floor(x/CS),0,GW-1),r=clamp(Math.floor(z/CS),0,GH-1);return hgt[r*GW+c];}
 const hAt=hAtRaw;
+// walkable tops of solid props (absolute y) so the player can jump onto them; 0 = not standable
+const TOP=new Float32Array(GW*GH);
+{const top=(x0,z0,x1,z1,y)=>paint(x0,z0,x1,z1,i=>{if(grid[i]&&y>TOP[i])TOP[i]=y;});
+ for(const c of PROPS.car){const b=c.y!==undefined?c.y:hAtRaw(c.x,c.z),lz=Math.abs(Math.sin(c.ry))>.5;
+  top(c.x-(lz?.95:2.1),c.z-(lz?2.1:.95),c.x+(lz?.95:2.1),c.z+(lz?2.1:.95),b+.92);// hood and boot
+  top(c.x-(lz?.8:1.25),c.z-(lz?1.25:.8),c.x+(lz?.8:1.25),c.z+(lz?1.25:.8),b+1.4);}// roof
+ for(const d of PROPS.dumpster)top(d.x-1,d.z-1.1,d.x+1,d.z+1.1,(d.y||0)+1.25);
+ for(const p of PROPS.bench)top(p.x-1.1,p.z-.5,p.x+1.1,p.z+.5,(p.y||0)+.48);}

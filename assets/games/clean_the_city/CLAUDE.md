@@ -7,28 +7,34 @@ Paths are relative to this folder.
 - `index.html`: the markup, the three.js CDN tags, and a small inline loader. It uses relative paths, so the folder can move as a whole.
 - `style.css`: all styles.
 - `js/NN-section.js`: one file per section. The loader runs them in order, as classic scripts that share one global scope. Each file can use anything declared in earlier files, but not anything from a later file while it is loading (calling later code from inside functions is fine). The loader's `FILES` list says which loading message shows before which file. To add a file, add it to `FILES`.
+- The loader adds `?v=VER` to every `js/` URL and `style.css` carries the same tag. Bump `VER` (and the stylesheet tag) in `index.html` whenever any of those files change, so browsers never run a mix of cached old files and new ones.
 - Because the scope is global, top-level names must not clash with non-configurable `window` properties (e.g. `top`).
 
 Each file holds one section, headed by a marker like `/* ===================== update ===================== */`. The sections come in this order:
 
-utils, data (TOOLS / UPG / AUTO), state (`S` save object, derived stats, `HOOK` + `fire()`, `ENV`), renderer / scene, textures, geometry helpers, world gen (`grid`, `hAt`, `cellFree`), map meshes, props, recycling station, trash, flow field, player & tool rig, particles, audio, game state, entity models, input, update, visuals per frame, fx canvas, minimap, icons, shop, HUD, welcome / win, then MODULE A–F, then loop.
+utils, data (TOOLS / UPG / AUTO), state (`S` save object, derived stats, `HOOK` + `fire()`, `ENV`, `MODE`), renderer / scene, textures, geometry helpers, world gen (`grid`, `hAt`, `cellFree`, `TOP`), map meshes, props, recycling station, trash, flow field, player & tool rig, particles, audio, game state, entity models, input, update, visuals per frame, fx canvas, minimap, icons, shop, HUD, welcome / win, then MODULE A–G, then loop.
 
 **Trash** uses typed arrays per item: `sx sz sy sox soz salive sgold sty …`. It is drawn as instanced chunks with LOD and compaction. Use `restSlot(i)` after moving an item and `hideSlot(i)` after it dies.
 
-**Modules** each live between their own markers and register on hooks: `HOOK.update/visuals/collect/pick/sell/key/mouse/buy/fx/hud/start/mini`.
+**Player movement**: hitbox radius `P_R` (0.22 m). `TOP` holds the walkable top height of some solid cells (cars, benches, dumpsters; filled in world gen and module E). `blockedP` / `movePlayer` / `groundAt` let the player step up to 0.35 m while walking and pull up 0.55 m while airborne, so a jump reaches car hoods and roofs. Other solid cells stay walls.
+
+**Robots** (`updBot`): ground robots collide with radius `BOT_R` (0.24 m, under half a cell, so they fit every gap the flow field uses). Always drop a target with `botFree(r)` so its claim (`sclaim`) is released. `botUnstick` makes stuck robots detour, skip unreachable trash for 12 s, step out of obstacles, and as a last resort hop to a free spot nearby.
+
+**Modules** each live between their own markers and register on hooks: `HOOK.update/visuals/collect/pick/sell/key/mouse/buy/fx/hud/start/mini/save`. `fire('save')` runs at the start of `save()`, so a module can write its state into `S` there.
 - A: missions, districts, events, achievements.
 - B: game feel, day/night, wind, audio bed, photo mode.
 - C: perfect clicks, right-click abilities, gadgets, tool hotkeys, prestige.
 - D: realistic ground and facade shaders, interior-mapped windows, grading, reacts to `ENV`.
 - E: outer city blocks, cars, street furniture. Solid objects write to `grid`; trash is relocated within `MAXD`; the flow field is rebuilt.
 - F: weather (writes `ENV`), wildlife, spatial audio, camera and arm sway, footsteps.
+- G: conveyor belts (shop: Robots tab). B toggles build mode (`MODE.build`, which also idles module C's abilities and hotkeys). Pieces sit on a 2 m tile grid and point one of four ways. A bag emptied next to a belt rides it as bundles, which are sold when they leave a belt inside the drop-off zone. Belts are walk-through and never touch `grid` or the flow field. Placing one moves trash out of its footprint within `MAXD`. Save key `S.g`.
 
 ## Rules
 - Trash never respawns. The city must always be able to reach 100% clean.
 - No walking pedestrians; the player asked for them to be removed.
 - Performance matters. Avoid per-frame loops over all items and per-frame allocations. Prefer instanced or merged meshes and fake lights over real ones. Dynamic resolution and auto quality live in `loop()`.
 - Saves are stored in localStorage under `cleanTheCityFPS_v2` (plus `_t` for trash bits and `_prestige`). Keep old saves loading.
-- `window.__g`, `__gA` … `__gF` are debug handles for testing in the browser console.
+- `window.__g`, `__gA` … `__gG` are debug handles for testing in the browser console.
 
 ## History and docs
 - Git history is the full record of code changes. Use `git log --follow -- assets/games/clean_the_city/index.html` or `git log -- assets/games/` to see what changed before.

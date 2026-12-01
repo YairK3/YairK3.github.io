@@ -30,8 +30,8 @@ function update(dt){
  if(keys.KeyW){mx+=f[0];mz+=f[1];}if(keys.KeyS){mx-=f[0];mz-=f[1];}if(keys.KeyD){mx+=rt[0];mz+=rt[1];}if(keys.KeyA){mx-=rt[0];mz-=rt[1];}
  const ml=Math.hypot(mx,mz);if(ml>0){mx/=ml;mz/=ml;}
  const sprint=(keys.ShiftLeft||keys.ShiftRight)&&ml>0?1.5:1;const sp=speedOf()*sprint;const k=1-Math.exp(-dt*(P.onGround?10:3));P.vx=lerp(P.vx,mx*sp,k);P.vz=lerp(P.vz,mz*sp,k);
- moveEnt(P,P.vx*dt,P.vz*dt,S.tool==='sweeper'?1.15:.35);P.spd=Math.hypot(P.vx,P.vz);
- const gh=hAt(P.x,P.z);P.vy-=15*dt;P.y+=P.vy*dt;if(P.y<=gh){if(!P.onGround&&P.vy<-3)sfx.step();P.y=gh;P.vy=0;P.onGround=true;}else if(P.y-gh>.02&&P.vy<0)P.onGround=false;if(P.onGround&&P.y<gh+.2)P.y=lerp(P.y,gh,Math.min(1,dt*20));
+ movePlayer(P.vx*dt,P.vz*dt,S.tool==='sweeper'?1.15:P_R);P.spd=Math.hypot(P.vx,P.vz);
+ const gh=groundAt(P.x,P.z,S.tool==='sweeper'?0:P_R,P.y);P.vy-=15*dt;P.y+=P.vy*dt;if(P.y<=gh){if(!P.onGround&&P.vy<-3)sfx.step();P.y=gh;P.vy=0;P.onGround=true;}else if(P.y-gh>.02&&P.vy<0)P.onGround=false;if(P.onGround&&P.y<gh+.2)P.y=lerp(P.y,gh,Math.min(1,dt*20));
  if(P.onGround&&P.spd>.5){P.walk+=P.spd*dt;const ph=Math.floor(P.walk/1.6);if(ph!==stepPhase){stepPhase=ph;if(S.tool!=='sweeper')sfx.step();}}
  // click to clean
  cdT=Math.max(0,cdT-dt);passT=Math.max(0,passT-dt);
@@ -76,19 +76,32 @@ function update(dt){
  while(S.ms<MS.length&&cleanPct()>=MS[S.ms].p){const m=MS[S.ms];S.ms++;addCoins(m.g);sfx.big();toast(`🏅 ${Math.round(m.p*100)}% clean! City grant +$${fmt(m.g)}`);for(let q=0;q<20;q++)fcoins.push({sx:W/2+rnd(-60,60),sy:80,t:-q*.04,dur:rnd(.5,.8),cx:rnd(0,W/2),cy:rnd(100,260)});burst(P.x+f[0]*3,P.y+2.5,P.z+f[1]*3,70,['#ffd23f','#3ad59f','#4facfe','#ff5f6d','#ffffff'],4,.15,1.4,4,4);save();}
  if(!S.won&&aliveN===0&&flying.length===0){S.won=1;save();showWin();}
  fire('update',dt);}
+// robots: claims are released whenever a target is dropped; stuck robots detour, skip unreachable trash for a while, and step out of obstacles
+function botFree(r){if(r.tgt>=0){if(sclaim[r.tgt]===r.id)sclaim[r.tgt]=0;r.tgt=-1;}}
+function botAvoid(r,i){return r.av&&time<r.av.t&&(sx[i]+sox[i]-r.av.x)**2+(sz[i]+soz[i]-r.av.z)**2<2.25;}
+function botEscape(r){for(let d=.25;d<=3;d+=.25)for(let a=0;a<16;a++){const x=r.x+Math.cos(a/16*TAU)*d,z=r.z+Math.sin(a/16*TAU)*d;if(!blocked(x,z,BOT_R)){r.x=x;r.z=z;return true;}}return false;}
+function botUnstick(r,tx,tz,dt){r.sT+=dt;if(r.sT<1)return;const moved=Math.hypot(r.x-r.sx,r.z-r.sz);r.sT=0;r.sx=r.x;r.sz=r.z;
+ if(blocked(r.x,r.z,BOT_R)){botEscape(r);r.stk=0;return;}
+ if(tx===null||moved>.35){r.stk=0;return;}
+ r.stk=(r.stk||0)+1;
+ if(r.mode!=='ret'&&r.tgt>=0&&r.stk>=2){r.av={x:tx,z:tz,t:time+12};botFree(r);r.stk=0;return;}
+ r.detA=Math.atan2(tz-r.z,tx-r.x)+(r.stk%2?1:-1)*PI/2*(1+.3*Math.random());r.detT=.6+.3*r.stk;
+ if(r.stk>=4){let best=null,bd=Math.hypot(tx-r.x,tz-r.z);for(let d=.5;d<=2.5;d+=.5)for(let k=0;k<12;k++){const x=r.x+Math.cos(k/12*TAU)*d,z=r.z+Math.sin(k/12*TAU)*d;if(blocked(x,z,BOT_R))continue;const dd=Math.hypot(tx-x,tz-z);if(dd<bd-.3){bd=dd;best=[x,z];}}
+  if(best){r.x=best[0];r.z=best[1];r.sx=r.x;r.sz=r.z;}r.stk=0;r.detT=0;}}
 function updBot(r,dt,fly){const spd=(fly?7:3.2)*rMul(),capR=rcapAt(lv('rcap'))*(fly?3:1),rad=fly?1.6:.85,rate=(fly?9:3.2)*rArm();r.blink+=dt;
- if(r.n+r.incoming>=capR||(aliveN===0&&r.n>0&&r.incoming===0))r.mode='ret';let tx=null,tz=null;
+ if(r.mode!=='ret'&&(r.n+r.incoming>=capR||(aliveN===0&&r.n>0&&r.incoming===0))){r.mode='ret';botFree(r);}let tx=null,tz=null;
+ if(r.mode==='ret'&&r.incoming>0){if((r.inT=(r.inT||0)+dt)>3){r.inT=0;let n=0;for(const f of flying)if(f.owner===r)n++;r.incoming=n;}}else r.inT=0;
  if(r.mode==='ret'){const dist=Math.hypot(r.x-ST.x,r.z-ST.z);
-  if(dist<zoneR()*.8&&r.incoming===0){if(r.n>0){const n=Math.min(r.n,6);for(let q=0;q<n;q++)launchFly(r.x,r.fy,r.z,r.val/n*sellMult(),'robot');}r.n=0;r.val=0;r.mode='seek';r.tgt=-1;}
+  if(dist<zoneR()*.8&&r.incoming===0){if(r.n>0){const n=Math.min(r.n,6);for(let q=0;q<n;q++)launchFly(r.x,r.fy,r.z,r.val/n*sellMult(),'robot');}r.n=0;r.val=0;r.mode='seek';botFree(r);}
   else if(fly){tx=ST.x;tz=ST.z;}else{const c=Math.floor(r.x/CS),rw=Math.floor(r.z/CS);let best=FF[rw*GW+c],bi=-1;for(let oy=-2;oy<=2;oy++)for(let ox=-2;ox<=2;ox++){if(!ox&&!oy)continue;const cc=c+ox,rr=rw+oy;if(cc<0||rr<0||cc>=GW||rr>=GH)continue;const v=FF[rr*GW+cc];if(v<best){best=v;bi=rr*GW+cc;}}if(bi>=0){tx=((bi%GW)+.5)*CS;tz=(((bi/GW)|0)+.5)*CS;}else{tx=ST.x;tz=ST.z;}}}
  else{if(r.tgt>=0&&(salive[r.tgt]!==1||sclaim[r.tgt]!==r.id))r.tgt=-1;r.think-=dt;
-  if(r.tgt<0&&r.think<=0&&aliveN>0){r.think=.35+Math.random()*.3;let best=-1,bd=1e9;query(r.x,r.z,5,i=>{if(salive[i]!==1||sclaim[i])return;const d2=(sx[i]-r.x)**2+(sz[i]-r.z)**2;if(d2<bd){bd=d2;best=i;}});
+  if(r.tgt<0&&r.think<=0&&aliveN>0){r.think=.35+Math.random()*.3;let best=-1,bd=1e9;query(r.x,r.z,5,i=>{if(salive[i]!==1||sclaim[i]||botAvoid(r,i))return;const d2=(sx[i]-r.x)**2+(sz[i]-r.z)**2;if(d2<bd){bd=d2;best=i;}});
    if(best<0){const mc0=Math.floor(r.x/MC),mr0=Math.floor(r.z/MC);let found=-1;for(let ring=1;ring<36&&found<0;ring++){let bd2=1e9;for(let dy=-ring;dy<=ring;dy++)for(let dx=-ring;dx<=ring;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!==ring)continue;const a=mc0+dx,b=mr0+dy;if(a<0||b<0||a>=MCW||b>=MCH)continue;const kk=b*MCW+a;if(mcAlive[kk]>0){const d2=dx*dx+dy*dy;if(d2<bd2){bd2=d2;found=kk;}}}}
-    if(found>=0){const gx=(found%MCW+.5)*MC,gz=(Math.floor(found/MCW)+.5)*MC;query(gx,gz,2.5,i=>{if(salive[i]!==1||sclaim[i])return;const d2=(sx[i]-r.x)**2+(sz[i]-r.z)**2;if(d2<bd){bd=d2;best=i;}});}}
+    if(found>=0){const gx=(found%MCW+.5)*MC,gz=(Math.floor(found/MCW)+.5)*MC;query(gx,gz,2.5,i=>{if(salive[i]!==1||sclaim[i]||botAvoid(r,i))return;const d2=(sx[i]-r.x)**2+(sz[i]-r.z)**2;if(d2<bd){bd=d2;best=i;}});}}
    if(best>=0){sclaim[best]=r.id;r.tgt=best;}}
   if(r.tgt>=0){tx=sx[r.tgt]+sox[r.tgt];tz=sz[r.tgt]+soz[r.tgt];}}
- if(tx!==null){const dx=tx-r.x,dz=tz-r.z,d=Math.hypot(dx,dz)||1,mv=Math.min(d,spd*dt);if(fly){r.x=clamp(r.x+dx/d*mv,1,MW-1);r.z=clamp(r.z+dz/d*mv,1,MD-1);}else moveEnt(r,dx/d*mv,dz/d*mv,.45);r.ang=angLerp(r.ang,Math.atan2(dx,dz),dt*8);}
- if(!fly){r.sT+=dt;if(r.sT>1.2){if(Math.hypot(r.x-r.sx,r.z-r.sz)<.3&&r.mode!=='ret'){if(r.tgt>=0){sclaim[r.tgt]=0;r.tgt=-1;}r.x+=rnd(-.3,.3);r.z+=rnd(-.3,.3);if(blocked(r.x,r.z,.45)){r.x=r.sx;r.z=r.sz;}}r.sT=0;r.sx=r.x;r.sz=r.z;}}
+ if(tx!==null){let dx=tx-r.x,dz=tz-r.z;const d=Math.hypot(dx,dz)||1,mv=Math.min(d,spd*dt);dx/=d;dz/=d;if(!fly&&r.detT>0){r.detT-=dt;dx=Math.cos(r.detA);dz=Math.sin(r.detA);}if(fly){r.x=clamp(r.x+dx*mv,1,MW-1);r.z=clamp(r.z+dz*mv,1,MD-1);}else moveEnt(r,dx*mv,dz*mv,BOT_R);r.ang=angLerp(r.ang,Math.atan2(dx,dz),dt*8);}
+ if(!fly)botUnstick(r,tx,tz,dt);
  const gy=fly?4.2:hAt(r.x,r.z);r.tv.set(r.x,gy+(fly?0:.45),r.z);
  r.acc=Math.min(r.acc+rate*dt,rate*.3+1);let space=capR-r.n-r.incoming;if(space>0&&r.acc>=1){query(r.x,r.z,rad,i=>{if(r.acc<1||space<=0||salive[i]!==1||(sclaim[i]&&sclaim[i]!==r.id))return;const dx=sx[i]+sox[i]-r.x,dz=sz[i]+soz[i]-r.z;if(dx*dx+dz*dz<rad*rad){startFly(i,r,[()=>r.tv],{hop:fly?.2:.25});space--;r.acc-=1;}});}
  const fill=Math.min(1,r.n/capR);

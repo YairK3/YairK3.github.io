@@ -246,7 +246,7 @@ function edgeSpots(b){const out=[],ins=b.t==='old'||b.t==='old2'||b.t==='shops'|
 function furn(kind,x,z,ry,y){// ry: the inward direction the object faces
  const s=Math.abs(Math.sin(ry))>.5;
  switch(kind){
-  case'bench':{const c=fpRect(x,z,ry,.95,.32);if(want(c,x,z))place(P_.bench,x,y,z,ry);else return false;break;}
+  case'bench':{const c=fpRect(x,z,ry,.95,.32);if(want(c,x,z)){place(P_.bench,x,y,z,ry);for(const k of c)TOP[k]=Math.max(TOP[k],y+.48);}else return false;break;}
   case'bin':{const c=fpRect(x,z,ry,.26,.26);if(!want(c,x,z,.3))return false;R()<.25?place(P_.bin2,x,y,z,ry,{c:pick(['#2f6fb0','#2f8a4f','#c9a227'])}):place(P_.bin,x,y,z,ry);break;}
   case'rack':{const c=fpRect(x,z,ry,1.25,.62);if(!want(c,x,z))return false;const bikes=[];for(let k=0;k<3;k++)if(R()<.62)bikes.push([k,R()<.5,pick(BIKEC)]);place(P_.rack,x,y,z,ry+PI/2,{n:3,bikes});break;}
   case'news':{const c=fpRect(x,z,ry,.75,.25);if(!want(c,x,z))return false;place(P_.news,x,y,z,ry,{cs:[pick(['#1d6fb8','#2a9d8f']),pick(['#d62828','#e9a32a']),pick(['#f2c230','#f1faee','#6a4c93'])]});break;}
@@ -426,7 +426,7 @@ for(const c of SOLID){for(const k of c)if(grid[k]===2)grid[k]=0;solid(c);}// com
 FF.fill(65535);{const q=new Int32Array(GW*GH);let h=0,t=0;for(let r=0;r<GH;r++)for(let c=0;c<GW;c++){const i=r*GW+c;if(grid[i])continue;if(Math.hypot((c+.5)*CS-ST.x,(r+.5)*CS-ST.z)<7.5){FF[i]=0;q[t++]=i;}}
  while(h<t){const i=q[h++],c=i%GW,r=(i/GW)|0,nd=FF[i]+1;if(c>0&&!grid[i-1]&&FF[i-1]>nd){FF[i-1]=nd;q[t++]=i-1;}if(c<GW-1&&!grid[i+1]&&FF[i+1]>nd){FF[i+1]=nd;q[t++]=i+1;}if(r>0&&!grid[i-GW]&&FF[i-GW]>nd){FF[i-GW]=nd;q[t++]=i-GW;}if(r<GH-1&&!grid[i+GW]&&FF[i+GW]>nd){FF[i+GW]=nd;q[t++]=i+GW;}}}
 if(blocked(P.x,P.z,.35)){outer:for(let r=.5;r<8;r+=.5)for(let a=0;a<16;a++){const x=P.x+Math.cos(a/16*TAU)*r,z=P.z+Math.sin(a/16*TAU)*r;if(!blocked(x,z,.36)){P.x=x;P.z=z;break outer;}}}
-for(const r of robots)if(blocked(r.x,r.z,.45)){r.x=ST.x;r.z=ST.z+9;}
+for(const r of robots)if(blocked(r.x,r.z,BOT_R)){r.x=ST.x;r.z=ST.z+9;}
 const meshes=[];
 function mesh(A,mat,cast,name){if(!A.p.length)return null;const g=toGeo(A);const o=new THREE.Mesh(g,mat);o.castShadow=!!cast;o.receiveShadow=true;o.name='e-'+name;o.matrixAutoUpdate=false;o.updateMatrix();world.add(o);meshes.push(o);return o;}
 const KITM=VCM;// the scene's shared vertex-colour material (not modified)

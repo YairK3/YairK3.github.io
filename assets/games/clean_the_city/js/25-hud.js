@@ -9,5 +9,5 @@ function hud(dt){dispCoins+=(S.coins-dispCoins)*Math.min(1,dt*9);if(Math.abs(S.c
  const cdp=cdT>0?1-cdT/lastCd:1;setSt('cdArc','--cd',(Math.round(cdp*200)/2)+'%');$('cross').classList.toggle('ready',cdp>=1);
  const cEl=$('combo');if(combo>=8){cEl.classList.add('on');setTxt('comboN','x'+combo);setTxt('comboM','value +'+Math.min(combo,comboCap())+'%');}else cEl.classList.remove('on');
  const fb=$('frenzy'),FN=FNf();if(frenzy>0){fb.classList.add('active');fb.classList.remove('ready');setSt('frenzy','--f',(frenzy/frenzyDur()*100).toFixed(1)+'%');setTxt('frenzyIn',Math.ceil(frenzy)+'s');}else{fb.classList.remove('active');fb.classList.toggle('ready',S.fc>=FN);setSt('frenzy','--f',(S.fc/FN*100).toFixed(1)+'%');if(last.frenzyIn!=='F'){last.frenzyIn='F';$('frenzyIn').innerHTML='<b>F</b>Frenzy';}}
- $('rKey').classList.toggle('hidden',!lv('pass'));
+ $('rKey').classList.toggle('hidden',!lv('pass'));$('keys').classList.toggle('k-off',(S.play||0)>45);// the controls cheat sheet fades once the player has had time to learn them
  fire('hud',dt);hudT-=dt;if(hudT<=0){hudT=.3;const a=countAff();for(const k of Object.keys(a)){const e=$('tb_'+k);e.textContent=a[k];e.classList.toggle('on',a[k]>0);}refreshShop();}}

@@ -1,5 +1,6 @@
 /* ===================== state ===================== */
-const HOOK={update:[],visuals:[],collect:[],pick:[],sell:[],key:[],mouse:[],buy:[],fx:[],hud:[],start:[]};
+const HOOK={update:[],visuals:[],collect:[],pick:[],sell:[],key:[],mouse:[],buy:[],fx:[],hud:[],start:[],save:[]};
+const MODE={build:false};// shared input mode: true while placing conveyor belts (module G); tools and abilities stay idle
 const ENV={wet:0,dark:0,fog:1,storm:0};// shared environment state: weather writes it, the realism module reacts to it
 function fire(n,a,b,c,d,e,f){const h=HOOK[n];let r=false;for(let k=0;k<h.length;k++)if(h[k](a,b,c,d,e,f))r=true;return r;}
 const KEY='cleanTheCityFPS_v2';

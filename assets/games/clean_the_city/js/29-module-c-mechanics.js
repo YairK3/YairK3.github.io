@@ -47,7 +47,7 @@ if(S.c.bt>0)C_MUL.cap=2;
 if((S.bagN||0)>bag.n){bag.n=S.bagN|0;if(bag.n>cap())C_MUL.capMin=bag.n;}
 const C={mags:[],bots:[],swarmT:0,rmb:false,hotT:0,armP:false,throwT:-1,throwFired:false,tw:[],twN:0,twT:0,twDur:.42,inAb:false,pickPerf:false,chipT:0,tipT:2,stuckT:0,sndT:0,botGen:0,welcome:!!cPres.moved};
 const cPerfV=new Uint8Array(NS),cV=new THREE.Vector3();
-const cActive=()=>playing&&!shopOpen&&$('pause').classList.contains('hidden')&&$('win').classList.contains('hidden')&&$('modal').classList.contains('hidden');
+const cActive=()=>!MODE.build&&playing&&!shopOpen&&$('pause').classList.contains('hidden')&&$('win').classList.contains('hidden')&&$('modal').classList.contains('hidden');
 const gBase=()=>curTool().grab*(1+.2*tl(S.tool).p);
 const cSpace=()=>cap()-bag.n-P.incoming;
 const cRt=()=>[Math.cos(P.yaw),-Math.sin(P.yaw)];
@@ -265,7 +265,7 @@ function cSetTool(id){if(!S.owned[id]){cHotNo(id);toast('🔒 '+TB[id].name+': b
 function cCycle(dir){const own=TOOLS.filter(t=>S.owned[t.id]);if(own.length<2){cHotShow();return;}let k=own.findIndex(t=>t.id===S.tool);for(let n=0;n<own.length;n++){k=(k+dir+own.length)%own.length;if(cSetTool(own[k].id))return;}}
 
 /* ---------- input ---------- */
-HOOK.mouse.push((b,e)=>{if(b===0){cJudge();return false;}if(b===2&&locked){cAbPress();return true;}return false;});
+HOOK.mouse.push((b,e)=>{if(b===0){if(!MODE.build)cJudge();return false;}if(b===2&&locked){cAbPress();return true;}return false;});
 addEventListener('mouseup',e=>{if(e.button===2)C.rmb=false;});
 addEventListener('blur',()=>{C.rmb=false;});
 document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==cv)C.rmb=false;});

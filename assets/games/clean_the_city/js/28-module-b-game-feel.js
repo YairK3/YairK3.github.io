@@ -54,11 +54,10 @@ for(const o of world.children)if(o.isInstancedMesh&&o.material===VCIC)o.customDe
 B.post=false;
 {const fs=FinalShader.fragmentShader,a1='void main(){vec3 c=tm(vUv);vec3 nb=tm(vUv+vec2(px.x,0.0))+tm(vUv-vec2(px.x,0.0))+tm(vUv+vec2(0.0,px.y))+tm(vUv-vec2(0.0,px.y));',a2='c*=1.0-dot(d,d)*vig;gl_FragColor=vec4(c,1.0);}';
  if(fs.includes(a1)&&fs.includes(a2)){
-  Object.assign(FinalShader.uniforms,{bT:{value:0},bSpd:{value:0},bNg:{value:0},bShA:{value:0},bSw:{value:new THREE.Vector4()},bSh:{value:new THREE.Vector4()},bWv:{value:new THREE.Vector4()},bFl:{value:new THREE.Vector4(1,1,1,0)}});
-  const fn=`uniform float bT,bSpd,bNg,bShA;uniform vec4 bSw,bSh,bWv,bFl;
+  Object.assign(FinalShader.uniforms,{bT:{value:0},bSpd:{value:0},bNg:{value:0},bShA:{value:0},bSh:{value:new THREE.Vector4()},bWv:{value:new THREE.Vector4()},bFl:{value:new THREE.Vector4(1,1,1,0)}});
+  const fn=`uniform float bT,bSpd,bNg,bShA;uniform vec4 bSh,bWv,bFl;
 vec2 bWarp(vec2 u){vec2 asp=vec2(px.y/px.x,1.0);
 if(bWv.w>0.0){vec2 d=(u-bWv.xy)*asp;float L=length(d);float x=(L-bWv.z)*13.0;u-=d/(L+1e-4)/asp*exp(-x*x)*x*bWv.w*.035;}
-if(bSw.w!=0.0){vec2 d=(u-bSw.xy)*asp;float f=max(0.0,1.0-length(d)/bSw.z);f*=f;float a=f*bSw.w;float s=sin(a),co=cos(a);d=mat2(co,s,-s,co)*d*(1.0-f*.1*min(1.0,abs(bSw.w)));u=bSw.xy+d/asp;}
 if(bShA>0.0){vec2 ab=bSh.zw-bSh.xy;float h=clamp(dot(u-bSh.xy,ab)/max(dot(ab,ab),1e-5),0.0,1.0);vec2 q=(u-bSh.xy-ab*h)*asp;float w=.02+.09*h;float m=(1.0-smoothstep(0.0,w,length(q)))*smoothstep(0.0,.15,h);
  u+=vec2(sin(u.y*170.0+bT*31.0+sin(u.x*90.0)*2.0),cos(u.x*150.0-bT*27.0+sin(u.y*80.0)*2.0))*m*bShA*.0045;}
 return u;}
@@ -170,7 +169,7 @@ function clockTxt(u){const h=clockOf(u);let hh=Math.floor(h),mm=Math.floor((h-hh
 
 /* ---------- 4. juice: shake, FOV punch, hit-stop, speed lines, distortion, coins ---------- */
 const J={tr:0,fx:0,fv:0,spdF:0,lines:0,rx:0,ry:0,rz:0,on:false,fovD:0,hs:0,hsCd:0,ms:S.ms,fz:frenzy,sold:0,dumpSum:0,dumpIdle:0,roll:0,rollT:0,hot:false,dumpOn:false,bigCd:0,
- sw:{t:9,dur:.5,c:[.5,.5],r:.1,s:0},sh:{t:9,dur:.5,a:[.5,.5],b:[.5,.5]},wv:{t:9,dur:.7,c:[.5,.5],s:0},fl:{t:9,dur:.18,a:0,r:1,g:1,b:1}};
+ sh:{t:9,dur:.5,a:[.5,.5],b:[.5,.5]},wv:{t:9,dur:.7,c:[.5,.5],s:0},fl:{t:9,dur:.18,a:0,r:1,g:1,b:1}};
 const trauma=a=>{if(S.b.sh)J.tr=Math.min(1,J.tr+a);};
 const fovKick=d=>{if(S.b.sh)J.fv+=d*16;};
 function shock(x,y,z,s){if(x===undefined||!bScr(x,y,z,J.wv.c)){J.wv.c[0]=.5;J.wv.c[1]=.5;}J.wv.t=0;J.wv.s=s||1;}
@@ -264,7 +263,7 @@ HOOK.collect.push((i,owner,val)=>{if(owner!==P)return;pkSound(sty[i]);if(sgold[i
 HOOK.pick.push((n,cx,cz,R,id)=>{if(!n)return;const cy=hAt(cx,cz);
  if(n>=6){trauma(Math.min(.3,.03+n/240));fovKick(-Math.min(2.6,.4+n/26));}
  const vac=id==='backvac'||id==='megavac'||id==='sweeper';
- if(vac){spawnSwirl(cx,cy,cz,R,Math.min(36,10+n));if(bScr(cx,cy+.1,cz,J.sw.c)){const dd=Math.max(.6,camera.position.distanceTo(bV3.set(cx,cy,cz)));J.sw.r=clamp(R*1.6/(dd*2*Math.tan(camera.fov*PI/360)),.06,.5);J.sw.t=0;J.sw.s=id==='backvac'?2.2:2.8;}}
+ if(vac)spawnSwirl(cx,cy,cz,R,Math.min(36,10+n));
  else if(id==='blower'){if(bScr(MK.tip.x,MK.tip.y,MK.tip.z,J.sh.a)&&bScr(cx,cy+.1,cz,J.sh.b))J.sh.t=0;}
  if(n>=28&&J.bigCd<=0){J.bigCd=1.2;shock(cx,cy+.1,cz,.8);tone(90,.25,'sine',.12,.5);if(P.spd<2.5)hitStop();}});
 HOOK.sell.push((v,kind)=>{if(kind!=='sell')return;J.sold++;J.dumpSum+=v;J.dumpIdle=.7;});
@@ -293,7 +292,6 @@ HOOK.visuals.push(dt=>{
  J.tr=Math.max(0,J.tr-rdt*1.5);J.hsCd-=rdt;
  // post uniforms
  if(finalPass&&finalPass.uniforms.bT){const U=finalPass.uniforms;U.bT.value=time%1000;U.exposure.value=DN.exp;U.bNg.value=DN.ng;U.bSpd.value=J.lines>.01?J.lines:0;
-  const sw=J.sw;sw.t+=rdt;if(sw.t<sw.dur){const p=sw.t/sw.dur;U.bSw.value.set(sw.c[0],sw.c[1],sw.r,sw.s*Math.sin(PI*Math.min(1,p*2))*(1-p*.6));}else U.bSw.value.w=0;
   const sh=J.sh;sh.t+=rdt;if(sh.t<sh.dur){const p=sh.t/sh.dur;U.bSh.value.set(sh.a[0],sh.a[1],sh.b[0],sh.b[1]);U.bShA.value=Math.sin(PI*Math.min(1,p*3))*(1-p);}else U.bShA.value=0;
   const wv=J.wv;wv.t+=rdt;if(wv.t<wv.dur){const p=wv.t/wv.dur;U.bWv.value.set(wv.c[0],wv.c[1],.05+p*.85,wv.s*(1-p)*(1-p));}else U.bWv.value.w=0;
   const fl=J.fl;fl.t+=rdt;if(fl.t<fl.dur){U.bFl.value.set(fl.r,fl.g,fl.b,fl.a*(1-fl.t/fl.dur));}else U.bFl.value.w=0;}
