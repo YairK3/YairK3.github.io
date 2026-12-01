@@ -5,3 +5,5 @@ description: ""
 header_pages:
   - about.md
   - projects.md
+exclude:
+  - assets/games/CLAUDE.md
