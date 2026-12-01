@@ -12,7 +12,7 @@ Paths are relative to this folder.
 
 Each file holds one section, headed by a marker like `/* ===================== update ===================== */`. The sections come in this order:
 
-utils, data (TOOLS / UPG / AUTO), state (`S` save object, derived stats, `HOOK` + `fire()`, `ENV`, `MODE`, `DEV`), renderer / scene, textures, geometry helpers, world gen (`grid`, `hAt`, `cellFree`, `TOP`), map meshes, props, recycling station, trash, flow field, player & tool rig, particles, audio, game state, entity models, input, update, visuals per frame, fx canvas, minimap, icons, shop, HUD, welcome / win, then MODULE A–H, then loop.
+utils, data (TOOLS / UPG / AUTO), state (`S` save object, derived stats, `HOOK` + `fire()`, `ENV`, `MODE`, `DEV`), renderer / scene, textures, geometry helpers, world gen (`grid`, `hAt`, `cellFree`, `TOP`), map meshes, props, recycling station, trash, flow field, player & tool rig, particles, audio, game state, entity models, input, update, visuals per frame, fx canvas, minimap, icons, shop, HUD, welcome / win, then MODULE A–I, then loop.
 
 **Trash** uses typed arrays per item: `sx sz sy sox soz salive sgold sty …`. It is drawn as instanced chunks with LOD and compaction. Use `restSlot(i)` after moving an item and `hideSlot(i)` after it dies.
 
@@ -28,6 +28,7 @@ utils, data (TOOLS / UPG / AUTO), state (`S` save object, derived stats, `HOOK` 
 - E: outer city blocks, cars, street furniture. Solid objects write to `grid`; trash is relocated within `MAXD`; the flow field is rebuilt.
 - F: weather (writes `ENV`), wildlife, spatial audio, camera and arm sway, footsteps.
 - G: conveyor belts (shop: Robots tab). B toggles build mode (`MODE.build`, which also idles module C's abilities and hotkeys). Pieces sit on a 2 m tile grid and point one of four ways. A bag emptied next to a belt rides it as bundles, which are sold when they leave a belt inside the drop-off zone. Belts are walk-through and never touch `grid` or the flow field. Placing one moves trash out of its footprint within `MAXD`. Save key `S.g`.
+- I: city image, after Kevin Lynch's five elements: a river edge south of the map (module E skips the outer blocks there, the skyline leaves it clear, and the backdrop and asphalt planes are cut around it), rooftop landmarks (Recycling Beacon, Old Town Clock, TV Tower, St. Cobble Spire), four named nodes at the main crossings (roundels and solid lantern posts), district-coloured lamp banners, and the orange Plaza Ring path. The minimap draws all five. Painted lines sit at ground + 0.0015 with polygon offset, below the lowest litter, so they never hide trash. Keep new map features in the same colour language (orange paths/nodes, pink landmarks, blue edge).
 - H: developer mode. Typing the code (`DEV_CODE` in the module) into the pause menu unlocks free-roam flying (V) and unlimited money. The unlock is remembered in localStorage (`KEY+'_dev'`). Unlimited money never reaches the save: the real balance is written while saving.
 
 ## Rules
@@ -37,7 +38,7 @@ utils, data (TOOLS / UPG / AUTO), state (`S` save object, derived stats, `HOOK` 
 - Performance matters. Avoid per-frame loops over all items and per-frame allocations. Prefer instanced or merged meshes and fake lights over real ones. Dynamic resolution and auto quality live in `loop()`.
 - Auto-Ship is a levelled upgrade (`shipVal`, `shipCd`): it starts at 30% value every 120 s. Its cooldown is `S.shipT`.
 - Saves are stored in localStorage under `cleanTheCityFPS_v2` (plus `_t` for trash bits and `_prestige`). Keep old saves loading.
-- `window.__g`, `__gA` … `__gH` are debug handles for testing in the browser console.
+- `window.__g`, `__gA` … `__gI` are debug handles for testing in the browser console.
 
 ## History and docs
 - Git history is the full record of code changes. Use `git log --follow -- assets/games/clean_the_city/index.html` or `git log -- assets/games/` to see what changed before.

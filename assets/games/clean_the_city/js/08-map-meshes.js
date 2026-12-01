@@ -45,6 +45,7 @@ for(const b of blocks){const g=new THREE.ExtrudeGeometry(rshape(b.x0,b.z0,b.x1,b
 // distant skyline
 {const A={p:[],n:[],c:[],uv:[]};const R=mulberry(9);const cellUV=(k)=>{const cx=k%4,cy=Math.floor(k/4),e=.002;return[cx/4+e,1-(cy+1)/4+e,(cx+1)/4-e,1-cy/4-e];};
  for(let k=0;k<90;k++){const a=k/90*TAU+R()*.05,d=175+R()*120,cx=MW/2+Math.cos(a)*d,cz=MD/2+Math.sin(a)*d,w=14+R()*22,dd=14+R()*22,h=12+R()*50;const x0=cx-w/2,x1=cx+w/2,z0=cz-dd/2,z1=cz+dd/2;const st=R()<.5?[4,5]:R()<.5?[0,1]:[2,3];const tint=['#ffffff','#f1e6d6','#e2ecf4','#f6dcc8'][Math.floor(R()*4)];
+  if(z1>MD+7&&z0<MD+76)continue;// leave the river (module I) clear; skipped after all random draws so the sequence is unchanged
   for(const f of[{a:[x0,z1],d:[1,0],L:w,n:[0,0,1]},{a:[x1,z0],d:[-1,0],L:w,n:[0,0,-1]},{a:[x1,z1],d:[0,-1],L:dd,n:[1,0,0]},{a:[x0,z0],d:[0,1],L:dd,n:[-1,0,0]}]){const nb=Math.max(1,Math.round(f.L/3)),bw=f.L/nb,nf=Math.max(1,Math.round(h/3.2));for(let i=0;i<nb;i++){const xa=f.a[0]+f.d[0]*bw*i,za=f.a[1]+f.d[1]*bw*i,xb=xa+f.d[0]*bw,zb=za+f.d[1]*bw;for(let fl=0;fl<nf;fl++)quad(A,[xa,fl*3.2,za],[xb,fl*3.2,zb],[xb,(fl+1)*3.2,zb],[xa,(fl+1)*3.2,za],f.n,cellUV(st[(i+fl)%2]),tint);}}
   quad(A,[x0,nfH(h),z1],[x1,nfH(h),z1],[x1,nfH(h),z0],[x0,nfH(h),z0],[0,1,0],cellUV(7),'#777777');}
  function nfH(h){return Math.max(1,Math.round(h/3.2))*3.2;}

@@ -397,7 +397,7 @@ function oBld(x0,z0,x1,z1,fl,style,streetF,far){const h=3.6+(fl-1)*3.2,tint=pick
  if(far)return h;const r=R();const px=lerp(x0+2,x1-2,R()),pz=lerp(z0+2,z1-2,R());if(r<.15)place(P_.tank,px,h+.1,pz,R()*3);else if(r<.45)place(P_.hvacLo,px,h+.1,pz,R()<.5?0:PI/2);if(R()<.15)place(P_.mast,lerp(x0+1.5,x1-1.5,R()),h+.1,lerp(z0+1.5,z1-1.5,R()),0);
  return h;}
 const outerCars=[];
-for(let j=0;j<7;j++)for(let i=0;i<7;i++){if(i>=2&&i<=4&&j>=2&&j<=4)continue;const ring2=i===0||i===6||j===0||j===6;const[x0,x1]=OX[i],[z0,z1]=OX[j];
+for(let j=0;j<7;j++)for(let i=0;i<7;i++){if(i>=2&&i<=4&&j>=2&&j<=4)continue;if(j>=5)continue;/* south of the map is the river (module I) */const ring2=i===0||i===6||j===0||j===6;const[x0,x1]=OX[i],[z0,z1]=OX[j];
  shapes.push(rshape(x0,z0,x1,z1,1.4));const m=3.2,ix0=x0+m,iz0=z0+m,ix1=x1-m,iz1=z1-m;
  if(ring2){// one or two tall blocks, mostly hidden: cheap
   const split=(ix1-ix0)>(iz1-iz0);const parts=R()<.5?[[ix0,iz0,ix1,iz1]]:split?[[ix0,iz0,(ix0+ix1)/2-.1,iz1],[(ix0+ix1)/2+.1,iz0,ix1,iz1]]:[[ix0,iz0,ix1,(iz0+iz1)/2-.1],[ix0,(iz0+iz1)/2+.1,ix1,iz1]];
@@ -419,7 +419,7 @@ for(const[x,z,ry] of outerCars){if(x>-.6&&x<MW+.6&&z>-.6&&z<MD+.6)continue;car(x
 tally('outerCars');
 // perimeter road centre dashes
 const skipT=(t,L)=>Math.abs(t+4.5)<6.5||Math.abs(t-140-4.5)<6.5||L.some(v=>Math.abs(t-v)<6.5);
-for(const v of[-4.5,MW+4.5])for(let t=-58;t<MD+60;t+=4.5){if(skipT(t,RZ))continue;decal(v,t,.011,PI/2,2.2,.16,DUV.dash);}
+for(const v of[-4.5,MW+4.5])for(let t=-58;t<MD+8;t+=4.5){if(skipT(t,RZ))continue;decal(v,t,.011,PI/2,2.2,.16,DUV.dash);}
 for(const v of[-4.5,MD+4.5])for(let t=-58;t<MW+60;t+=4.5){if(skipT(t,RX))continue;decal(t,v,.011,0,2.2,.16,DUV.dash);}
 /* ---------- commit: solids (moving trash first), flow field, meshes ---------- */
 for(const c of SOLID){for(const k of c)if(grid[k]===2)grid[k]=0;solid(c);}// commit in order; trash never moves into a pending footprint
