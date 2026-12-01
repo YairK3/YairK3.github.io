@@ -37,7 +37,7 @@ function sign(lx,ly,lz,ang,w,h,uv,two,uvB){const c=Math.cos(ang),s=Math.sin(ang)
  if(two)tq(SG,[lx+rx-ox,ly-h/2,lz+rz-oz],[lx-rx-ox,ly-h/2,lz-rz-oz],[lx-rx-ox,ly+h/2,lz-rz-oz],[lx+rx-ox,ly+h/2,lz+rz-oz],uvB||uv);}
 function decal(x,z,y,ang,w,h,uv){curBase=Mx(x,y,z,ang);const a=[-w/2,0,h/2],b=[w/2,0,h/2],c=[w/2,0,-h/2],d=[-w/2,0,-h/2];tq(DC,a,b,c,d,uv);}
 /* ---------- textures: sign atlas + decal atlas ---------- */
-const FONT='"Inter","Arial Black",Arial,sans-serif';
+const FONT='"Baloo 2","Arial Black",Arial,sans-serif';
 const AT=1024,uvR=(x,y,w,h)=>[x/AT+.001,1-(y+h)/AT+.001,(x+w)/AT-.001,1-y/AT-.001];
 const signC=mk(AT,AT),glowC=mk(AT,AT);
 {const g=signC.getContext('2d'),gg=glowC.getContext('2d');gg.fillStyle='#000';gg.fillRect(0,0,AT,AT);

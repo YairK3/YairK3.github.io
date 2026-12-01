@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#1d2433">
 <title>Clean the City</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2026-12-01f">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=2026-12-01g">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -77,7 +77,7 @@ const loadTxt=t=>new Promise(r=>{$('loadTxt').textContent=t;requestAnimationFram
 let ctcFailed=false;
 window.addEventListener('error',e=>{ctcFailed=true;const l=$('loading');if(l&&l.isConnected){l.innerHTML='<div>Something went wrong while building the city.<small>'+String(e.message).replace(/[<>&]/g,'')+'</small></div>';}});
 (async function(){
-const BASE='js/',VER='2026-12-01f';// bump VER whenever a js/ file changes, so browsers never mix cached old files with new ones
+const BASE='js/',VER='2026-12-01g';// bump VER whenever a js/ file changes, so browsers never mix cached old files with new ones
 // [file, loading message shown before it runs]
 const FILES=[['01-utils.js'],['02-data.js'],['03-state.js'],
  ['04-renderer.js','Setting up the renderer…'],['05-textures.js','Painting the streets…'],['06-geometry-helpers.js'],

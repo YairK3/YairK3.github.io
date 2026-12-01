@@ -312,10 +312,10 @@ const toggleLog=v=>{logOpen=v===undefined?!logOpen:!!v;logEl.classList.toggle('h
 
 /* ---------- fx overlay: compact markers for raccoon / visit target / litter bug ---------- */
 const markAt=(x,y,z,ic,col)=>{const g=fctx,dx=x-P.x,dz=z-P.z,dist=Math.hypot(dx,dz),[px,py,pz]=w2s(x,y,z);g.save();
- if(pz<1&&px>40&&px<W-40&&py>70&&py<H-120){const b=Math.sin(aT*4)*4;g.translate(px,py-24+b);g.font='800 15px "Inter",sans-serif';const t=ic+' '+Math.round(dist)+'m',w=g.measureText(t).width+18;g.fillStyle=col;rrect(g,-w/2,-13,w,25,12);g.fill();g.beginPath();g.moveTo(-6,11);g.lineTo(6,11);g.lineTo(0,19);g.closePath();g.fill();g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.fillText(t,0,0);}
+ if(pz<1&&px>40&&px<W-40&&py>70&&py<H-120){const b=Math.sin(aT*4)*4;g.translate(px,py-24+b);g.font='800 15px "Baloo 2",sans-serif';const t=ic+' '+Math.round(dist)+'m',w=g.measureText(t).width+18;g.fillStyle=col;rrect(g,-w/2,-13,w,25,12);g.fill();g.beginPath();g.moveTo(-6,11);g.lineTo(6,11);g.lineTo(0,19);g.closePath();g.fill();g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.fillText(t,0,0);}
  else{const rt=[Math.cos(P.yaw),-Math.sin(P.yaw)],f=fwd(),a=Math.atan2(dx*rt[0]+dz*rt[1],dx*f[0]+dz*f[1]);const ex=W/2+Math.sin(a)*W*.38,ey=clamp(H/2-Math.cos(a)*H*.34,95,H-150);g.translate(ex,ey);
   g.fillStyle=col;g.strokeStyle='#fff';g.lineWidth=3;circ(g,0,0,18);g.fill();g.stroke();g.save();g.rotate(a);g.beginPath();g.moveTo(-8,-21);g.lineTo(0,-31);g.lineTo(8,-21);g.closePath();g.fill();g.stroke();g.restore();
-  g.font='17px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';g.fillText(ic,0,1);g.font='800 13px "Inter",sans-serif';g.lineWidth=3;g.strokeStyle='rgba(0,0,0,.55)';g.strokeText(Math.round(dist)+'m',0,32);g.fillText(Math.round(dist)+'m',0,32);}
+  g.font='17px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';g.fillText(ic,0,1);g.font='800 13px "Baloo 2",sans-serif';g.lineWidth=3;g.strokeStyle='rgba(0,0,0,.55)';g.strokeText(Math.round(dist)+'m',0,32);g.fillText(Math.round(dist)+'m',0,32);}
  g.restore();};
 const fxHook=()=>{if(!playing)return;if(RAC.on)markAt(RAC.x,1.25,RAC.z,'🦝','#b5651d');if(LB.on)markAt(LB.x,2.3,LB.z,'🎁','#9b5de5');const v=A.m.find(m=>m&&m.k==='visit'&&!m.done);if(v){const l=LM[v.lm];markAt(l.x,2.6,l.z,'📍','#e09f00');}};
 let fxOn=false;

@@ -7,7 +7,6 @@ Changes that matter to a player or to whoever works on the game next, newest fir
 - Fixed: you kept walking on your own after a ⌘ shortcut or switching apps (stuck keys).
 - Fixed: the basketball court fence had no collision between posts; the sweeper also can no longer be unstuck through a fence.
 - Fixed: stripes across the ground when flying high (z-fighting with the backdrop plane).
-- Changed: sharper, cleaner interface: square corners, thin borders, flat shadows and the Inter font.
 - Changed: Auto-Ship starts weak (30% value, once every 120 s) and has 10 upgrade levels, up to 75% value every 16 s.
 - Changed: the right-click ability is now Line Clean for every tool: it cleans a long strip straight ahead.
 - Changed: the Trash Magnet has a 90 s cooldown between throws.
