@@ -28,3 +28,8 @@ utils, data (TOOLS / UPG / AUTO), state (`S` save object, derived stats, `HOOK` 
 - Performance matters. Avoid per-frame loops over all items and per-frame allocations. Prefer instanced or merged meshes and fake lights over real ones. Dynamic resolution and auto quality live in `loop()`.
 - Saves are stored in localStorage under `cleanTheCityFPS_v2` (plus `_t` for trash bits and `_prestige`). Keep old saves loading.
 - `window.__g`, `__gA` … `__gF` are debug handles for testing in the browser console.
+
+## History and docs
+- Git history is the change log; don't keep a separate log file. Use `git log -- assets/games/` to see what changed before.
+- Write commit messages that say what changed in the game and where, e.g. "Add weather module: rain, fog, thunder; writes ENV". Avoid vague messages like "update game".
+- Keep this file describing the current state. When a change affects the file layout, a module's role, or a rule, update this file in the same commit. Don't add history here.
