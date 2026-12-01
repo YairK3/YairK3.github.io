@@ -6,5 +6,5 @@ header_pages:
   - about.md
   - projects.md
 exclude:
-  - assets/games/CLAUDE.md
-  - assets/games/CHANGELOG.md
+  - assets/games/clean_the_city/CLAUDE.md
+  - assets/games/clean_the_city/CHANGELOG.md
