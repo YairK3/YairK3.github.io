@@ -1,0 +1,7 @@
+/* ===================== welcome back & win ===================== */
+function showWelcome(coins){if(coins<=0)return;addCoins(coins);const m=$('modal');m.classList.remove('hidden');m.innerHTML=`<div class="panel"><h2>Welcome back!</h2><p>While you were away your crew picked up ${fmt(offlineN)} pieces of trash.</p><div class="row" style="font-size:40px;color:#d48800;font-weight:800"><span class="coin"></span><span>+${fmt(coins)}</span></div><button class="big alt" id="collectBtn">Collect &amp; play</button></div>`;
+ $('collectBtn').onclick=(e)=>{initAudio();uiBurst(e.currentTarget,'+'+fmt(coins));sfx.big();m.classList.add('hidden');requestLock();};}
+function showWin(){const m=$('win');m.classList.remove('hidden');if(document.pointerLockElement)document.exitPointerLock();lmb=false;const mins=Math.max(1,Math.round((S.play||0)/60));sfx.big();
+ m.innerHTML=`<div class="panel"><h1>Spotless! <span>🎉</span></h1><p>You picked up every last piece of trash in the city.</p><div class="stats"><div><b>${fmt(S.items||0)}</b><span>pieces collected</span></div><div><b>$${fmt(S.total)}</b><span>earned in total</span></div><div><b>${mins} min</b><span>played</span></div></div><button class="big" id="keepBtn">Keep exploring</button><button class="big alt" id="newBtn">Start a new city</button></div>`;
+ $('keepBtn').onclick=()=>{m.classList.add('hidden');requestLock();};$('newBtn').onclick=()=>hardReset();
+ for(let q=0;q<6;q++)setTimeout(()=>uiBurst($('keepBtn')),q*250);}

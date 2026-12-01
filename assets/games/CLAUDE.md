@@ -1,9 +1,14 @@
 # Clean the City
 
-A first-person browser game: clean a city square buried in ~161,000 pieces of litter, empty your bag at the Recycling Center for coins, and buy better tools, upgrades and robots. The game runs from a single `index.html`, using three.js r128 from a CDN (`examples/js` add-ons: EffectComposer, RenderPass, ShaderPass, CopyShader, Sky). It has no build step.
+A first-person browser game: clean a city square buried in ~161,000 pieces of litter, empty your bag at the Recycling Center for coins, and buy better tools, upgrades and robots. The entry page is `clean_the_city.html`, using three.js r128 from a CDN (`examples/js` add-ons: EffectComposer, RenderPass, ShaderPass, CopyShader, Sky). It has no build step.
 
-## Code layout (inside one `<script>`, one async IIFE, shared scope)
-Section markers look like `/* ===================== update ===================== */`. They come in this order:
+## Code layout (no build step)
+- `clean_the_city.html`: the markup, the three.js CDN tags, and a small inline loader.
+- `clean_the_city/style.css`: all styles.
+- `clean_the_city/js/NN-section.js`: one file per section. The loader runs them in order, as classic scripts that share one global scope. Each file can use anything declared in earlier files, but not anything from a later file while it is loading (calling later code from inside functions is fine). The loader's `FILES` list says which loading message shows before which file. To add a file, add it to `FILES`.
+- Because the scope is global, top-level names must not clash with non-configurable `window` properties (e.g. `top`).
+
+Each file holds one section, headed by a marker like `/* ===================== update ===================== */`. The sections come in this order:
 
 utils, data (TOOLS / UPG / AUTO), state (`S` save object, derived stats, `HOOK` + `fire()`, `ENV`), renderer / scene, textures, geometry helpers, world gen (`grid`, `hAt`, `cellFree`), map meshes, props, recycling station, trash, flow field, player & tool rig, particles, audio, game state, entity models, input, update, visuals per frame, fx canvas, minimap, icons, shop, HUD, welcome / win, then MODULE A–F, then loop.
 
@@ -23,6 +28,3 @@ utils, data (TOOLS / UPG / AUTO), state (`S` save object, derived stats, `HOOK` 
 - Performance matters. Avoid per-frame loops over all items and per-frame allocations. Prefer instanced or merged meshes and fake lights over real ones. Dynamic resolution and auto quality live in `loop()`.
 - Saves are stored in localStorage under `cleanTheCityFPS_v2` (plus `_t` for trash bits and `_prestige`). Keep old saves loading.
 - `window.__g`, `__gA` … `__gF` are debug handles for testing in the browser console.
-
-## Suggested next step
-Split `index.html` into ES modules / separate files (keeping it runnable with no build step or with a tiny one), one file per section or module.
