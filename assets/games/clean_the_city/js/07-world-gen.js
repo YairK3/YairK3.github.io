@@ -22,10 +22,10 @@ for(const b of blocks){const R=mulberry(100+b.i*7+b.j*13);const m=b.t==='plaza'|
   streetTrees(b,R,false);}
  else if(b.t==='market'){paint(ix0,iz0,ix1,iz1,k=>surf[k]=SU.market);const cs=['#d62828','#2a9d8f','#3a6fb0','#e9a32a'];for(let a=0;a<3;a++)for(let c=0;c<4;c++){const x=ix0+7+c*11.5,z=iz0+8+a*14;const ry=a===1?PI:0;PROPS.stall.push({x,z,ry,v:(a+c)%4});blockR(x-1.7,z-1.2,x+1.7,z+1.2);}streetTrees(b,R,false);}
  else if(b.t==='park'){paint(ix0,iz0,ix1,iz1,k=>surf[k]=SU.grass);const cx=(ix0+ix1)/2,cz=(iz0+iz1)/2;paint(ix0,cz-1.3,ix1,cz+1.3,k=>surf[k]=SU.path);paint(cx-1.3,iz0,cx+1.3,iz1,k=>surf[k]=SU.path);paint(cx-5,cz-5,cx+5,cz+5,k=>{const c=k%GW,r=(k/GW)|0;if(Math.hypot((c+.5)*CS-cx,(r+.5)*CS-cz)<5)surf[k]=SU.path;});
-  b.fountain={x:cx,z:cz};blockC(cx,cz,2.9);
-  for(let k=0;k<26;k++){const x=rnd(ix0+2,ix1-2),z=rnd(iz0+2,iz1-2);if(Math.abs(x-cx)<3.5||Math.abs(z-cz)<3.5||Math.hypot(x-cx,z-cz)<7)continue;if(!cellFree(x,z))continue;PROPS.tree.push({x,z,s:.9+R()*.5,c:R(),y:CURB});blockC(x,z,.3);}
-  for(let k=0;k<14;k++){const x=rnd(ix0+1.5,ix1-1.5),z=rnd(iz0+1.5,iz1-1.5);if(Math.abs(x-cx)<3||Math.abs(z-cz)<3||Math.hypot(x-cx,z-cz)<7)continue;PROPS.bush.push({x,z,s:.7+R()*.6,c:R()});}
-  for(let k=0;k<6;k++){const x=rnd(ix0+2,ix1-2),z=rnd(iz0+2,iz1-2);if(Math.abs(x-cx)<3||Math.abs(z-cz)<3||Math.hypot(x-cx,z-cz)<7)continue;PROPS.flowers.push({x,z,ry:R()*6});blockC(x,z,.7);}
+  b.fountain={x:cx,z:cz};blockC(cx,cz,2.9);const rr=(a,b)=>a+R()*(b-a);// seeded: the world must be identical on every load, or saved trash no longer matches
+  for(let k=0;k<26;k++){const x=rr(ix0+2,ix1-2),z=rr(iz0+2,iz1-2);if(Math.abs(x-cx)<3.5||Math.abs(z-cz)<3.5||Math.hypot(x-cx,z-cz)<7)continue;if(!cellFree(x,z))continue;PROPS.tree.push({x,z,s:.9+R()*.5,c:R(),y:CURB});blockC(x,z,.3);}
+  for(let k=0;k<14;k++){const x=rr(ix0+1.5,ix1-1.5),z=rr(iz0+1.5,iz1-1.5);if(Math.abs(x-cx)<3||Math.abs(z-cz)<3||Math.hypot(x-cx,z-cz)<7)continue;PROPS.bush.push({x,z,s:.7+R()*.6,c:R()});}
+  for(let k=0;k<6;k++){const x=rr(ix0+2,ix1-2),z=rr(iz0+2,iz1-2);if(Math.abs(x-cx)<3||Math.abs(z-cz)<3||Math.hypot(x-cx,z-cz)<7)continue;PROPS.flowers.push({x,z,ry:R()*6});blockC(x,z,.7);}
   for(const[x,z,ry] of[[cx+6.5,cz-2.2,PI],[cx-6.5,cz+2.2,0],[cx+2.2,cz+6.5,-PI/2],[cx-2.2,cz-6.5,PI/2]]){PROPS.bench.push({x,z,ry});blockR(x-1.1,z-.5,x+1.1,z+.5);}streetTrees(b,R,false);}
  else if(b.t==='parking'){paint(ix0,iz0,ix1,iz1,k=>surf[k]=SU.parking);b.bays=[];for(const row of[0,1])for(let c=0;c<11;c++){const x=ix0+1.6+c*2.8,z=row?iz1-2.8:iz0+2.8;b.bays.push({x,z,ry:row?PI:0});if(R()<.72){PROPS.car.push({x,z,ry:(row?PI:0)+PI/2,c:R()});blockR(x-1,z-2.1,x+1,z+2.1);}}
   for(const[x,z] of[[ix0+3,(iz0+iz1)/2],[ix0+3,(iz0+iz1)/2+3]]){PROPS.dumpster.push({x,z,ry:PI/2});blockR(x-1,z-1.1,x+1,z+1.1);}streetTrees(b,R,false);}

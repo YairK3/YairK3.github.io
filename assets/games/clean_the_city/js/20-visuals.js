@@ -7,6 +7,7 @@ function updVisuals(dt){
  const eye=veh?2.45:1.65,mv=P.spd>.6&&P.onGround;P.bob=lerp(P.bob,mv?1:0,Math.min(1,dt*8));
  const bobY=Math.sin(P.walk*3.9)*.04*P.bob*(veh?.3:1),bobX=Math.cos(P.walk*1.95)*.025*P.bob;
  if(FCAM.f)FCAM.f(dt);camera.position.set(P.x+Math.cos(P.yaw)*bobX+FCAM.cx,P.y+eye+bobY+FCAM.cy,P.z-Math.sin(P.yaw)*bobX+FCAM.cz);camera.rotation.set(P.pitch+FCAM.rx,P.yaw+FCAM.ry,FCAM.rz);camera.updateMatrixWorld();
+ {const hn=clamp(.06+(camera.position.y-hAt(P.x,P.z)-1.6)*.012,.06,1.2);if(Math.abs(hn-camera.near)>camera.near*.08){camera.near=hn;camera.updateProjectionMatrix();}}// near plane grows with height: depth precision for flying, close-up detail on foot
  rig.position.set(P.x+FCAM.gx,P.y+bobY*.5+FCAM.gy,P.z+FCAM.gz);rig.rotation.set(FCAM.gp,P.yaw+FCAM.gr,FCAM.gk);rig.updateMatrixWorld();
  if(on)act.A=toLocal(act.Aw[0],act.Aw[1],act.Aw[2]);
  poseRig(dt);

@@ -207,7 +207,9 @@ function cNextGad(){S.c.sel=(S.c.sel+1)%cGAD.length;cGadPing();tone(900,.04,'squ
 /* ---------- tool hotbar ---------- */
 const cHotShow=()=>{C.hotT=performance.now()+2600;};
 function cHotNo(id){const k=TOOLS.findIndex(t=>t.id===id),el=$('c-hot').children[k];if(el){el.classList.remove('no');void el.offsetWidth;el.classList.add('no');}cHotShow();tone(160,.1,'triangle',.05,.8);}
-function cUnstick(maxR){for(let r=.5;r<=maxR;r+=.5)for(let a=0;a<16;a++){const x=P.x+Math.cos(a/16*TAU)*r,z=P.z+Math.sin(a/16*TAU)*r;if(!blocked(x,z,1.15)){P.x=x;P.z=z;P.y=hAt(x,z);return true;}}return false;}
+// the sweeper's escape spot must be reachable in a straight line, so it can never hop through a fence or wall
+const cLineClear=(x,z)=>{const d=Math.hypot(x-P.x,z-P.z),n=Math.ceil(d/.2);for(let k=1;k<=n;k++){const u=k/n;if(blocked(P.x+(x-P.x)*u,P.z+(z-P.z)*u,.15))return false;}return true;};
+function cUnstick(maxR){for(let r=.5;r<=maxR;r+=.5)for(let a=0;a<16;a++){const x=P.x+Math.cos(a/16*TAU)*r,z=P.z+Math.sin(a/16*TAU)*r;if(!blocked(x,z,1.15)&&cLineClear(x,z)){P.x=x;P.z=z;P.y=hAt(x,z);return true;}}return false;}
 function cSetTool(id){if(!S.owned[id]){cHotNo(id);toast('🔒 '+TB[id].name+': buy it in the shop first');return false;}
  if(S.tool===id){cHotShow();return true;}
  if(id==='sweeper'&&blocked(P.x,P.z,1.15)&&!cUnstick(2.5)){cHotNo(id);toast('Not enough room for the sweeper here');return false;}

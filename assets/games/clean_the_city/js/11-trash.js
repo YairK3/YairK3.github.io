@@ -85,6 +85,9 @@ const MC=4,MCW=Math.ceil(MW/MC),MCH=Math.ceil(MD/MC);const mcAlive=new Int32Arra
 const mcOf=i=>Math.min(MCH-1,Math.floor(sz[i]/MC))*MCW+Math.min(MCW-1,Math.floor(sx[i]/MC));
 for(let i=0;i<NS;i++){mcTotal[mcOf(i)]++;mcAlive[mcOf(i)]++;}
 let aliveN=NS;
+// world signature: saved trash bits are only applied to the world they were saved from
+const WSIG=(()=>{let h=NS|0;for(let i=0;i<NS;i+=97)h=(Math.imul(h,31)+Math.round(sx[i]*64)+Math.round(sz[i]*64))|0;return h;})();
+if(savedBits&&S.wsig&&S.wsig!==WSIG)savedBits=null;S.wsig=WSIG;
 if(savedBits){try{const s=atob(savedBits);if(s.length===Math.ceil(NS/8)){for(let i=0;i<NS;i++)if(!((s.charCodeAt(i>>3)>>(i&7))&1)){salive[i]=0;aliveN--;mcAlive[mcOf(i)]--;pushDead(i);}}}catch(e){}}
 const goldSet=new Set();
 for(let i=0;i<NS;i++){if(sty[i]&&salive[i]&&Math.random()<goldChance()){sgold[i]=1;goldSet.add(i);}if(sty[i]===0){const m=MESH[sch[i]*10],sp=sspr[i];m.uv.setXY(smi[i],(sp%4)*.25,(3-Math.floor(sp/4))*.25);}colorSlot(i);restSlot(i);}

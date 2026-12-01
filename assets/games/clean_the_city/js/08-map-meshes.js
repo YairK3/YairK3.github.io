@@ -49,4 +49,4 @@ for(const b of blocks){const g=new THREE.ExtrudeGeometry(rshape(b.x0,b.z0,b.x1,b
   quad(A,[x0,nfH(h),z1],[x1,nfH(h),z1],[x1,nfH(h),z0],[x0,nfH(h),z0],[0,1,0],cellUV(7),'#777777');}
  function nfH(h){return Math.max(1,Math.round(h/3.2))*3.2;}
  const o=new THREE.Mesh(toGeo(A),facade);o.receiveShadow=false;world.add(o);
- const gg=new THREE.PlaneGeometry(1400,1400);gg.rotateX(-PI/2);const g2=new THREE.Mesh(gg,new THREE.MeshStandardMaterial({color:lin('#6f7b62'),roughness:1}));g2.position.set(MW/2,-.05,MD/2);world.add(g2);}
+ const gg=new THREE.PlaneGeometry(1400,1400);gg.rotateX(-PI/2);const g2=new THREE.Mesh(gg,new THREE.MeshStandardMaterial({color:lin('#6f7b62'),roughness:1}));g2.position.set(MW/2,-.25,MD/2);/* backdrop sits well below the streets so it never z-fights through them from high up */world.add(g2);}

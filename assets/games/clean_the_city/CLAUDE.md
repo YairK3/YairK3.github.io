@@ -32,6 +32,7 @@ utils, data (TOOLS / UPG / AUTO), state (`S` save object, derived stats, `HOOK` 
 
 ## Rules
 - Trash never respawns. The city must always be able to reach 100% clean.
+- World generation must be deterministic: use the seeded `mulberry` generators (`R()`), never `Math.random()`/`rnd()`, for anything that places objects, writes `grid`, or creates trash. Saved trash bits are indexed by item, and `WSIG` (a signature of the trash layout, stored as `S.wsig`) refuses bits saved from a different world.
 - No walking pedestrians; the player asked for them to be removed.
 - Performance matters. Avoid per-frame loops over all items and per-frame allocations. Prefer instanced or merged meshes and fake lights over real ones. Dynamic resolution and auto quality live in `loop()`.
 - Auto-Ship is a levelled upgrade (`shipVal`, `shipCd`): it starts at 30% value every 120 s. Its cooldown is `S.shipT`.

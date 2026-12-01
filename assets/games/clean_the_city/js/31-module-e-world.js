@@ -37,7 +37,7 @@ function sign(lx,ly,lz,ang,w,h,uv,two,uvB){const c=Math.cos(ang),s=Math.sin(ang)
  if(two)tq(SG,[lx+rx-ox,ly-h/2,lz+rz-oz],[lx-rx-ox,ly-h/2,lz-rz-oz],[lx-rx-ox,ly+h/2,lz-rz-oz],[lx+rx-ox,ly+h/2,lz+rz-oz],uvB||uv);}
 function decal(x,z,y,ang,w,h,uv){curBase=Mx(x,y,z,ang);const a=[-w/2,0,h/2],b=[w/2,0,h/2],c=[w/2,0,-h/2],d=[-w/2,0,-h/2];tq(DC,a,b,c,d,uv);}
 /* ---------- textures: sign atlas + decal atlas ---------- */
-const FONT='"Baloo 2","Arial Black",Arial,sans-serif';
+const FONT='"Inter","Arial Black",Arial,sans-serif';
 const AT=1024,uvR=(x,y,w,h)=>[x/AT+.001,1-(y+h)/AT+.001,(x+w)/AT-.001,1-y/AT-.001];
 const signC=mk(AT,AT),glowC=mk(AT,AT);
 {const g=signC.getContext('2d'),gg=glowC.getContext('2d');gg.fillStyle='#000';gg.fillRect(0,0,AT,AT);
@@ -354,7 +354,7 @@ tally('park');
    const ang=Math.atan2(xb-xa,zb-za);add('k',U.c6,Mx((xa+xb)/2,CURB+H,(za+zb)/2,ang,.03,L,.03,PI/2),'#5c646b');
    for(let k=0;k<n;k++){const xa2=lerp(xa,xb,k/n),za2=lerp(za,zb,k/n),xb2=lerp(xa,xb,(k+1)/n),zb2=lerp(za,zb,(k+1)/n);curBase=new THREE.Matrix4();
     tq(SG,[xa2,CURB+.05,za2],[xb2,CURB+.05,zb2],[xb2,CURB+H,zb2],[xa2,CURB+H,za2],UV.fence);tq(SG,[xb2,CURB+.05,zb2],[xa2,CURB+.05,za2],[xa2,CURB+H,za2],[xb2,CURB+H,zb2],UV.fence);
-    const c=xa2===xb2?cellsRect(xa2-.1,Math.min(za2,zb2),xa2+.1,Math.max(za2,zb2)):cellsRect(Math.min(xa2,xb2),za2-.1,Math.max(xa2,xb2),za2+.1);if(c&&isFree(c)){SOLID.push(c);for(const kk of c)grid[kk]=2;}}};
+    const c=xa2===xb2?cellsRect(xa2-.1,Math.min(za2,zb2),xa2+.1,Math.max(za2,zb2)):cellsRect(Math.min(xa2,xb2),za2-.1,Math.max(xa2,xb2),za2+.1);const fc=c&&c.filter(k=>!grid[k]);if(fc&&fc.length){SOLID.push(fc);for(const kk of fc)grid[kk]=2;}/* panels share end cells with their posts: reserve the rest */}};
   const gw=1.6;seg(x0,z0,cx-gw,z0);seg(cx+gw,z0,x1,z0);seg(x0,z1,cx-gw,z1);seg(cx+gw,z1,x1,z1);seg(x0,z0,x0,z1);seg(x1,z0,x1,cz-gw);seg(x1,cz+gw,x1,z1);
   for(const h of PROPS.hoop){curBase=Mx(h.x,h.y,h.z,h.ry);const g=ni(new THREE.CylinderGeometry(.23,.15,.42,10,1,true));const p=g.attributes.position,uv=g.attributes.uv,u=UV.net;const m=curBase.clone().multiply(Mx(0,2.84,1.28,0));
    for(let i=0;i<p.count;i+=3){const P=[0,1,2].map(j=>{_V3.fromBufferAttribute(p,i+j).applyMatrix4(m);return[_V3.x,_V3.y,_V3.z];});const T=[0,1,2].map(j=>[lerp(u[0],u[2],uv.getX(i+j)),lerp(u[1],u[3],uv.getY(i+j))]);

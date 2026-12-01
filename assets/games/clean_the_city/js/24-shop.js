@@ -1,6 +1,6 @@
 /* ===================== shop ===================== */
 let tab='tools',resetting=false;
-function openShop(){shopOpen=true;$('shop').classList.add('open');$('shopDim').classList.add('on');if(document.pointerLockElement)document.exitPointerLock();renderTab();}
+function openShop(){shopOpen=true;clearKeys();$('shop').classList.add('open');$('shopDim').classList.add('on');if(document.pointerLockElement)document.exitPointerLock();renderTab();}
 function closeShop(toPause){shopOpen=false;$('shop').classList.remove('open');$('shopDim').classList.remove('on');if(toPause&&!dragLook){$('pause').classList.remove('hidden');return;}requestLock();}
 $('closeShop').onclick=()=>closeShop();$('shopDim').onclick=()=>closeShop();
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));renderTab();$('list').scrollTop=0;});
