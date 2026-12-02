@@ -17,7 +17,7 @@ function mulberry32(a) {
 /* ---------- save ---------- */
 const SAVE_KEY = 'hive_drop_v1';
 const SAVE = (() => {
-  const def = { level: 1, best: 1, wins: 0, kills: 0, deaths: 0, sound: true };
+  const def = { level: 1, best: 1, wins: 0, kills: 0, deaths: 0, sound: true, loadout: null };
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
     if (s && typeof s === 'object') Object.assign(def, s);
@@ -108,6 +108,12 @@ const AU = (() => {
     stim() { hiss(0.3, 0.2, 6000, 1, 0.3); tone(700, 0.3, 'sine', 0.15, 1.5); },
     acid() { hiss(0.15, 0.15, 1800, 6, 0.5); },
     upload() { tone(880, 0.05, 'sine', 0.06); },
+    flame() { hiss(0.14, 0.18, 1400, 1, 0.6); },
+    rail() { tone(1800, 0.25, 'sawtooth', 0.15, 0.1); hiss(0.3, 0.35, 5000, 1, 0.2); },
+    gl() { tone(220, 0.1, 'square', 0.15, 0.5); hiss(0.12, 0.3, 1500, 1, 0.3); },
+    mortar() { tone(110, 0.25, 'sine', 0.35, 0.5); hiss(0.25, 0.3, 900, 1, 0.3); },
+    laser() { tone(rand(80, 95), 0.12, 'sawtooth', 0.06); },
+    mine() { tone(1200, 0.05, 'square', 0.08); },
     lose() { [392, 330, 262, 196].forEach((f, i) => tone(f, 0.3, 'triangle', 0.22, 1, i * 0.18)); },
   };
   function play(name, arg) {

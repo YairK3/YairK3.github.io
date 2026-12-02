@@ -5,6 +5,9 @@ function startMission(level) {
   const w = G.world;
   G.aliens.length = 0; G.beacons.length = 0; G.pods.length = 0; G.turrets.length = 0; G.strikes.length = 0;
   G.booms.length = 0; G.nades.length = 0; G.jets.length = 0; G.breaches.length = 0;
+  G.fires.length = 0; G.beams.length = 0; G.lasers.length = 0; G.mines.length = 0; G.shields.length = 0;
+  if (!SAVE.loadout) SAVE.loadout = DEFAULT_LOADOUT.slice();
+  buildActive();
   for (const b of BULLETS) b.on = false;
   for (const p of PARTS) p.life = 0;
   for (const d of DECALS) d.on = false;

@@ -2,12 +2,15 @@
 const ROCK_CELL = 256;
 const ROCK_PAD = 30; // rocks are registered in every cell their box + pad touches, so a single-cell lookup is enough for radii <= pad
 
+function blobRadii(rnd, n, lo, hi) { const r = []; for (let i = 0; i < n; i++) r.push(lo + rnd() * (hi - lo)); return r; }
+
 function genWorld(level) {
   const rnd = mulberry32((level * 2654435761) ^ 0x5eed1234);
   const W = 3600, H = 3600;
   const pal = PALETTES[(level - 1) % PALETTES.length];
   const name = NAME_A[(rnd() * NAME_A.length) | 0] + NAME_B[(rnd() * NAME_B.length) | 0] + ' ' + NAME_C[(rnd() * NAME_C.length) | 0];
-  const w = { level, W, H, pal, name, rocks: [], terminals: [], nests: [], decor: [], extract: null, start: null };
+  const w = { level, W, H, pal, name, rocks: [], terminals: [], nests: [], extract: null, start: null,
+    craters: [], haze: [], cracks: [], pools: [], bones: [], maws: [], pebbles: [] };
 
   const corners = [[500, 500], [W - 500, 500], [W - 500, H - 500], [500, H - 500]];
   const q = (rnd() * 4) | 0;
@@ -37,12 +40,34 @@ function genWorld(level) {
   }
   const nNests = Math.min(2 + level, 8);
   for (let i = 0; i < nNests; i++) {
-    const p = place(520, 800, 250);
+    const p = place(560, 800, 300);
     const hp = 650 + level * 60;
-    w.nests.push({ x: p.x, y: p.y, r: 42, hp, max: hp, dead: false, spawnT: 2 + rnd() * 3, flash: 0, pulse: rnd() * TAU });
+    const creepR = 230 + rnd() * 70;
+    const eggs = [];
+    for (let k = 0; k < 5; k++) { const a = rnd() * TAU, r = 80 + rnd() * (creepR - 110); eggs.push({ x: Math.cos(a) * r, y: Math.sin(a) * r, rot: rnd() * TAU }); }
+    const veins = [];
+    for (let k = 0; k < 7; k++) { // branching glowing veins from the nest outwards
+      let a = (k / 7) * TAU + rnd() * 0.6, r = 40;
+      const pts = [Math.cos(a) * r, Math.sin(a) * r];
+      while (r < creepR - 25) { r += 25 + rnd() * 25; a += (rnd() - 0.5) * 0.7; pts.push(Math.cos(a) * r, Math.sin(a) * r); }
+      veins.push(pts);
+    }
+    const spores = [];
+    for (let k = 0; k < 10; k++) { const a = rnd() * TAU, r = 60 + rnd() * (creepR - 80); spores.push({ x: Math.cos(a) * r, y: Math.sin(a) * r, ph: rnd() * TAU }); }
+    w.nests.push({ x: p.x, y: p.y, r: 42, hp, max: hp, dead: false, spawnT: 2 + rnd() * 3, flash: 0, pulse: rnd() * TAU,
+      creepR, creepEdge: blobRadii(rnd, 28, 0.86, 1.06), eggs, veins, spores, rot: rnd() * TAU });
+  }
+  // sinkhole maws (decoration) away from objectives
+  for (let i = 0; i < 3; i++) { const p = place(450, 500, 250); w.maws.push({ x: p.x, y: p.y, r: 42, ph: rnd() * TAU }); }
+  // acid pools
+  for (let i = 0; i < 14; i++) {
+    const x = 150 + rnd() * (W - 300), y = 150 + rnd() * (H - 300);
+    if (keyPts.some(k => d2(x, y, k.x, k.y) < 260 * 260)) continue;
+    const p = { x, y, r: 26 + rnd() * 22, edge: blobRadii(rnd, 12, 0.7, 1.15) };
+    w.pools.push(p); keyPts.push({ x, y });
   }
 
-  // rocks: always keep a gap of 70 between rocks so every place stays reachable
+  // rocks: angular boulders. Always keep a gap of 70 between rocks so every place stays reachable
   const nRocks = 150 + level * 6;
   for (let i = 0, tries = 0; i < nRocks && tries < 5000; tries++) {
     const r = 22 + rnd() * rnd() * 80;
@@ -52,21 +77,42 @@ function genWorld(level) {
     if (!ok) continue;
     for (const o of w.rocks) if (d2(x, y, o.x, o.y) < (r + o.r + 70) ** 2) { ok = false; break; }
     if (!ok) continue;
-    const pts = 9, path = new Path2D();
-    for (let k = 0; k < pts; k++) {
-      const a = (k / pts) * TAU, rr = r * (0.88 + rnd() * 0.24);
-      if (k === 0) path.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); else path.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    const n = 6 + ((rnd() * 2) | 0), rot = rnd() * TAU, out = [], top = [];
+    const tx = -r * 0.12, ty = -r * 0.16, ts = 0.55 + rnd() * 0.15;
+    for (let k = 0; k < n; k++) {
+      const a = rot + (k / n) * TAU + (rnd() - 0.5) * 0.4, rr = r * (0.85 + rnd() * 0.25);
+      out.push(Math.cos(a) * rr, Math.sin(a) * rr);
+      top.push(Math.cos(a + (rnd() - 0.5) * 0.3) * rr * ts + tx, Math.sin(a + (rnd() - 0.5) * 0.3) * rr * ts + ty);
     }
-    path.closePath();
-    w.rocks.push({ x, y, r, path, rot: rnd() * TAU });
+    w.rocks.push({ x, y, r, out, top });
     i++;
   }
 
-  // decorative bits (no collision)
-  for (let i = 0; i < 700; i++) {
-    const t = rnd();
-    w.decor.push({ x: rnd() * W, y: rnd() * H, r: t < 0.15 ? 30 + rnd() * 60 : 3 + rnd() * 8, kind: t < 0.15 ? 0 : t < 0.6 ? 1 : 2, rot: rnd() * TAU });
+  // ground decoration (no collision)
+  for (let i = 0; i < 70; i++) w.craters.push({ x: rnd() * W, y: rnd() * H, r: 28 + rnd() * rnd() * 90, rot: rnd() * TAU });
+  for (let i = 0; i < 60; i++) w.haze.push({ x: rnd() * W, y: rnd() * H, r: 250 + rnd() * 450, warm: rnd() < 0.65, a: 0.25 + rnd() * 0.35 });
+  for (let i = 0; i < 420; i++) w.pebbles.push({ x: rnd() * W, y: rnd() * H, r: 2 + rnd() * 6, rot: rnd() * TAU });
+  for (let i = 0; i < 14; i++) { // glowing lava cracks
+    let x = rnd() * W, y = rnd() * H, a = rnd() * TAU;
+    const main = [x, y];
+    const branches = [];
+    const segs = 6 + ((rnd() * 8) | 0);
+    for (let k = 0; k < segs; k++) {
+      a += (rnd() - 0.5) * 1.1; const l = 40 + rnd() * 60;
+      x += Math.cos(a) * l; y += Math.sin(a) * l; main.push(x, y);
+      if (rnd() < 0.35) {
+        let bx = x, by = y, ba = a + (rnd() < 0.5 ? 1 : -1) * (0.6 + rnd() * 0.6);
+        const br = [bx, by];
+        for (let j = 0; j < 2 + ((rnd() * 3) | 0); j++) { ba += (rnd() - 0.5) * 0.8; const bl = 25 + rnd() * 40; bx += Math.cos(ba) * bl; by += Math.sin(ba) * bl; br.push(bx, by); }
+        branches.push(br);
+      }
+    }
+    const all = main.concat(...branches);
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (let k = 0; k < all.length; k += 2) { x0 = Math.min(x0, all[k]); x1 = Math.max(x1, all[k]); y0 = Math.min(y0, all[k + 1]); y1 = Math.max(y1, all[k + 1]); }
+    w.cracks.push({ lines: [main].concat(branches), x: (x0 + x1) / 2, y: (y0 + y1) / 2, r: Math.max(x1 - x0, y1 - y0) / 2 + 20, ph: rnd() * TAU });
   }
+  for (let i = 0; i < 9; i++) w.bones.push({ x: rnd() * W, y: rnd() * H, rot: rnd() * TAU, len: 70 + rnd() * 60, bend: (rnd() - 0.5) * 0.6 });
 
   // rock grid
   w.gw = Math.ceil(W / ROCK_CELL); w.gh = Math.ceil(H / ROCK_CELL);

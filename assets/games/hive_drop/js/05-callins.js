@@ -1,5 +1,21 @@
-/* ===================== call-ins: arrow-code menu, beacons, strikes, pods, turrets ===================== */
+/* ===================== stratagems: loadout, arrow-code menu, beacons, strikes, pods, sentries, area effects ===================== */
 const CM = G.menu;
+const MAX_LOADOUT = 5;
+const CALLIN_BY_ID = {};
+CALLINS.forEach(c => { CALLIN_BY_ID[c.id] = c; });
+/* sanity check: no code may be a prefix of another (otherwise the longer one could never be typed) */
+CALLINS.forEach(a => CALLINS.forEach(b => { if (a !== b && b.code.startsWith(a.code)) console.warn('Stratagem code clash:', a.id, b.id); }));
+
+/* the loadout picked on the briefing screen, plus extraction (always available once objectives are done) */
+function cleanLoadout(list) {
+  const out = [];
+  for (const id of list || []) if (CALLIN_BY_ID[id] && CALLIN_BY_ID[id].kind !== 'extract' && !out.includes(id) && out.length < MAX_LOADOUT) out.push(id);
+  return out;
+}
+function buildActive() {
+  SAVE.loadout = cleanLoadout(SAVE.loadout);
+  G.active = SAVE.loadout.map(id => CALLIN_BY_ID[id]).concat([CALLIN_BY_ID.extract]);
+}
 
 function inExtractZone() {
   const p = G.player, e = G.world.extract;
@@ -22,13 +38,13 @@ function menuArrow(dir) {
   if (!CM.open || CM.ready) return;
   const inp = CM.input + dir;
   let match = null, any = false;
-  for (const c of CALLINS) {
+  for (const c of G.active) {
     if (!callinVisible(c) || !callinReady(c)) continue;
     if (c.code.startsWith(inp)) { any = true; if (c.code === inp) match = c; }
   }
   if (!any) {
     CM.input = ''; CM.err = 0.35; AU.play('err');
-    if (G.phase === 'exfil' && 'ULDRU'.startsWith(inp) && !inExtractZone()) msg('Extraction must be called from inside the extraction zone', '#ffd23c');
+    if (G.phase === 'exfil' && CALLIN_BY_ID.extract.code.startsWith(inp) && !inExtractZone()) msg('Extraction must be called from inside the extraction zone', '#ffd23c');
     return;
   }
   CM.input = inp; AU.play('beep', inp.length);
@@ -77,30 +93,47 @@ function updateCallins(dt) {
   for (let i = G.strikes.length - 1; i >= 0; i--) {
     const s = G.strikes[i];
     s.t -= dt;
-    if (s.t <= 0) { explode(s.x, s.y, s.r, s.dmg, true); G.strikes.splice(i, 1); }
+    if (s.t <= 0) {
+      explode(s.x, s.y, s.r, s.dmg, true);
+      if (s.fire) G.fires.push({ x: s.x, y: s.y, r: s.fire, life: 8, max: 8 });
+      G.strikes.splice(i, 1);
+    }
   }
   // jets (visual only)
   for (let i = G.jets.length - 1; i >= 0; i--) { const j = G.jets[i]; j.t += dt; if (j.t > j.max) G.jets.splice(i, 1); }
   updatePods(dt);
   updateTurrets(dt);
+  updateAreaEffects(dt);
 }
 
+/* a line of points across the throw direction (so runs never sweep back over the thrower) */
+function crossLine(b, n, len, fn) {
+  const a = b.ang + Math.PI / 2, ca = Math.cos(a), sa = Math.sin(a);
+  for (let i = 0; i < n; i++) { const o = -len / 2 + (len * i) / (n - 1); fn(b.x + ca * o, b.y + sa * o, i); }
+  return a;
+}
 function triggerCallin(b) {
   const c = b.c, x = b.x, y = b.y;
   if (c.kind === 'strafe') {
-    const sa0 = b.ang + Math.PI / 2; // the run crosses the throw line, so it doesn't sweep back over the thrower
-    const ca = Math.cos(sa0), sa = Math.sin(sa0);
-    for (let i = 0; i < 10; i++) {
-      const o = -220 + i * 48;
-      G.strikes.push({ x: x + ca * o + rand(-12, 12), y: y + sa * o + rand(-12, 12), r: 52, dmg: 150, t: 0.35 + i * 0.06, warn: false });
-    }
-    G.jets.push({ x, y, ang: sa0, t: 0, max: 1.6 });
+    const a = crossLine(b, 10, 440, (px, py, i) => G.strikes.push({ x: px + rand(-12, 12), y: py + rand(-12, 12), r: 52, dmg: 150, t: 0.35 + i * 0.06, warn: false }));
+    G.jets.push({ x, y, ang: a, t: 0, max: 1.6 });
     AU.play('jet');
+  } else if (c.kind === 'precision') {
+    G.strikes.push({ x, y, r: 75, dmg: 1100, t: 0.05, warn: false });
+    G.beams.push({ x, y, t: 0, max: 0.35, w: 22 });
   } else if (c.kind === 'cluster') {
     for (let i = 0; i < 16; i++) {
       const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * 140;
       G.strikes.push({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, r: 46, dmg: 120, t: 0.5 + Math.random() * 0.7, warn: false });
     }
+    G.jets.push({ x, y, ang: b.ang + Math.PI / 2, t: 0, max: 1.6 });
+    AU.play('jet');
+  } else if (c.kind === 'napalm') {
+    const a = crossLine(b, 7, 320, (px, py, i) => G.strikes.push({ x: px, y: py, r: 45, dmg: 70, t: 0.4 + i * 0.07, warn: false, fire: 50 }));
+    G.jets.push({ x, y, ang: a, t: 0, max: 1.6 });
+    AU.play('jet');
+  } else if (c.kind === 'heavy') {
+    G.strikes.push({ x, y, r: 150, dmg: 950, t: 0.8, warn: true });
     G.jets.push({ x, y, ang: b.ang + Math.PI / 2, t: 0, max: 1.6 });
     AU.play('jet');
   } else if (c.kind === 'barrage') {
@@ -110,6 +143,24 @@ function triggerCallin(b) {
     }
     msg('Orbital barrage incoming. Stay clear!', '#ff8a6a');
     AU.play('alarm');
+  } else if (c.kind === 'laser') {
+    G.lasers.push({ x, y, life: 8, target: null, retarget: 0 });
+    AU.play('rail');
+  } else if (c.kind === 'stun') {
+    const R = 180;
+    queryAliens(x, y, R + 30);
+    for (let n = 0; n < nearN; n++) { const a = G.aliens[NEAR[n]]; if (d2(x, y, a.x, a.y) < (R + a.r) ** 2) { a.stun = 6; a.state = a.type === 'brute' ? 0 : a.state; } }
+    G.booms.push({ x, y, r: R, t: 0, max: 0.6, color: '120,200,255' });
+    for (let i = 0; i < 40; i++) { const a = Math.random() * TAU, r = Math.random() * R; part(x + Math.cos(a) * r, y + Math.sin(a) * r, 0, 0, rand(0.3, 0.8), 3, '#9fe8ff', 0.9); }
+    AU.play('rail');
+  } else if (c.kind === 'mines') {
+    for (let i = 0; i < 14; i++) {
+      const a = Math.random() * TAU, r = 25 + Math.sqrt(Math.random()) * 125;
+      const mx = x + Math.cos(a) * r, my = y + Math.sin(a) * r;
+      if (freeSpot(mx, my, 8)) G.mines.push({ x: mx, y: my, arm: 1.2 + Math.random() * 0.4, blink: Math.random() * 3 });
+    }
+    burst(x, y, 20, '#ccc', 160, 0.5, 3);
+    AU.play('pod');
   } else if (c.kind === 'pod') {
     G.pods.push({ kind: c.pod, x, y, fall: 1.0, landed: false, used: false, life: 0 });
     AU.play('pod');
@@ -125,10 +176,15 @@ function updatePods(dt) {
       if (pod.fall <= 0) {
         pod.landed = true;
         landImpact(pod.x, pod.y, true);
-        if (pod.kind === 'sentry') {
-          G.turrets.push({ x: pod.x, y: pod.y, ang: 0, ammo: 280, life: 45, fireT: 0, target: null, retarget: 0 });
+        if (pod.kind === 'sentry' || pod.kind === 'mortar') {
+          const mortar = pod.kind === 'mortar';
+          G.turrets.push({ type: pod.kind, x: pod.x, y: pod.y, ang: 0, ammo: mortar ? 24 : 280, maxAmmo: mortar ? 24 : 280, life: mortar ? 60 : 45, maxLife: mortar ? 60 : 45, fireT: mortar ? 1 : 0, target: null, retarget: 0 });
           G.pods.splice(i, 1);
-        } else if (pod.kind === 'mg' || pod.kind === 'rocket') {
+        } else if (pod.kind === 'shield') {
+          G.shields.push({ x: pod.x, y: pod.y, r: 115, life: 20, max: 20 });
+          G.pods.splice(i, 1);
+          AU.play('stim');
+        } else if (WEAPONS[pod.kind]) {
           pod.weap = makeWeapon(pod.kind); pod.kind = 'weapon';
         }
       }
@@ -171,8 +227,19 @@ function interact() {
   }
 }
 
+/* nearest live alien to (x,y) between minR and maxR */
+function nearestAlien(x, y, minR, maxR) {
+  queryAliens(x, y, maxR);
+  let best = null, bd = maxR * maxR;
+  for (let n = 0; n < nearN; n++) {
+    const a = G.aliens[NEAR[n]];
+    if (a.hp <= 0 || a.emerge > 0) continue;
+    const dd = d2(x, y, a.x, a.y);
+    if (dd < bd && dd > minR * minR) { bd = dd; best = a; }
+  }
+  return best;
+}
 function updateTurrets(dt) {
-  const A = G.aliens;
   for (let i = G.turrets.length - 1; i >= 0; i--) {
     const t = G.turrets[i];
     t.life -= dt; t.fireT -= dt; t.retarget -= dt;
@@ -180,32 +247,81 @@ function updateTurrets(dt) {
       explode(t.x, t.y, 40, 60, false, true);
       G.turrets.splice(i, 1); continue;
     }
-    if (t.target && (t.target.hp <= 0 || d2(t.x, t.y, t.target.x, t.target.y) > 470 * 470)) t.target = null;
-    if (!t.target && t.retarget <= 0) {
-      t.retarget = 0.2;
-      queryAliens(t.x, t.y, 450);
-      let best = null, bd = 450 * 450;
-      for (let n = 0; n < nearN; n++) {
-        const a = A[NEAR[n]];
-        if (a.hp <= 0 || a.emerge > 0) continue;
-        const dd = d2(t.x, t.y, a.x, a.y);
-        if (dd < bd) { bd = dd; best = a; }
-      }
-      t.target = best;
-    }
+    const mortar = t.type === 'mortar';
+    const range = mortar ? 720 : 450, minR = mortar ? 160 : 0;
+    if (t.target && (t.target.hp <= 0 || d2(t.x, t.y, t.target.x, t.target.y) > (range + 20) ** 2)) t.target = null;
+    if (!t.target && t.retarget <= 0) { t.retarget = mortar ? 0.5 : 0.2; t.target = nearestAlien(t.x, t.y, minR, range); }
     if (t.target) {
       const want = Math.atan2(t.target.y - t.y, t.target.x - t.x);
       const diff = angDiff(t.ang, want);
       t.ang += clamp(diff, -dt * 7, dt * 7);
       if (Math.abs(diff) < 0.15 && t.fireT <= 0) {
-        t.fireT = 0.085; t.ammo--;
-        const a = t.ang + rand(-0.04, 0.04);
-        fireBullet(t.x + Math.cos(t.ang) * 22, t.y + Math.sin(t.ang) * 22, a, 1000, 20, 2, 0.5, null, '#9fe8ff');
-        part(t.x + Math.cos(t.ang) * 24, t.y + Math.sin(t.ang) * 24, 0, 0, 0.05, 6, '#cff4ff', 0.8);
-        AU.play('turret');
+        t.ammo--;
+        if (mortar) {
+          t.fireT = 2.2;
+          // shells land where the target is heading, with a warning ring
+          const lead = 1.4;
+          G.strikes.push({ x: t.target.x + t.target.vx * lead * 0.5 + rand(-25, 25), y: t.target.y + t.target.vy * lead * 0.5 + rand(-25, 25), r: 70, dmg: 210, t: lead, warn: true });
+          part(t.x, t.y, 0, 0, 0.6, 14, 'rgba(200,200,200,.6)', 0.9, 20);
+          AU.play('mortar');
+        } else {
+          t.fireT = 0.085;
+          const a = t.ang + rand(-0.04, 0.04);
+          fireBullet(t.x + Math.cos(t.ang) * 22, t.y + Math.sin(t.ang) * 22, a, 1000, 20, 2, 0.5, null, '#9fe8ff');
+          part(t.x + Math.cos(t.ang) * 24, t.y + Math.sin(t.ang) * 24, 0, 0, 0.05, 6, '#cff4ff', 0.8);
+          AU.play('turret');
+        }
       }
     } else t.ang += dt * 0.6;
   }
+}
+
+/* fires, lasers, mines, shield domes */
+function updateAreaEffects(dt) {
+  const p = G.player, A = G.aliens;
+  const pAlive = !p.dead && p.dropT <= 0;
+  for (let i = G.fires.length - 1; i >= 0; i--) {
+    const f = G.fires[i];
+    f.life -= dt;
+    if (f.life <= 0) { G.fires.splice(i, 1); continue; }
+    if (Math.random() < dt * 30) part(f.x + rand(-f.r, f.r) * 0.7, f.y + rand(-f.r, f.r) * 0.7, rand(-10, 10), rand(-40, -10), rand(0.3, 0.6), rand(4, 8), Math.random() < 0.5 ? '#ff8a2a' : '#ffd25a', 0.92);
+    queryAliens(f.x, f.y, f.r + 30);
+    for (let n = 0; n < nearN; n++) { const a = A[NEAR[n]]; if (d2(f.x, f.y, a.x, a.y) < (f.r + a.r) ** 2) damageAlien(a, 70 * dt, 0, 0, true); }
+    if (pAlive && d2(f.x, f.y, p.x, p.y) < (f.r + p.r) ** 2) hurtPlayer(22 * dt, true);
+  }
+  for (let i = G.beams.length - 1; i >= 0; i--) { const b = G.beams[i]; b.t += dt; if (b.t > b.max) G.beams.splice(i, 1); }
+  for (let i = G.lasers.length - 1; i >= 0; i--) {
+    const L = G.lasers[i];
+    L.life -= dt; L.retarget -= dt;
+    if (L.life <= 0) { G.lasers.splice(i, 1); continue; }
+    if (L.target && L.target.hp <= 0) L.target = null;
+    if (!L.target && L.retarget <= 0) { L.retarget = 0.3; L.target = nearestAlien(L.x, L.y, 0, 380); }
+    if (L.target) {
+      const dx = L.target.x - L.x, dy = L.target.y - L.y, d = Math.hypot(dx, dy) || 1;
+      const sp = Math.min(d, 150 * dt);
+      L.x += dx / d * sp; L.y += dy / d * sp;
+    }
+    queryAliens(L.x, L.y, 60);
+    for (let n = 0; n < nearN; n++) { const a = A[NEAR[n]]; if (d2(L.x, L.y, a.x, a.y) < (32 + a.r) ** 2) damageAlien(a, 520 * dt, 0, 0, true); }
+    for (const nst of G.world.nests) if (!nst.dead && d2(L.x, L.y, nst.x, nst.y) < (32 + nst.r) ** 2) damageNest(nst, 260 * dt, true);
+    if (pAlive && d2(L.x, L.y, p.x, p.y) < (30 + p.r) ** 2) hurtPlayer(110 * dt, true);
+    if (Math.random() < 0.7) { const a = Math.random() * TAU; part(L.x, L.y, Math.cos(a) * 140, Math.sin(a) * 140, 0.3, 3, Math.random() < 0.5 ? '#fff' : '#ff6a4a', 0.88); }
+    if (Math.random() < dt * 8) decal(L.x + rand(-10, 10), L.y + rand(-10, 10), 22, 'rgba(20,10,5,.35)', 2);
+    G.shake = Math.max(G.shake, 1.5);
+    AU.play('laser');
+  }
+  for (let i = G.mines.length - 1; i >= 0; i--) {
+    const m = G.mines[i];
+    m.blink += dt;
+    if (m.arm > 0) { m.arm -= dt; continue; }
+    let boom = pAlive && d2(m.x, m.y, p.x, p.y) < (p.r + 8) ** 2;
+    if (!boom) {
+      queryAliens(m.x, m.y, 40);
+      for (let n = 0; n < nearN; n++) { const a = A[NEAR[n]]; if (a.emerge <= 0 && d2(m.x, m.y, a.x, a.y) < (a.r + 9) ** 2) { boom = true; break; } }
+    }
+    if (boom) { G.mines.splice(i, 1); explode(m.x, m.y, 62, 280, true); }
+  }
+  for (let i = G.shields.length - 1; i >= 0; i--) { const s = G.shields[i]; s.life -= dt; if (s.life <= 0) { G.shields.splice(i, 1); burst(s.x, s.y, 30, '#9fe8ff', 160, 0.6, 3); } }
 }
 
 /* ---------- extraction ---------- */

@@ -12,23 +12,6 @@ function resize() {
 }
 addEventListener('resize', resize);
 
-/* ground pattern, rebuilt per planet */
-let groundPat = null, groundPal = null;
-function buildGround(pal) {
-  const c = document.createElement('canvas'); c.width = c.height = 256;
-  const g = c.getContext('2d');
-  g.fillStyle = pal.ground; g.fillRect(0, 0, 256, 256);
-  const r = mulberry32(99);
-  for (let i = 0; i < 260; i++) {
-    g.fillStyle = pal.speck[(r() * pal.speck.length) | 0];
-    g.globalAlpha = 0.5 + r() * 0.5;
-    const s = 1 + r() * 3;
-    g.fillRect(r() * 256, r() * 256, s, s);
-  }
-  g.globalAlpha = 1;
-  groundPat = ctx.createPattern(c, 'repeat'); groundPal = pal;
-}
-
 /* minimap */
 const mini = $('mini'), mctx = mini.getContext('2d');
 let miniBase = null, miniT = 0;
@@ -36,9 +19,14 @@ function buildMinimapBase() {
   const w = G.world, S = mini.width;
   miniBase = document.createElement('canvas'); miniBase.width = miniBase.height = S;
   const g = miniBase.getContext('2d'), k = S / w.W;
-  g.fillStyle = w.pal.ground; g.fillRect(0, 0, S, S);
-  g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, 0, S, S);
-  g.fillStyle = w.pal.rockHi;
+  g.fillStyle = '#4a4845'; g.fillRect(0, 0, S, S);
+  g.fillStyle = 'rgba(160,80,34,.25)';
+  for (const h of w.haze) if (h.warm) { g.beginPath(); g.arc(h.x * k, h.y * k, h.r * k * 0.6, 0, TAU); g.fill(); }
+  g.strokeStyle = 'rgba(232,104,30,.7)'; g.lineWidth = 1;
+  for (const c of w.cracks) for (const l of c.lines) { g.beginPath(); g.moveTo(l[0] * k, l[1] * k); for (let i = 2; i < l.length; i += 2) g.lineTo(l[i] * k, l[i + 1] * k); g.stroke(); }
+  g.fillStyle = 'rgba(80,30,100,.85)';
+  for (const n of w.nests) { g.beginPath(); g.arc(n.x * k, n.y * k, n.creepR * k, 0, TAU); g.fill(); }
+  g.fillStyle = '#8a8780';
   for (const r of w.rocks) { g.beginPath(); g.arc(r.x * k, r.y * k, Math.max(1, r.r * k), 0, TAU); g.fill(); }
 }
 function drawMinimap() {
@@ -69,7 +57,6 @@ function drawMinimap() {
 function draw(dt) {
   const w = G.world, p = G.player;
   if (!w) return;
-  if (groundPal !== w.pal) buildGround(w.pal);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.fillStyle = '#111'; ctx.fillRect(0, 0, VW, VH);
   const sh = G.shake;
@@ -81,28 +68,11 @@ function draw(dt) {
   ctx.save();
   ctx.translate(VW / 2 + sx, VH / 2 + sy); ctx.scale(SCALE, SCALE); ctx.translate(-cx, -cy);
 
-  // ground
-  ctx.fillStyle = groundPat;
-  ctx.fillRect(Math.max(0, L), Math.max(0, T), Math.min(w.W, R) - Math.max(0, L), Math.min(w.H, B) - Math.max(0, T));
+  // ground layer: texture, haze, craters, lava cracks, bones, acid, maws, hive creep
+  drawGround(w, vis, L, T, R, B);
   // map edge
   ctx.strokeStyle = 'rgba(255,60,40,.5)'; ctx.lineWidth = 6; ctx.setLineDash([30, 20]);
   ctx.strokeRect(0, 0, w.W, w.H); ctx.setLineDash([]);
-
-  // decor
-  for (const d of w.decor) {
-    if (!vis(d.x, d.y, d.r)) continue;
-    if (d.kind === 0) {
-      ctx.fillStyle = w.pal.crater; ctx.beginPath(); ctx.ellipse(d.x, d.y, d.r, d.r * 0.8, d.rot, 0, TAU); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,.06)'; ctx.lineWidth = 3; ctx.stroke();
-    } else if (d.kind === 1) {
-      ctx.strokeStyle = w.pal.tuft; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.7;
-      ctx.beginPath();
-      for (let k = -1; k <= 1; k++) { ctx.moveTo(d.x + k * 3, d.y); ctx.lineTo(d.x + k * 5 + Math.sin(G.t * 1.5 + d.x) * 1.5, d.y - d.r); }
-      ctx.stroke(); ctx.globalAlpha = 1;
-    } else {
-      ctx.fillStyle = w.pal.rock; ctx.beginPath(); ctx.arc(d.x, d.y, d.r * 0.5, 0, TAU); ctx.fill();
-    }
-  }
   // decals
   for (const d of DECALS) {
     if (!d.on || !vis(d.x, d.y, d.r)) continue;
@@ -159,23 +129,8 @@ function draw(dt) {
     }
   }
   // nests
-  for (const n of w.nests) {
-    if (!vis(n.x, n.y, n.r + 30)) continue;
-    if (n.dead) {
-      ctx.fillStyle = 'rgba(30,10,40,.7)'; ctx.beginPath(); ctx.arc(n.x, n.y, n.r * 0.8, 0, TAU); ctx.fill();
-      continue;
-    }
-    const pr = n.r + Math.sin(n.pulse) * 3;
-    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.arc(n.x + 5, n.y + 7, pr + 6, 0, TAU); ctx.fill();
-    ctx.fillStyle = n.flash > 0 ? '#fff' : '#5a2a6a';
-    ctx.beginPath();
-    for (let k = 0; k < 12; k++) { const a = k / 12 * TAU, rr = pr + (k % 2 ? 8 : -2); if (k) ctx.lineTo(n.x + Math.cos(a) * rr, n.y + Math.sin(a) * rr); else ctx.moveTo(n.x + Math.cos(a) * rr, n.y + Math.sin(a) * rr); }
-    ctx.closePath(); ctx.fill();
-    ctx.fillStyle = n.flash > 0 ? '#fff' : '#8e4aa8'; ctx.beginPath(); ctx.arc(n.x, n.y, pr * 0.65, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#1a0a20'; ctx.beginPath(); ctx.arc(n.x, n.y, pr * 0.35, 0, TAU); ctx.fill();
-    ctx.fillStyle = 'rgba(220,140,255,' + (0.4 + 0.3 * Math.sin(n.pulse * 1.5)) + ')'; ctx.beginPath(); ctx.arc(n.x, n.y, pr * 0.18, 0, TAU); ctx.fill();
-    if (n.hp < n.max) bar(n.x, n.y - n.r - 18, 60, n.hp / n.max, '#c47aff');
-  }
+  for (const n of w.nests) if (vis(n.x, n.y, n.r * 2.2)) drawNest(n);
+  drawAreaUnder(vis);
 
   // pods
   for (const pod of G.pods) {
@@ -206,18 +161,8 @@ function draw(dt) {
       ctx.fillStyle = pod.used ? '#4a5a4c' : '#7dff8a'; ctx.fillRect(pod.x - 3, pod.y - 10, 6, 20); ctx.fillRect(pod.x - 10, pod.y - 3, 20, 6);
     }
   }
-  // turrets
-  for (const t of G.turrets) {
-    if (!vis(t.x, t.y, 30)) continue;
-    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.arc(t.x + 4, t.y + 5, 18, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#3c4652'; ctx.beginPath(); ctx.arc(t.x, t.y, 17, 0, TAU); ctx.fill();
-    ctx.save(); ctx.translate(t.x, t.y); ctx.rotate(t.ang);
-    ctx.fillStyle = '#7a8796'; ctx.fillRect(-8, -9, 18, 18);
-    ctx.fillStyle = '#222'; ctx.fillRect(8, -5, 18, 3); ctx.fillRect(8, 2, 18, 3);
-    ctx.fillStyle = '#4fc3ff'; ctx.fillRect(-4, -3, 5, 6);
-    ctx.restore();
-    bar(t.x, t.y - 26, 34, Math.min(t.life / 45, t.ammo / 280), '#4fc3ff');
-  }
+  // sentries
+  for (const t of G.turrets) if (vis(t.x, t.y, 30)) drawTurret(t);
   // beacons
   for (const b of G.beacons) {
     const col = b.c.tint;
@@ -229,9 +174,9 @@ function draw(dt) {
       ctx.globalAlpha = 0.5 + 0.3 * Math.sin(G.t * 12);
       ctx.fillStyle = g; ctx.fillRect(b.x - 3, b.y - 300, 6, 300);
       ctx.globalAlpha = 1;
-      if (b.c.kind !== 'pod') {
-        const rad = b.c.kind === 'barrage' ? 190 : b.c.kind === 'cluster' ? 140 : 0;
-        ctx.strokeStyle = 'rgba(255,90,60,.5)'; ctx.lineWidth = 2; ctx.setLineDash([8, 8]);
+      if (b.c.kind !== 'pod' || BEACON_RADIUS[b.c.pod]) {
+        const rad = BEACON_RADIUS[b.c.kind] || 0;
+        ctx.strokeStyle = b.c.cat === 'defense' ? 'rgba(125,214,90,.5)' : 'rgba(255,90,60,.5)'; ctx.lineWidth = 2; ctx.setLineDash([8, 8]);
         ctx.beginPath();
         if (rad) ctx.arc(b.x, b.y, rad, 0, TAU);
         else { const pa = b.ang + Math.PI / 2; ctx.moveTo(b.x - Math.cos(pa) * 240, b.y - Math.sin(pa) * 240); ctx.lineTo(b.x + Math.cos(pa) * 240, b.y + Math.sin(pa) * 240); }
@@ -246,7 +191,8 @@ function draw(dt) {
   }
 
   // aliens
-  for (const a of G.aliens) if (vis(a.x, a.y, a.r + 10)) drawAlien(a);
+  for (const a of G.aliens) if (vis(a.x, a.y, a.r * 2.2)) drawAlien(a);
+  drawAreaOver(vis);
   // player
   if (!p.dead && !(G.shuttle && G.shuttle.state === 'leave')) drawPlayer(p);
   else if (p.dead && G.result == null && p.respawnT < 1.2) { // incoming reinforcement pod
@@ -259,6 +205,16 @@ function draw(dt) {
     if (!b.on || !vis(b.x, b.y, 20)) continue;
     if (b.from === 1) { ctx.fillStyle = b.color; ctx.beginPath(); ctx.arc(b.x, b.y, 5, 0, TAU); ctx.fill(); continue; }
     if (b.blast) { ctx.fillStyle = '#ffb347'; ctx.beginPath(); ctx.arc(b.x, b.y, 5, 0, TAU); ctx.fill(); continue; }
+    if (b.flame) {
+      const age = 1 - b.life / b.max;
+      ctx.globalAlpha = clamp(1 - age, 0, 1) * 0.8;
+      ctx.fillStyle = age < 0.3 ? '#ffe08a' : age < 0.6 ? '#ff9a3a' : '#e0481a';
+      ctx.beginPath(); ctx.arc(b.x, b.y, 4 + age * 14, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; continue;
+    }
+    if (b.pierce) {
+      ctx.strokeStyle = 'rgba(120,220,255,.35)'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.03, b.y - b.vy * 0.03); ctx.stroke();
+      ctx.strokeStyle = '#eaffff'; ctx.lineWidth = 3; ctx.stroke(); continue;
+    }
     ctx.strokeStyle = b.color; ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.018, b.y - b.vy * 0.018); ctx.stroke();
   }
@@ -281,22 +237,13 @@ function draw(dt) {
   // explosions
   for (const b of G.booms) {
     const f = b.t / b.max;
-    ctx.fillStyle = 'rgba(255,240,180,' + (1 - f) * 0.9 + ')';
+    ctx.fillStyle = 'rgba(' + (b.color || '255,240,180') + ',' + (1 - f) * (b.color ? 0.35 : 0.9) + ')';
     ctx.beginPath(); ctx.arc(b.x, b.y, b.r * (0.4 + f * 0.6), 0, TAU); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,160,60,' + (1 - f) + ')'; ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(' + (b.color || '255,160,60') + ',' + (1 - f) + ')'; ctx.lineWidth = 4;
     ctx.beginPath(); ctx.arc(b.x, b.y, b.r * (0.6 + f * 0.7), 0, TAU); ctx.stroke();
   }
-  // rocks (drawn over ground, entities can't overlap them)
-  for (const r of w.rocks) {
-    if (!vis(r.x, r.y, r.r + 20)) continue;
-    ctx.save(); ctx.translate(r.x + r.r * 0.15, r.y + r.r * 0.2);
-    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fill(r.path);
-    ctx.translate(-r.r * 0.15, -r.r * 0.2);
-    ctx.fillStyle = w.pal.rock; ctx.fill(r.path);
-    ctx.scale(0.72, 0.72); ctx.translate(-r.r * 0.12, -r.r * 0.16);
-    ctx.fillStyle = w.pal.rockHi; ctx.fill(r.path);
-    ctx.restore();
-  }
+  // rocks (entities can't overlap them)
+  for (const r of w.rocks) if (vis(r.x, r.y, r.r + 30)) drawRock(r);
   // jets
   for (const j of G.jets) {
     const f = j.t / j.max, dist = -1400 + f * 2800;
@@ -346,41 +293,7 @@ function bar(x, y, w, f, col) {
   ctx.fillStyle = col; ctx.fillRect(x - w / 2, y, w * clamp(f, 0, 1), 4);
 }
 
-function drawAlien(a) {
-  const d = a.d, s = a.emerge > 0 ? clamp(1 - a.emerge / 0.5, 0.05, 1) : 1; /* emerge can exceed 0.5 for later aliens in a group */
-  ctx.save(); ctx.translate(a.x, a.y);
-  ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(3, 5, a.r * 1.1 * s, a.r * 0.9 * s, 0, 0, TAU); ctx.fill();
-  ctx.rotate(a.ang); ctx.scale(s, s);
-  const fl = a.flash > 0;
-  const body = fl ? '#fff' : d.color, dark = fl ? '#ddd' : d.dark;
-  const lg = Math.sin(a.leg * (a.type === 'skitter' ? 22 : 12));
-  ctx.strokeStyle = dark; ctx.lineWidth = a.type === 'brute' ? 4 : 2;
-  ctx.beginPath();
-  for (let k = -1; k <= 1; k++) for (let side = -1; side <= 1; side += 2) {
-    const ph = lg * (k === 0 ? -1 : 1) * side * 0.35;
-    const bx = k * a.r * 0.45, by = side * a.r * 0.4;
-    ctx.moveTo(bx, by); ctx.lineTo(bx + Math.cos(side * 1.4 + ph + k * 0.4) * a.r * 1.1, by + Math.sin(side * 1.4 + ph + k * 0.4) * a.r * 1.1);
-  }
-  ctx.stroke();
-  if (a.type === 'skitter') {
-    ctx.fillStyle = dark; ctx.beginPath(); ctx.ellipse(-a.r * 0.5, 0, a.r * 0.8, a.r * 0.6, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = body; ctx.beginPath(); ctx.ellipse(a.r * 0.3, 0, a.r * 0.7, a.r * 0.55, 0, 0, TAU); ctx.fill();
-    ctx.strokeStyle = body; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(a.r * 0.8, -3); ctx.lineTo(a.r * 1.4, -6 + lg * 2); ctx.moveTo(a.r * 0.8, 3); ctx.lineTo(a.r * 1.4, 6 - lg * 2); ctx.stroke();
-  } else if (a.type === 'spitter') {
-    ctx.fillStyle = dark; ctx.beginPath(); ctx.arc(-a.r * 0.4, 0, a.r * 0.9, 0, TAU); ctx.fill();
-    ctx.fillStyle = fl ? '#fff' : 'rgba(170,255,60,' + (0.6 + 0.4 * Math.sin(G.t * 5 + a.leg)) + ')'; ctx.beginPath(); ctx.arc(-a.r * 0.5, 0, a.r * 0.55, 0, TAU); ctx.fill();
-    ctx.fillStyle = body; ctx.beginPath(); ctx.ellipse(a.r * 0.5, 0, a.r * 0.55, a.r * 0.45, 0, 0, TAU); ctx.fill();
-  } else {
-    const wind = a.state === 1;
-    ctx.fillStyle = dark; ctx.beginPath(); ctx.ellipse(-a.r * 0.3, 0, a.r, a.r * 0.85, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = wind && Math.sin(G.t * 40) > 0 ? '#ff8a5a' : body;
-    ctx.beginPath(); ctx.moveTo(a.r * 1.1, 0); ctx.lineTo(a.r * 0.3, -a.r * 0.9); ctx.lineTo(-a.r * 0.6, -a.r * 0.7); ctx.lineTo(-a.r * 0.6, a.r * 0.7); ctx.lineTo(a.r * 0.3, a.r * 0.9); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = dark; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(a.r * 0.1, -a.r * 0.8); ctx.lineTo(a.r * 0.1, a.r * 0.8); ctx.stroke();
-    ctx.fillStyle = '#ffe9a0'; ctx.beginPath(); ctx.moveTo(a.r * 1.0, -6); ctx.lineTo(a.r * 1.5, -10); ctx.lineTo(a.r * 1.05, -2); ctx.moveTo(a.r * 1.0, 6); ctx.lineTo(a.r * 1.5, 10); ctx.lineTo(a.r * 1.05, 2); ctx.fill();
-  }
-  ctx.restore();
-  if (a.type === 'brute' && a.hp < a.max) bar(a.x, a.y - a.r - 12, 44, a.hp / a.max, '#ff6b4a');
-}
+const BEACON_RADIUS = { barrage: 190, cluster: 140, precision: 75, heavy: 150, laser: 60, stun: 180, mines: 140, shield: 115 };
 
 function drawPlayer(p) {
   if (p.dropT > 0) { // falling pod
@@ -402,9 +315,11 @@ function drawPlayer(p) {
   // cape
   ctx.fillStyle = '#7a1f1f'; ctx.beginPath(); ctx.moveTo(-6, -10); ctx.lineTo(-20 - Math.abs(st), -8); ctx.lineTo(-20 - Math.abs(st), 8); ctx.lineTo(-6, 10); ctx.closePath(); ctx.fill();
   // gun
-  const long = w.id === 'rocket' ? 30 : w.id === 'mg' ? 28 : 24;
-  ctx.fillStyle = '#1e2228'; ctx.fillRect(2, 3, long, w.id === 'rocket' ? 7 : 5);
+  const long = { rocket: 30, mg: 28, rail: 34, flame: 24, gl: 22 }[w.id] || 24;
+  ctx.fillStyle = '#1e2228'; ctx.fillRect(2, 3, long, w.id === 'rocket' || w.id === 'gl' ? 7 : 5);
   if (w.id === 'rocket') { ctx.fillStyle = '#6a7a4a'; ctx.fillRect(-6, 2, 22, 9); }
+  if (w.id === 'rail') { ctx.fillStyle = '#9fe8ff'; ctx.fillRect(10, 4, 22, 2); }
+  if (w.id === 'flame') { ctx.fillStyle = '#c0582a'; ctx.beginPath(); ctx.arc(-12, 0, 6, 0, TAU); ctx.fill(); ctx.fillStyle = '#ffb347'; ctx.beginPath(); ctx.arc(27, 5.5, 2 + Math.random(), 0, TAU); ctx.fill(); }
   // body
   ctx.fillStyle = '#d8c98a'; ctx.beginPath(); ctx.ellipse(0, 0, 10, 12, 0, 0, TAU); ctx.fill();
   ctx.fillStyle = '#2b2f36'; ctx.fillRect(-3, -12, 4, 24);

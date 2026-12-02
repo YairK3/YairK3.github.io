@@ -1,6 +1,10 @@
 # Changelog
 
 ## 2026-12-02
+- New: 11 more stratagems: Precision Strike, Napalm Strike, Heavy Bomb, Orbital Laser, Stun Field, Mortar Sentry, Minefield, Shield Dome, Flamethrower, Railgun, Grenade Launcher.
+- New: loadout picker on the briefing screen: choose up to 5 stratagems (saved); extraction is always added.
+- Changed: new world look: grey cratered rock, glowing lava cracks, acid pools, bones, sinkhole maws, purple hive creep with glowing veins, spores and eggs, spiked hive domes, faceted boulders, orange beetle aliens.
+- Code: split rendering into 07-art.js (world look) and 08-render.js; hud and main are now 09 and 10.
 - Fixed: aliens digging out of the ground could crash a frame (negative size) and make the screen flicker.
 - Changed: new HUD: stratagem list top-left (icons, names, arrow codes, cooldowns, Reinforce count) and a weapon panel bottom-left (grenades, magazines, rounds, weapon silhouette, health bar, stims). Call-ins are now called stratagems in the UI.
 - New: Hive Drop, a top-down alien shooter for PC (keyboard and mouse). Seeded planets, 3 uplink terminals to defend, hive nests to destroy, then extraction with a 60 s hold-out and shuttle boarding.
