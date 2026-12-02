@@ -12,7 +12,7 @@ title: Projects
 </style>
 
 # My Projects
-These are my games. Click one to play it.
+These are my games:
 
 <div class="games">
   <a class="game-card" href="/assets/games/clean_the_city/">
