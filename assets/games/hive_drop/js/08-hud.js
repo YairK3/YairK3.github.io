@@ -1,0 +1,190 @@
+/* ===================== hud and screens (DOM) ===================== */
+const HUD = (() => {
+  const cache = Object.create(null);
+  function set(id, prop, val) {
+    const key = id + prop;
+    if (cache[key] === val) return;
+    cache[key] = val;
+    const el = $(id);
+    if (prop === 'text') el.textContent = val;
+    else if (prop === 'html') el.innerHTML = val;
+    else if (prop === 'width') el.style.width = val;
+    else if (prop === 'cls') el.className = val;
+  }
+  function reset() { for (const k in cache) delete cache[k]; }
+  return { set, reset };
+})();
+
+/* ---------- icons (inline SVG, drawn for this game) ---------- */
+const ARROW_SVG = '<path d="M6 .5 11.5 6.5H8.2V11.5H3.8V6.5H.5Z"/>';
+function arrowsHtml(code, typed, dim) {
+  let s = '';
+  for (let i = 0; i < code.length; i++) {
+    const on = typed && i < typed.length;
+    s += '<svg class="ar ar' + code[i] + (on ? ' hit' : '') + (dim ? ' dim' : '') + '" viewBox="0 0 12 12">' + ARROW_SVG + '</svg>';
+  }
+  return s;
+}
+const ICON = {
+  strafe: '<path d="M12 1.5 14 8.5 22.5 12.5V15L14 13 13.5 18.5 16.5 20.8V22.5L12 21.3 7.5 22.5V20.8L10.5 18.5 10 13 1.5 15V12.5L10 8.5Z"/>',
+  cluster: '<circle cx="7" cy="7" r="3"/><circle cx="16.5" cy="5.5" r="2.6"/><circle cx="12" cy="13.5" r="3.2"/><circle cx="19" cy="15" r="2.4"/><circle cx="5.5" cy="17.5" r="2.4"/><circle cx="13" cy="21" r="1.8"/>',
+  barrage: '<path d="M5 1h3v9.5L6.5 13 5 10.5zM10.5 1h3v12.5L12 16l-1.5-2.5zM16 1h3v9.5L17.5 13 16 10.5zM2 18.5h20V22H2z"/>',
+  sentry: '<path d="M5 20h14v2.5H5zM8 15h8v5H8zM8.5 8h7v7h-7zM15.5 9h7v2h-7zM15.5 12h7v1.6h-7zM10.5 5h3v3h-3z"/>',
+  mg: '<path d="M1.5 8.5h15V12h-15zM16.5 9.2h6v2h-6zM4.5 12h4l-1 6.5h-3.5zM10.5 12h3.5v3.5h-3.5zM6 6.5h6v2H6z"/>',
+  rocket: '<path d="M20.5 2 22 3.5 21 8l-9.5 9.5-5-5L16 3zM6 13.5l4.5 4.5-2 2-1.5-.5-3 3-1-1 3-3-.5-1.5zM3 13l4-1-2 3zM11 21l1-4-3 2z"/>',
+  supply: '<path fill-rule="evenodd" d="M2.5 5.5h19v16h-19zM4.8 7.8v11.4h14.4V7.8z"/><path d="M10.4 9h3.2v3.2h3.2v3.2h-3.2v3.2h-3.2v-3.2H7.2v-3.2h3.2z"/>',
+  extract: '<path d="M12 1.5 20.5 10H15v4.5H9V10H3.5zM3.5 17h17v2.2h-17zM3.5 20.6h17v1.9h-17z"/>',
+  reinforce: '<path d="M3 16.5a8.5 8.5 0 0 1 17 0v2H3zM7 19.5h9v2.5H7z"/><path d="M18.2 1h2.2v3.2h3.1v2.2h-3.1v3.2h-2.2V6.4h-3.1V4.2h3.1z"/>',
+};
+const CAT = { strike: ['#c33a2c', 'rgba(120,24,18,.85)'], weapon: ['#3c8fd6', 'rgba(16,52,86,.85)'], defense: ['#5b9c3a', 'rgba(30,62,20,.85)'], supply: ['#b9a43c', 'rgba(70,62,18,.85)'], extract: ['#ffd23c', 'rgba(90,72,10,.85)'] };
+function iconBox(id, cat, badge) {
+  const c = CAT[cat];
+  return '<div class="ib" style="--c:' + c[0] + ';--cb:' + c[1] + '"><svg viewBox="0 0 24 24">' + ICON[id] + '</svg>' + (badge != null ? '<b class="badge">' + badge + '</b>' : '') + '</div>';
+}
+const WSIL = {
+  rifle: '<path d="M1 7h40V5h6v2h15v3H48v2H31l-2.5 6h-5l1.5-6H15l-3.5 5H5l3.5-5H1z"/>',
+  mg: '<path d="M1 6h44V4.5h17v3H46V11H33l-1.5 7.5h-6L27 11H19l-2 3h-4.5v-3H1zM20 11.5h8v4h-8z"/>',
+  rocket: '<path d="M1 5.5h55l6 3.5-6 3.5H1zM17 12.5h5.5v6H17zM29 12.5h4.5v4H29z"/>',
+};
+const SMALL = {
+  nade: '<svg class="sm" viewBox="0 0 16 16"><path d="M8 4.2a5.4 5.4 0 1 1 0 10.8A5.4 5.4 0 0 1 8 4.2zM6.2 1h3.6v2.6H6.2zM10.5 1.6l3 1.4-.8 1.4-2.6-1z"/></svg>',
+  mag: '<svg class="sm" viewBox="0 0 16 16"><path d="M5 1h6.5v4.5L12.5 15H6L5 5.5z"/></svg>',
+  stim: '<svg class="sm" viewBox="0 0 16 16"><path d="M1 6.8h9v2.4H1zM10 5.6h3v4.8h-3zM13 7.4h2.5v1.2H13zM2.6 4.6h1.4v6.8H2.6z"/></svg>',
+};
+
+let callT = 0;
+function updateHUD(dt) {
+  const p = G.player, w = G.world;
+  // weapon panel (bottom-left)
+  const wpn = curWeapon();
+  HUD.set('slot', 'text', 'W' + (p.cur + 1));
+  HUD.set('hpFill', 'width', clamp(p.hp, 0, 100) + '%');
+  HUD.set('hpFill', 'cls', p.hp < 35 ? 'low' : '');
+  HUD.set('nadeTxt', 'html', SMALL.nade + '<span>x' + p.nades + '</span><small>/4</small>');
+  HUD.set('magTxt', 'html', SMALL.mag + '<span>x' + wpn.mags + '</span><small>/' + wpn.def.maxMags + '</small>');
+  HUD.set('roundTxt', 'html', p.reloadT > 0 ? '<span class="rl">RELOADING</span>' : '<span class="' + (wpn.ammo <= wpn.def.mag * 0.25 ? 'lowa' : '') + '">' + wpn.ammo + '</span><small>/' + wpn.def.mag + '</small>');
+  HUD.set('wSil', 'html', '<svg viewBox="0 0 64 20">' + WSIL[wpn.id] + '</svg>');
+  HUD.set('stimTxt', 'html', SMALL.stim + '<span>x' + p.stims + '</span><small>/4</small>');
+  const other = p.weapons[p.cur ? 0 : 1];
+  HUD.set('wName', 'html', wpn.def.name.toUpperCase() + (other ? ' <small><kbd>Q</kbd> ' + other.def.short + '</small>' : ''));
+
+  // objectives
+  const done = doneCount(), nl = nestsLeft();
+  let obj = '';
+  if (G.phase === 'obj') {
+    obj += '<div class="' + (done === 3 ? 'ok' : '') + '">' + (done === 3 ? '✔' : '◇') + ' Upload data at uplinks <b>' + done + '/3</b></div>';
+    obj += '<div class="' + (nl === 0 ? 'ok' : '') + '">' + (nl === 0 ? '✔' : '◇') + ' Destroy hive nests <b>' + (w.nests.length - nl) + '/' + w.nests.length + '</b></div>';
+    for (const t of w.terminals) if (t.inside && !t.done) obj += '<div class="up">Uploading ' + t.label + ': ' + Math.floor(t.progress * 100) + '%</div>';
+  } else {
+    if (G.result === 'win') obj += '<div class="ok">✔ Extracted</div>';
+    else if (G.shuttle) obj += '<div class="ex">◆ Board the shuttle!</div>';
+    else if (G.extractT >= 0) obj += '<div class="ex">◆ Hold out: extraction in <b>' + Math.ceil(G.extractT) + 's</b></div>';
+    else obj += '<div class="ex">◆ Go to extraction and call it in<br><span class="code">' + arrowsHtml('ULDRU') + '</span></div>';
+  }
+  HUD.set('objectives', 'html', '<div class="h">' + w.name.toUpperCase() + ' · M' + G.level + ' · ' + fmtTime(G.time) + '</div>' + obj);
+
+  // messages
+  if (G.msgDirty) {
+    G.msgDirty = false;
+    $('msg').innerHTML = (G.msgs || []).map(m => '<div style="color:' + m.color + '">' + m.text + '</div>').join('');
+  }
+
+  // stratagem panel (top-left, throttled)
+  callT -= dt;
+  if (callT <= 0 || CM.open !== HUD.lastOpen || CM.input !== HUD.lastInput || CM.ready !== HUD.lastReady) {
+    callT = 0.12; HUD.lastOpen = CM.open; HUD.lastInput = CM.input; HUD.lastReady = CM.ready;
+    const typing = CM.open && CM.input;
+    let reinf = G.lives > 0 ? 'Ready' : 'None left';
+    if (p.dead && G.result == null) reinf = 'Inbound ' + Math.max(0, Math.ceil(p.respawnT)) + 's';
+    let h = '<div class="ci info' + (CM.open ? ' off' : '') + '">' + iconBox('reinforce', 'supply', G.lives) + '<div class="tx"><div class="nm">Reinforce</div><div class="sq">' + reinf + '</div></div></div>';
+    for (const c of CALLINS) {
+      if (!callinVisible(c)) continue;
+      const cd = G.cd[c.id] || 0, rdy = callinReady(c);
+      const match = typing && rdy && c.code.startsWith(CM.input);
+      const isReady = CM.ready === c;
+      let sq;
+      if (isReady) sq = '<span class="go">Click to throw · RMB cancels</span>';
+      else if (cd > 0) sq = '<span class="cdt">Cooldown ' + fmtTime(cd + 0.99) + '</span>';
+      else if (!rdy && c.kind === 'extract') sq = '<span class="cdt">Enter the extraction zone</span>';
+      else sq = arrowsHtml(c.code, match ? CM.input : '', false);
+      const cls = (rdy ? '' : ' cd') + ((typing && !match) || (CM.ready && !isReady) ? ' off' : '') + (match ? ' on' : '') + (isReady ? ' rdy' : '');
+      h += '<div class="ci' + cls + '">' + iconBox(c.icon, c.cat) + '<div class="tx"><div class="nm">' + c.name + '</div><div class="sq">' + sq + '</div></div></div>';
+    }
+    HUD.set('callins', 'html', h);
+    HUD.set('strat', 'cls', (CM.open ? 'open' : '') + (CM.err > 0 ? ' err' : ''));
+  }
+  HUD.set('callHint', 'html', CM.open ? 'Enter code: <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> or <kbd>WASD</kbd>' : 'Hold <kbd>Space</kbd> to call a stratagem');
+  // center banner
+  let c = '';
+  if (p.dead && G.result == null) c = 'REINFORCING IN ' + Math.max(0, Math.ceil(p.respawnT));
+  else if (G.extractT >= 0) c = 'EXTRACTION ' + Math.ceil(G.extractT);
+  HUD.set('center', 'text', c);
+
+  miniT -= dt;
+  if (miniT <= 0) { miniT = 0.2; drawMinimap(); }
+}
+function fmtTime(t) { const m = Math.floor(t / 60), s = Math.floor(t % 60); return m + ':' + (s < 10 ? '0' : '') + s; }
+
+/* ---------- screens ---------- */
+function showScreen(html) { const s = $('screen'); s.innerHTML = '<div class="panel">' + html + '</div>'; s.classList.remove('hidden'); }
+function hideScreen() { $('screen').classList.add('hidden'); }
+function codesTable() {
+  return '<div class="codes">' + CALLINS.map(c => '<div>' + iconBox(c.icon, c.cat) + '<span>' + c.name + '</span><span class="code">' + arrowsHtml(c.code) + '</span></div>').join('') + '</div>';
+}
+function controlsHtml() {
+  return '<div class="ctrls"><div><kbd>WASD</kbd> move</div><div><kbd>Mouse</kbd> aim · <kbd>Click</kbd> shoot</div><div><kbd>Shift</kbd> sprint</div><div><kbd>R</kbd> reload</div>' +
+    '<div><kbd>G</kbd> grenade</div><div><kbd>F</kbd> stim (heal)</div><div><kbd>1</kbd><kbd>2</kbd> / <kbd>Q</kbd> switch weapon</div><div><kbd>E</kbd> swap weapon on ground</div>' +
+    '<div><kbd>Space</kbd> hold + arrows: stratagem</div><div><kbd>Esc</kbd> pause</div></div>';
+}
+function showStart() {
+  G.state = 'menu';
+  const w = G.world;
+  showScreen(
+    '<h1>HIVE <span>DROP</span></h1>' +
+    '<p class="sub">Mission ' + SAVE.level + ' · Planet <b>' + w.name + '</b>' + (SAVE.wins ? ' · ' + SAVE.wins + ' missions won' : '') + '</p>' +
+    '<p>Drop onto an alien-infested planet. <b class="b">Upload data at 3 uplinks</b>, <b class="p">destroy ' + w.nests.length + ' hive nests</b>, then reach <b class="y">extraction</b>, call in the shuttle and survive until it lands.</p>' +
+    '<button class="big" id="playBtn">Deploy</button>' +
+    '<h3>Stratagems: hold <kbd>Space</kbd>, type the arrows, then click to throw the beacon</h3>' + codesTable() +
+    controlsHtml() +
+    '<p class="note">Careful: your own strikes and drop pods hurt you too.</p>'
+  );
+  $('playBtn').onclick = deploy;
+}
+function deploy() {
+  AU.init();
+  try { window.focus(); } catch (e) { /* ignore */ }
+  hideScreen();
+  $('hud').classList.remove('hidden');
+  HUD.reset();
+  if (G.started) startMission(SAVE.level);
+  G.started = true;
+  G.state = 'play'; input.active = true;
+}
+function pauseGame() {
+  if (G.state !== 'play') return;
+  G.state = 'pause'; input.active = false; clearKeys(); closeMenu();
+  showScreen(
+    '<h2>Paused</h2>' +
+    '<button class="big" id="resumeBtn">Resume</button>' +
+    '<div class="row">Sound <span class="seg"><button id="sOn" class="' + (SAVE.sound ? 'on' : '') + '">On</button><button id="sOff" class="' + (SAVE.sound ? '' : 'on') + '">Off</button></span></div>' +
+    '<button class="big alt" id="quitBtn">Abandon mission</button>' +
+    '<h3>Stratagems</h3>' + codesTable() + controlsHtml()
+  );
+  $('resumeBtn').onclick = resumeGame;
+  $('sOn').onclick = () => { SAVE.sound = true; saveGame(); pauseGame.refresh(); };
+  $('sOff').onclick = () => { SAVE.sound = false; saveGame(); pauseGame.refresh(); };
+  $('quitBtn').onclick = () => { G.state = 'menu'; startMission(SAVE.level); G.started = false; $('hud').classList.add('hidden'); showStart(); };
+}
+pauseGame.refresh = () => { G.state = 'play'; pauseGame(); };
+function resumeGame() { hideScreen(); G.state = 'play'; input.active = true; AU.init(); }
+function showResult(win) {
+  G.state = 'over'; input.active = false; clearKeys();
+  showScreen(
+    '<h2 class="' + (win ? 'win' : 'lose') + '">' + (win ? 'MISSION COMPLETE' : 'MISSION FAILED') + '</h2>' +
+    '<p>' + (win ? 'You extracted from ' + G.world.name + '. The next planet will fight harder.' : 'Your squad was overrun on ' + G.world.name + '.') + '</p>' +
+    '<div class="stats"><div><b>' + G.kills + '</b>kills</div><div><b>' + fmtTime(G.time) + '</b>time</div><div><b>' + G.deaths + '</b>deaths</div><div><b>' + doneCount() + '/3</b>uplinks</div><div><b>' + (G.world.nests.length - nestsLeft()) + '/' + G.world.nests.length + '</b>nests</div></div>' +
+    '<button class="big" id="againBtn">' + (win ? 'Next mission (' + SAVE.level + ')' : 'Retry mission') + '</button>' +
+    '<p class="note">Total: ' + SAVE.wins + ' missions won · ' + SAVE.kills + ' aliens killed</p>'
+  );
+  $('againBtn').onclick = () => { G.started = true; deploy(); };
+}

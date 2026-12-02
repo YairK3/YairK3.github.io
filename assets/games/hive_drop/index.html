@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#14171c">
+<title>Hive Drop</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=2026-12-02e">
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="hud" class="hidden">
+  <div id="strat">
+    <div class="sh"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="8" r="2.6"/></svg>STRATAGEMS</div>
+    <div id="callins"></div>
+    <div id="callHint"></div>
+  </div>
+  <div id="wpn">
+    <div id="wName"></div>
+    <div class="r1"><span id="nadeTxt" class="it"></span><span id="magTxt" class="it"></span><span id="roundTxt" class="it rounds"></span><span id="wSil"></span></div>
+    <div class="r2"><span id="slot">W1</span><div class="hpb"><i id="hpFill"></i></div><span id="stimTxt" class="it"></span></div>
+  </div>
+  <div id="objectives"></div>
+  <canvas id="mini" width="150" height="150"></canvas>
+  <div id="msg"></div>
+  <div id="center"></div>
+</div>
+<div id="screen" class="hidden"></div>
+<div id="loading"><span id="loadTxt">Loading…</span></div>
+<script>
+const $=id=>document.getElementById(id);
+let failed=false;
+window.addEventListener('error',e=>{failed=true;const l=$('loading');if(l&&l.isConnected)l.textContent='Something went wrong: '+e.message;});
+(async function(){
+ const BASE='js/',VER='2026-12-02e';/* bump VER (and the style.css tag) whenever any js/ or css file changes */
+ const FILES=[['01-core.js'],['02-data.js'],['03-world.js','Scanning planet…'],['04-entities.js'],['05-callins.js'],['06-mission.js'],['07-render.js'],['08-hud.js'],['09-main.js','Preparing drop…']];
+ for(const[f]of FILES){const l=document.createElement('link');l.rel='preload';l.as='script';l.href=BASE+f+'?v='+VER;document.head.appendChild(l);}
+ for(const[f,msg]of FILES){
+  if(msg){$('loadTxt').textContent=msg;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));}
+  await new Promise((ok,bad)=>{const s=document.createElement('script');s.src=BASE+f+'?v='+VER;s.async=false;s.onload=ok;s.onerror=()=>bad(new Error('Could not load '+f));document.body.appendChild(s);})
+   .catch(e=>{failed=true;$('loading').textContent=e.message;});
+  if(failed)return;
+ }
+})();
+</script>
+</body>
+</html>
