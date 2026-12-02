@@ -15,7 +15,7 @@ function mulberry32(a) {
 }
 
 /* ---------- save ---------- */
-const SAVE_KEY = 'hive_drop_v1';
+const SAVE_KEY = 'hive_drop_v1'; // kept from the game's first name (Hive Drop) so existing saves still load
 const SAVE = (() => {
   const def = { level: 1, best: 1, wins: 0, kills: 0, deaths: 0, sound: true, loadout: null };
   try {

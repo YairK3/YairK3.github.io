@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-02
+- Changed: the game is now called Liberty Soldier (was Hive Drop); it lives in `assets/games/liberty_soldier/`. Saves carry over.
 - New: 11 more stratagems: Precision Strike, Napalm Strike, Heavy Bomb, Orbital Laser, Stun Field, Mortar Sentry, Minefield, Shield Dome, Flamethrower, Railgun, Grenade Launcher.
 - New: loadout picker on the briefing screen: choose up to 5 stratagems (saved); extraction is always added.
 - Changed: new world look: grey cratered rock, glowing lava cracks, acid pools, bones, sinkhole maws, purple hive creep with glowing veins, spores and eggs, spiked hive domes, faceted boulders, orange beetle aliens.

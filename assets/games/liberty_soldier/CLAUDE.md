@@ -1,6 +1,6 @@
-# Hive Drop
+# Liberty Soldier
 
-A 2D top-down shooter inspired by Helldivers. The player drops onto an alien planet, uploads data at 3 uplink terminals, destroys the hive nests, then goes to extraction, calls in the shuttle with an arrow code, survives a 60 s countdown and boards. Hold Space and type arrow-key codes to call in airstrikes, an orbital barrage, weapon drops, a sentry and resupply. PC only (keyboard and mouse); there are no touch controls. Plain `<canvas>`, no libraries, no build step. Served at `/assets/games/hive_drop/`.
+A 2D top-down shooter inspired by Helldivers. The player drops onto an alien planet, uploads data at 3 uplink terminals, destroys the hive nests, then goes to extraction, calls in the shuttle with an arrow code, survives a 60 s countdown and boards. Hold Space and type arrow-key codes to call in airstrikes, an orbital barrage, weapon drops, a sentry and resupply. PC only (keyboard and mouse); there are no touch controls. Plain `<canvas>`, no libraries, no build step. Served at `/assets/games/liberty_soldier/`. Its cover picture on the projects page is `/assets/images/libertysoldier_thumbnail.png` (drawn in JS Paint).
 
 ## Code layout
 - `index.html`: markup for the HUD and screens, plus the inline loader. Bump `VER` in the loader **and** the `style.css?v=` tag whenever any js/ or css file changes.
@@ -27,7 +27,7 @@ A 2D top-down shooter inspired by Helldivers. The player drops onto an alien pla
 - Esc: cancels a ready beacon, then closes the call-in menu, then pauses. The game pauses itself on blur or when the tab is hidden.
 
 ## Save
-`localStorage['hive_drop_v1']`: `{ level, best, wins, kills, deaths, sound, loadout }` (`loadout` = up to 5 stratagem ids; invalid ids are dropped by `cleanLoadout`), merged over defaults on load. Only written when a mission ends or sound is toggled; there is no mid-mission save.
+`localStorage['hive_drop_v1']` (the key keeps the game's first name, Hive Drop, so old saves load; don't rename it): `{ level, best, wins, kills, deaths, sound, loadout }` (`loadout` = up to 5 stratagem ids; invalid ids are dropped by `cleanLoadout`), merged over defaults on load. Only written when a mission ends or sound is toggled; there is no mid-mission save.
 
 ## Debug
 `window.__g`: `G`, `SAVE`, `CM`, `startMission(level)`, `spawnAlien(type,x,y,aggro)`, `spawnGroup`, `explode`, `menuArrow('U')`, `win()` (completes all objectives), `tp(x,y)`, `god()`.

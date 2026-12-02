@@ -189,7 +189,7 @@ function showStart() {
   G.state = 'menu';
   const w = G.world;
   showScreen(
-    '<h1>HIVE <span>DROP</span></h1>' +
+    '<h1>LIBERTY <span>SOLDIER</span></h1>' +
     '<p class="sub">Mission ' + SAVE.level + ' · Planet <b>' + w.name + '</b>' + (SAVE.wins ? ' · ' + SAVE.wins + ' missions won' : '') + '</p>' +
     '<p>Drop onto an alien-infested planet. <b class="b">Upload data at 3 uplinks</b>, <b class="p">destroy ' + w.nests.length + ' hive nests</b>, then reach <b class="y">extraction</b>, call in the shuttle and survive until it lands.</p>' +
     '<div id="loadout"></div>' +

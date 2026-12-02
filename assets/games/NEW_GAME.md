@@ -96,7 +96,7 @@ Say plainly in your report what you tested and what you couldn't.
 
 ## Publishing on the site
 
-- Add the game to `projects.md`: a link `[Play <Name>](/assets/games/<game_name>/)` and, if wanted, an iframe like the existing one (`width="100%" height="600" style="border: none;"`).
+- Add the game to `projects.md` as a card inside the `<div class="games">` grid: a link to `/assets/games/<game_name>/` containing a 16:9 (640×360) cover picture `/assets/images/<gamename>_thumbnail.png` (name without underscores, e.g. `libertysoldier_thumbnail.png`) and the game's name, like the existing cards. Ask the person for the cover picture (or make one) and save it there.
 - Add the game's docs to the `exclude:` list in `_config.yml` so they aren't published:
   ```yaml
   exclude:
