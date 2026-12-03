@@ -13,13 +13,14 @@ function startMission(level) {
   for (const d of DECALS) d.on = false;
   G.player = newPlayer(w.start.x, w.start.y);
   G.cam.x = w.start.x; G.cam.y = w.start.y;
-  G.kills = 0; G.deaths = 0; G.lives = G.maxLives = 5; G.time = 0;
-  G.phase = 'obj'; G.waveT = Math.max(28, 55 - level * 3); G.extractT = -1; G.shuttle = null; G.overT = -1; G.result = null;
-  G.cd = {}; CM.open = false; CM.ready = null; CM.input = '';
-  G.maxAliens = 70 + level * 10;
+  G.diff = DIFFS[clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1)];
+  G.kills = 0; G.deaths = 0; G.lives = G.maxLives = G.diff.lives; G.time = 0;
+  G.phase = 'obj'; G.waveT = Math.max(28, 55 - level * 3) * G.diff.wave; G.extractT = -1; G.shuttle = null; G.overT = -1; G.result = null;
+  G.cd = {}; CM.open = false; CM.ready = null; CM.input = ''; G.tut = null;
+  G.maxAliens = Math.round((70 + level * 10) * G.diff.cap);
   G.msgs = []; G.msgDirty = true;
   // idle patrols scattered around the planet (not near the landing zone)
-  const groups = 10 + level * 2;
+  const groups = Math.round((10 + level * 2) * G.diff.group);
   for (let g = 0; g < groups; g++) {
     for (let tries = 0; tries < 30; tries++) {
       const x = rand(200, w.W - 200), y = rand(200, w.H - 200);
@@ -33,7 +34,7 @@ function startMission(level) {
     }
   }
   // nest guards
-  for (const n of w.nests) for (let i = 0; i < 2 + level; i++) {
+  for (const n of w.nests) for (let i = 0; i < Math.max(1, Math.round((2 + level) * G.diff.group)); i++) {
     const a = spawnAlien(i === 0 && level > 1 ? 'spitter' : 'skitter', n.x + rand(-90, 90), n.y + rand(-90, 90), false);
     if (a) { a.emerge = 0; pushOut(a, a.r); }
   }
@@ -44,6 +45,7 @@ function startMission(level) {
 
 /* spawn a group of aliens digging out around (cx,cy), between minR and maxR away from it, and out of the player's sight when possible */
 function spawnGroup(cx, cy, n, minR, maxR, aggro) {
+  n = Math.max(1, Math.round(n * G.diff.group));
   const p = G.player, w = G.world;
   let spawned = 0;
   for (let tries = 0; tries < 40 && spawned < n; tries++) {
@@ -78,6 +80,7 @@ function updateMission(dt) {
   const w = G.world, p = G.player;
   const alive = !p.dead && p.dropT <= 0;
   G.time += dt;
+  if (G.tut) updateTutorial(dt);
   // terminals
   for (const t of w.terminals) {
     if (t.done) continue;
@@ -94,7 +97,7 @@ function updateMission(dt) {
     t.progress = Math.min(1, t.progress + dt / 16);
     if (((before * 20) | 0) !== ((t.progress * 20) | 0)) AU.play('upload');
     t.spawnT -= dt;
-    if (t.spawnT <= 0) { t.spawnT = Math.max(4, 8 - G.level * 0.5); spawnGroup(t.x, t.y, 2 + G.level, 480, 680, true); }
+    if (t.spawnT <= 0) { t.spawnT = Math.max(4, 8 - G.level * 0.5) * G.diff.wave; spawnGroup(t.x, t.y, 2 + G.level, 480, 680, true); }
     if (t.progress >= 1) {
       t.done = true;
       const left = w.terminals.length - doneCount();
@@ -107,21 +110,21 @@ function updateMission(dt) {
   for (const n of w.nests) {
     if (n.dead) continue;
     n.flash = Math.max(0, n.flash - dt); n.pulse += dt * 2;
-    const dd = alive ? d2(p.x, p.y, n.x, n.y) : 1e9;
+    const dd = alive && !G.tut ? d2(p.x, p.y, n.x, n.y) : 1e9;
     if (dd > 900 * 900) continue;
     n.spawnT -= dt;
     if (n.spawnT <= 0) {
-      n.spawnT = Math.max(2.5, 6 - G.level * 0.4) * rand(0.8, 1.2);
+      n.spawnT = Math.max(2.5, 6 - G.level * 0.4) * rand(0.8, 1.2) * G.diff.nest;
       const a = Math.random() * TAU;
       const al = spawnAlien(Math.random() < 0.15 + G.level * 0.03 ? 'spitter' : 'skitter', n.x + Math.cos(a) * (n.r + 14), n.y + Math.sin(a) * (n.r + 14), dd < 650 * 650);
       if (al) { al.emerge = 0.3; burst(al.x, al.y, 6, '#7a4a8a', 60, 0.4, 3); }
     }
   }
   // roaming breaches
-  if (alive) {
+  if (alive && !G.tut) {
     G.waveT -= dt;
     if (G.waveT <= 0) {
-      G.waveT = Math.max(22, 50 - G.level * 3) * rand(0.8, 1.2);
+      G.waveT = Math.max(22, 50 - G.level * 3) * rand(0.8, 1.2) * G.diff.wave;
       const size = 5 + G.level * 2 + doneCount() * 2 + (G.world.nests.length - nestsLeft());
       if (spawnGroup(p.x, p.y, size, 560, 760, true)) { msg('Hive breach detected!', '#ff8a6a'); AU.play('alarm'); }
     }
@@ -130,7 +133,7 @@ function updateMission(dt) {
   if (G.extractT >= 0) {
     G.extractT -= dt;
     G.extractSpawnT -= dt;
-    if (G.extractSpawnT <= 0) { G.extractSpawnT = Math.max(3.5, 7 - G.level * 0.4); spawnGroup(w.extract.x, w.extract.y, 3 + G.level, 520, 720, true); }
+    if (G.extractSpawnT <= 0) { G.extractSpawnT = Math.max(3.5, 7 - G.level * 0.4) * G.diff.wave; spawnGroup(w.extract.x, w.extract.y, 3 + G.level, 520, 720, true); }
     if (G.extractT <= 0) {
       G.extractT = -1;
       G.shuttle = { t: 0, state: 'land', board: 0 };
@@ -159,4 +162,66 @@ function endMission() {
   saveGame();
   if (!win) AU.play('lose');
   showResult(win);
+}
+
+/* ---------- tutorial ----------
+   Runs at the start of a mission (first play, or when ticked on the briefing screen). While it runs no waves
+   come, nests don't spawn and aliens don't notice you; training targets are frozen aliens. */
+function tutTarget(dist, side) {
+  const p = G.player;
+  for (let k = 0; k < 20; k++) {
+    const a0 = p.ang + side * 0.35 + (k ? rand(-0.6, 0.6) : 0);
+    const x = p.x + Math.cos(a0) * dist, y = p.y + Math.sin(a0) * dist;
+    if (!freeSpot(x, y, 16)) continue;
+    const a = spawnAlien('skitter', x, y, false);
+    if (a) { a.emerge = 0; a.stun = 1e9; a.tut = true; a.ang = Math.atan2(p.y - y, p.x - x); }
+    return a;
+  }
+  return null;
+}
+function tutCallin() { // the stratagem the tutorial teaches: Resupply if picked, otherwise the first one
+  return G.active.find(c => c.id === 'resupply') || G.active.find(c => c.kind !== 'extract');
+}
+const TUT_STEPS = [
+  { text: () => 'Move with <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>.', done: t => t.moved > 220 },
+  { text: () => 'Hold <kbd>Shift</kbd> while moving to sprint. The blue bar under you is your stamina.', done: t => t.sprint > 0.8 },
+  { text: () => 'Aim with the mouse and <b>click</b> to shoot. Take out the three frozen training aliens.', start: t => { t.targets = [tutTarget(210, -1), tutTarget(240, 0), tutTarget(210, 1)].filter(Boolean); },
+    done: t => t.targets.every(a => a.hp <= 0) },
+  { text: () => 'Press <kbd>V</kbd> (or the middle mouse button) to attack with your <b>' + (MELEE[SAVE.melee] || MELEE.knife).name.toLowerCase() + '</b>. Hit the alien next to you.', start: t => { t.targets = [tutTarget(48, 0)].filter(Boolean); },
+    done: t => t.targets.every(a => a.hp <= 0) },
+  { text: () => 'Press <kbd>R</kbd> to reload.', done: t => G.player.reloadT > 0 || t.reloaded },
+  { text: () => 'Press <kbd>G</kbd> to throw a grenade where you aim.', done: t => G.player.nades < t.nades0 },
+  { text: () => { const c = tutCallin(); return 'Stratagems: hold <kbd>Space</kbd> and type <span class="code">' + arrowsHtml(c.code) + '</span> (or WASD) to call <b>' + c.name + '</b>.'; },
+    done: () => !!G.menu.ready || G.beacons.length > 0 },
+  { text: () => '<b>Click</b> to throw the beacon. Strikes and drop pods hurt you too, so throw them away from yourself.', done: () => G.beacons.length > 0 || G.pods.length > 0 },
+  { text: () => 'Hurt? Press <kbd>F</kbd> to heal with a stim. <kbd>1</kbd> <kbd>2</kbd> or <kbd>Q</kbd> switch weapons once you have a support weapon. <kbd>Esc</kbd> pauses.', info: true },
+  { text: () => 'Your mission: upload data at the 3 <b class="b">uplinks</b> (stand in the blue circle) and destroy the <b class="p">hive nests</b> (purple). Follow the arrows at the screen edge. Then reach <b class="y">extraction</b> and call the shuttle.', info: true },
+];
+function startTutorial() {
+  const p = G.player;
+  G.tut = { i: 0, moved: 0, lx: p.x, ly: p.y, sprint: 0, nades0: p.nades, targets: [], next: false };
+  if (TUT_STEPS[0].start) TUT_STEPS[0].start(G.tut);
+}
+function endTutorial(skipped) {
+  const t = G.tut; if (!t) return;
+  for (const a of G.aliens) if (a.tut) a.hp = 0;
+  G.player.nades = Math.max(G.player.nades, t.nades0);
+  G.cd = {}; // practice stratagem is ready again
+  G.tut = null;
+  SAVE.tutDone = true; saveGame();
+  msg(skipped ? 'Tutorial skipped.' : 'Tutorial complete. Good luck, soldier!', '#7dff8a');
+  if (!skipped) AU.play('done');
+}
+function updateTutorial(dt) {
+  const t = G.tut, p = G.player;
+  if (!t || p.dropT > 0) return;
+  t.moved += Math.hypot(p.x - t.lx, p.y - t.ly); t.lx = p.x; t.ly = p.y;
+  if (p.sprint) t.sprint += dt;
+  const step = TUT_STEPS[t.i];
+  if (step.info ? t.next : step.done(t)) {
+    t.next = false; t.i++;
+    AU.play('ready');
+    if (t.i >= TUT_STEPS.length) { endTutorial(false); return; }
+    if (TUT_STEPS[t.i].start) TUT_STEPS[t.i].start(t);
+  }
 }

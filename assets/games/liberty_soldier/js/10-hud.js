@@ -80,7 +80,14 @@ function updateHUD(dt) {
   HUD.set('wSil', 'html', '<svg viewBox="0 0 64 20">' + WSIL[wpn.id] + '</svg>');
   HUD.set('stimTxt', 'html', SMALL.stim + '<span>x' + p.stims + '</span><small>/4</small>');
   const other = p.weapons[p.cur ? 0 : 1];
-  HUD.set('wName', 'html', wpn.def.name.toUpperCase() + (other ? ' <small><kbd>Q</kbd> ' + other.def.short + '</small>' : ''));
+  HUD.set('wName', 'html', wpn.def.name.toUpperCase() + (other ? ' <small><kbd>Q</kbd> ' + other.def.short + '</small>' : '') + ' <small><kbd>V</kbd> ' + (MELEE[SAVE.melee] || MELEE.knife).short + '</small>');
+
+  // tutorial box
+  if (G.tut) {
+    const st = TUT_STEPS[G.tut.i];
+    HUD.set('tut', 'html', '<div class="tut-h">TUTORIAL ' + (G.tut.i + 1) + '/' + TUT_STEPS.length + '</div><div class="tut-t">' + st.text() + '</div><div class="tut-f">' + (st.info ? 'Press <kbd>Enter</kbd> to continue' : '<span class="tut-wait">Do it to continue</span>') + '<button id="tutSkip">Skip tutorial</button></div>');
+  }
+  HUD.set('tut', 'cls', G.tut ? '' : 'hidden');
 
   // objectives
   const done = doneCount(), nl = nestsLeft();
@@ -183,7 +190,7 @@ function bindLoadout() {
 function controlsHtml() {
   return '<div class="ctrls"><div><kbd>WASD</kbd> move</div><div><kbd>Mouse</kbd> aim · <kbd>Click</kbd> shoot</div><div><kbd>Shift</kbd> sprint</div><div><kbd>R</kbd> reload</div>' +
     '<div><kbd>G</kbd> grenade</div><div><kbd>F</kbd> stim (heal)</div><div><kbd>1</kbd><kbd>2</kbd> / <kbd>Q</kbd> switch weapon</div><div><kbd>E</kbd> swap weapon on ground</div>' +
-    '<div><kbd>Space</kbd> hold + arrows: stratagem</div><div><kbd>Esc</kbd> pause</div></div>';
+    '<div><kbd>V</kbd> / middle mouse: melee</div><div><kbd>Space</kbd> hold + arrows: stratagem</div><div><kbd>Esc</kbd> pause</div></div>';
 }
 function showStart() {
   G.state = 'menu';
@@ -192,13 +199,39 @@ function showStart() {
     '<h1>LIBERTY <span>SOLDIER</span></h1>' +
     '<p class="sub">Mission ' + SAVE.level + ' · Planet <b>' + w.name + '</b>' + (SAVE.wins ? ' · ' + SAVE.wins + ' missions won' : '') + '</p>' +
     '<p>Drop onto an alien-infested planet. <b class="b">Upload data at 3 uplinks</b>, <b class="p">destroy ' + w.nests.length + ' hive nests</b>, then reach <b class="y">extraction</b>, call in the shuttle and survive until it lands.</p>' +
+    setupHtml() +
     '<div id="loadout"></div>' +
     '<button class="big" id="playBtn">Deploy</button>' +
     '<p class="note">In the mission: hold <kbd>Space</kbd>, type the arrows, then click to throw the beacon. Your own strikes and drop pods hurt you too.</p>' +
     controlsHtml()
   , 'wide');
   bindLoadout();
+  bindSetup();
   $('playBtn').onclick = deploy;
+}
+/* briefing: difficulty slider, melee choice, tutorial toggle */
+function setupHtml() {
+  if (G.wantTut == null) G.wantTut = !SAVE.tutDone;
+  return '<div class="setup">' +
+    '<div class="set"><div class="set-h">Difficulty <b id="diffName"></b></div>' +
+    '<input type="range" id="diff" min="0" max="' + (DIFFS.length - 1) + '" step="1" value="' + clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1) + '">' +
+    '<div class="ticks">' + DIFFS.map(d => '<span>' + d.name + '</span>').join('') + '</div><small id="diffDesc"></small></div>' +
+    '<div class="set"><div class="set-h">Melee <kbd>V</kbd></div><span class="seg" id="meleeSeg">' +
+    Object.keys(MELEE).map(k => '<button data-melee="' + k + '">' + MELEE[k].name + '</button>').join('') + '</span><small id="meleeDesc"></small></div>' +
+    '<div class="set"><label class="chk"><input type="checkbox" id="tutChk"' + (G.wantTut ? ' checked' : '') + '> Play the tutorial</label><small>Learn the controls step by step at the start of the mission. No aliens attack until it is done.</small></div>' +
+    '</div>';
+}
+function bindSetup() {
+  const show = () => {
+    const d = DIFFS[clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1)];
+    $('diffName').textContent = d.name; $('diffDesc').textContent = d.desc;
+    for (const b of $('meleeSeg').children) b.classList.toggle('on', b.dataset.melee === SAVE.melee);
+    $('meleeDesc').textContent = (MELEE[SAVE.melee] || MELEE.knife).desc;
+  };
+  $('diff').oninput = e => { SAVE.difficulty = +e.target.value; saveGame(); show(); };
+  $('meleeSeg').onclick = e => { const b = e.target.closest('[data-melee]'); if (!b) return; SAVE.melee = b.dataset.melee; saveGame(); AU.init(); AU.play('swing'); show(); };
+  $('tutChk').onchange = e => { G.wantTut = e.target.checked; };
+  show();
 }
 function deploy() {
   AU.init();
@@ -206,9 +239,10 @@ function deploy() {
   hideScreen();
   $('hud').classList.remove('hidden');
   HUD.reset();
-  if (G.started) startMission(SAVE.level);
+  startMission(SAVE.level); // fresh mission with the chosen difficulty
   G.started = true;
   buildActive();
+  if (G.wantTut) startTutorial();
   G.state = 'play'; input.active = true;
 }
 function pauseGame() {
@@ -218,12 +252,16 @@ function pauseGame() {
     '<h2>Paused</h2>' +
     '<button class="big" id="resumeBtn">Resume</button>' +
     '<div class="row">Sound <span class="seg"><button id="sOn" class="' + (SAVE.sound ? 'on' : '') + '">On</button><button id="sOff" class="' + (SAVE.sound ? '' : 'on') + '">Off</button></span></div>' +
+    '<div class="row">Graphics <span class="seg"><button id="gHi" class="' + (SAVE.gfx !== 'low' ? 'on' : '') + '">High</button><button id="gLo" class="' + (SAVE.gfx === 'low' ? 'on' : '') + '">Low</button></span></div>' +
+    (FX.autoLow && SAVE.gfx !== 'low' ? '<p class="note">Lighting was switched off automatically because the game ran slowly. Choose High to turn it back on.</p>' : '') +
     '<button class="big alt" id="quitBtn">Abandon mission</button>' +
     '<h3>Your stratagems</h3>' + codesTable(G.active) + controlsHtml()
   );
   $('resumeBtn').onclick = resumeGame;
   $('sOn').onclick = () => { SAVE.sound = true; saveGame(); pauseGame.refresh(); };
   $('sOff').onclick = () => { SAVE.sound = false; saveGame(); pauseGame.refresh(); };
+  $('gHi').onclick = () => { SAVE.gfx = 'high'; FX.autoLow = false; saveGame(); pauseGame.refresh(); };
+  $('gLo').onclick = () => { SAVE.gfx = 'low'; saveGame(); pauseGame.refresh(); };
   $('quitBtn').onclick = () => { G.state = 'menu'; startMission(SAVE.level); G.started = false; $('hud').classList.add('hidden'); showStart(); };
 }
 pauseGame.refresh = () => { G.state = 'play'; pauseGame(); };

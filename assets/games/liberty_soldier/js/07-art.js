@@ -250,6 +250,7 @@ function drawNest(n) {
 /* ---------- angular boulders ---------- */
 function drawRock(rk) {
   const o = rk.out, t = rk.top, n = o.length / 2;
+  ctx.globalAlpha = 0.45; ctx.drawImage(ART.hazeDark, rk.x - rk.r * 1.6, rk.y - rk.r * 1.35, rk.r * 3.5, rk.r * 3.3); ctx.globalAlpha = 1; // ambient occlusion
   ctx.save(); ctx.translate(rk.x, rk.y);
   ctx.fillStyle = 'rgba(15,14,13,.38)'; ctx.beginPath();
   for (let i = 0; i < n; i++) { const x = o[i * 2] + rk.r * 0.22, y = o[i * 2 + 1] + rk.r * 0.28; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }

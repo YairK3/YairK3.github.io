@@ -17,7 +17,7 @@ function mulberry32(a) {
 /* ---------- save ---------- */
 const SAVE_KEY = 'hive_drop_v1'; // kept from the game's first name (Hive Drop) so existing saves still load
 const SAVE = (() => {
-  const def = { level: 1, best: 1, wins: 0, kills: 0, deaths: 0, sound: true, loadout: null };
+  const def = { level: 1, best: 1, wins: 0, kills: 0, deaths: 0, sound: true, loadout: null, gfx: 'high', difficulty: 1, melee: 'knife', tutDone: false };
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
     if (s && typeof s === 'object') Object.assign(def, s);
@@ -114,6 +114,9 @@ const AU = (() => {
     mortar() { tone(110, 0.25, 'sine', 0.35, 0.5); hiss(0.25, 0.3, 900, 1, 0.3); },
     laser() { tone(rand(80, 95), 0.12, 'sawtooth', 0.06); },
     mine() { tone(1200, 0.05, 'square', 0.08); },
+    swing() { hiss(0.12, 0.18, 2600, 2, 0.4); },
+    slash() { hiss(0.14, 0.3, 4200, 2, 0.3); tone(rand(300, 380), 0.08, 'sawtooth', 0.1, 0.4); },
+    punch() { tone(110, 0.12, 'sine', 0.45, 0.5); hiss(0.08, 0.3, 900, 1, 0.5); },
     lose() { [392, 330, 262, 196].forEach((f, i) => tone(f, 0.3, 'triangle', 0.22, 1, i * 0.18)); },
   };
   function play(name, arg) {

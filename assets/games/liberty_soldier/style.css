@@ -68,6 +68,15 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; margin: 0 1px; bor
 #msg { position: absolute; left: 50%; top: 110px; transform: translateX(-50%); width: min(560px, 90vw); text-align: center; font-size: 17px; font-weight: 600; }
 #msg div { margin-bottom: 3px; animation: fadein .25s; }
 @keyframes fadein { from { opacity: 0; transform: translateY(-6px); } }
+#tut { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); width: min(560px, 80vw); padding: 10px 16px 12px; background: rgba(10,14,20,.86); border: 1px solid #3a4452; border-top: 3px solid #ffd23c; pointer-events: auto; text-align: center; }
+#tut .tut-h { font-size: 12px; letter-spacing: 2px; color: #ffd23c; }
+#tut .tut-t { margin: 4px 0 8px; font-size: 18px; line-height: 1.35; }
+#tut .tut-t b.b { color: #4fc3ff; } #tut .tut-t b.p { color: #c47aff; } #tut .tut-t b.y { color: #ffd23c; }
+#tut .tut-t .code .ar { fill: #ffd23c; }
+#tut .tut-f { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: #aab4c0; }
+#tut .tut-wait { font-style: italic; }
+#tut button { padding: 3px 12px; border: 1px solid #4a5462; background: #232830; color: #c8d0da; font: 600 13px Rajdhani, sans-serif; cursor: pointer; }
+#tut button:hover { background: #2e3540; }
 #center { position: absolute; left: 50%; top: 38%; transform: translate(-50%,-50%); font-size: 34px; font-weight: 700; letter-spacing: 4px; color: #ffd23c; }
 
 /* ---------- screens ---------- */
@@ -94,6 +103,18 @@ button.big.alt { background: #3a424e; color: #e8ecf1; font-size: 16px; padding: 
 .row { margin: 12px 0; font-size: 16px; }
 .panel.wide { width: min(940px, 100%); }
 button.big:disabled { opacity: .4; cursor: not-allowed; }
+/* briefing setup: difficulty, melee, tutorial */
+.setup { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 14px; margin: 14px 0 4px; text-align: left; }
+.set { padding: 10px 12px; background: rgba(255,255,255,.03); border: 1px solid #2c333d; }
+.set-h { font-size: 13px; letter-spacing: 1.5px; color: #8a96a4; text-transform: uppercase; margin-bottom: 6px; }
+.set-h b { color: #ffd23c; margin-left: 6px; letter-spacing: 1px; }
+.set small { display: block; margin-top: 6px; font-size: 12px; color: #9aa4b0; line-height: 1.3; }
+.set input[type=range] { width: 100%; accent-color: #ffd23c; }
+.ticks { display: flex; justify-content: space-between; font-size: 11px; color: #8a96a4; }
+.set .seg button { margin: 0 6px 0 0; }
+.chk { display: flex; align-items: center; gap: 8px; font-size: 16px; cursor: pointer; }
+.chk input { width: 18px; height: 18px; accent-color: #ffd23c; }
+@media (max-width: 760px) { .setup { grid-template-columns: 1fr; } }
 /* loadout picker */
 #loadout { margin-top: 14px; text-align: left; }
 .lo-head { display: flex; align-items: center; justify-content: space-between; }

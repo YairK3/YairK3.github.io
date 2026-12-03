@@ -6,7 +6,7 @@ const G = {
   fires: [], beams: [], lasers: [], mines: [], shields: [], active: [],
   shake: 0, cam: { x: 0, y: 0 }, kills: 0, deaths: 0, lives: 5, maxLives: 5,
   phase: 'obj', waveT: 45, extractT: -1, extractSpawnT: 0, shuttle: null, overT: -1, result: null,
-  cd: {}, menu: { open: false, input: '', ready: null, err: 0 }, maxAliens: 80,
+  cd: {}, menu: { open: false, input: '', ready: null, err: 0 }, maxAliens: 80, diff: DIFFS[1], tut: null,
 };
 
 /* ---------- pools (no per-frame allocation) ---------- */
@@ -59,7 +59,7 @@ function newPlayer(x, y) {
   return {
     x, y, vx: 0, vy: 0, r: 13, hp: 100, ang: -Math.PI / 2, weapons: [makeWeapon('rifle'), null], cur: 0,
     fireT: 0, reloadT: 0, stims: 4, nades: 3, stam: 1, dead: false, respawnT: 0, inv: 0, walk: 0, hurtT: 0,
-    dropT: 1.1, healT: 0, sprint: false,
+    dropT: 1.1, healT: 0, sprint: false, meleeT: 0, swing: 0, swingSide: 1,
   };
 }
 function curWeapon() { const p = G.player; return p.weapons[p.cur] || p.weapons[0]; }
@@ -69,6 +69,7 @@ function startReload() {
   const p = G.player, w = curWeapon();
   if (p.reloadT > 0 || p.dead || w.ammo >= w.def.mag || w.mags <= 0) return;
   p.reloadT = w.def.reload; AU.play('reload');
+  if (G.tut) G.tut.reloaded = true;
 }
 function swapWeapon(i) {
   const p = G.player;
@@ -91,6 +92,35 @@ function useStim() {
   p.stims--; p.healT = 1; AU.play('stim');
   burst(p.x, p.y, 12, '#7dff8a', 80, 0.6, 3);
 }
+/* melee: V or middle mouse. Hits every alien in an arc in front of the soldier. */
+const MELEE_HITS = [];
+function meleeAttack() {
+  const p = G.player;
+  if (p.dead || p.dropT > 0 || p.meleeT > 0 || G.menu.open) return;
+  const m = MELEE[SAVE.melee] || MELEE.knife;
+  p.meleeT = m.cd; p.swing = 0.2; p.swingSide = -p.swingSide;
+  if (G.tut) G.tut.melee = (G.tut.melee || 0) + 1;
+  MELEE_HITS.length = 0;
+  queryAliens(p.x, p.y, m.range + 40);
+  for (let n = 0; n < nearN; n++) {
+    const a = G.aliens[NEAR[n]];
+    if (a.hp <= 0 || a.emerge > 0) continue;
+    const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy);
+    if (d > m.range + a.r + p.r) continue;
+    if (d > a.r + 6 && Math.abs(angDiff(p.ang, Math.atan2(dy, dx))) > m.arc / 2) continue;
+    MELEE_HITS.push(a);
+  }
+  for (const a of MELEE_HITS) { // act after the NEAR loop (damageAlien never queries, but keep the rule)
+    const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy) || 1;
+    damageAlien(a, m.dmg, dx / d * m.knock, dy / d * m.knock);
+    if (a.hp > 0 && m.stun) { a.stun = Math.max(a.stun || 0, m.stun); a.vx = dx / d * m.knock * 0.4; a.vy = dy / d * m.knock * 0.4; }
+    burst(a.x - dx / d * a.r, a.y - dy / d * a.r, 6, SAVE.melee === 'fists' ? '#fff1c0' : a.d.color, 120, 0.25, 2.5);
+  }
+  for (const nst of G.world.nests) if (!nst.dead && d2(p.x, p.y, nst.x, nst.y) < (m.range + nst.r + p.r) ** 2) { damageNest(nst, m.dmg * 0.5); MELEE_HITS.push(nst); }
+  AU.play(MELEE_HITS.length ? (SAVE.melee === 'fists' ? 'punch' : 'slash') : 'swing');
+  if (MELEE_HITS.length) G.shake = Math.max(G.shake, SAVE.melee === 'fists' ? 3 : 2);
+}
+
 /* the point the player is aiming at, clamped to maxD from the player */
 function aimPoint(maxD) {
   const p = G.player;
@@ -104,7 +134,8 @@ function aimPoint(maxD) {
 function hurtPlayer(dmg, quiet) {
   const p = G.player;
   if (p.dead || p.inv > 0 || p.dropT > 0 || G.state !== 'play' || G.result) return;
-  p.hp -= dmg; p.hurtT = Math.max(p.hurtT, quiet ? 0.12 : 0.3);
+  if (G.tut) dmg *= 0.25; // the tutorial is forgiving
+  p.hp -= dmg * G.diff.dmg; p.hurtT = Math.max(p.hurtT, quiet ? 0.12 : 0.3);
   if (!quiet) { G.shake = Math.max(G.shake, 6); AU.play('hurt'); burst(p.x, p.y, 6, '#d33', 90, 0.4, 3); }
   if (p.hp <= 0) killPlayer();
 }
@@ -149,6 +180,7 @@ function updatePlayer(dt) {
   }
   p.inv = Math.max(0, p.inv - dt);
   p.hurtT = Math.max(0, p.hurtT - dt);
+  p.meleeT = Math.max(0, p.meleeT - dt); p.swing = Math.max(0, p.swing - dt);
   if (p.healT > 0) { p.healT -= dt; p.hp = Math.min(100, p.hp + 100 * dt); }
 
   // aim
@@ -190,6 +222,11 @@ function updatePlayer(dt) {
         const nb = fireBullet(mx2, my2, a, d.speed * (d.flame ? rand(0.8, 1.1) : 1), d.dmg, 0, d.range / d.speed, d.blast, d.color);
         if (nb) { nb.flame = !!d.flame; nb.pierce = !!d.pierce; if (d.pierce) nb.hits = []; }
         part(mx2, my2, Math.cos(a) * 60, Math.sin(a) * 60, 0.06, d.blast ? 9 : 6, '#ffd27a', 0.8);
+        addLight(mx2, my2, d.flame ? 110 : d.pierce ? 220 : 170, d.flame ? '255,140,60' : d.pierce ? '150,225,255' : '255,205,130', d.flame ? 0.08 : 0.07, 1);
+        if (!d.flame && !d.blast) { // ejected shell casing
+          const ea = p.ang + Math.PI / 2 + rand(-0.3, 0.3);
+          part(p.x + Math.cos(p.ang) * 8, p.y + Math.sin(p.ang) * 8, Math.cos(ea) * rand(90, 150), Math.sin(ea) * rand(90, 150), 0.7, 1.6, '#c9a14a', 0.86);
+        }
         if (d.backblast) { for (let i = 0; i < 6; i++) part(p.x - Math.cos(p.ang) * 14, p.y - Math.sin(p.ang) * 14, -Math.cos(p.ang + rand(-0.5, 0.5)) * 120, -Math.sin(p.ang + rand(-0.5, 0.5)) * 120, 0.5, 6, 'rgba(200,200,200,.6)', 0.9, 14); }
         G.shake = Math.max(G.shake, d.backblast || d.pierce ? 5 : d.flame ? 0.5 : 1.5);
         const kick = d.backblast || d.pierce ? 120 : d.flame ? 1 : 8; p.vx -= Math.cos(p.ang) * kick; p.vy -= Math.sin(p.ang) * kick;
@@ -235,7 +272,7 @@ function queryAliens(x, y, rad) {
 function spawnAlien(type, x, y, aggro) {
   if (G.aliens.length >= G.maxAliens) return null;
   const d = ALIENS[type];
-  const hp = d.hp * (1 + (G.level - 1) * 0.08);
+  const hp = d.hp * (1 + (G.level - 1) * 0.08) * G.diff.hp;
   const a = {
     type, d, x, y, vx: 0, vy: 0, r: d.r, hp, max: hp, atkT: Math.random() * d.atk, aggro: !!aggro,
     ang: Math.random() * TAU, wanderT: 0, wx: x, wy: y, state: 0, stT: 0, chx: 0, chy: 0, flash: 0, emerge: 0.5, leg: Math.random() * 10, side: Math.random() < 0.5 ? 1 : -1,
@@ -280,7 +317,7 @@ function updateAliens(dt) {
     let tx = p.x, ty = p.y;
     const dx = tx - a.x, dy = ty - a.y, dist = Math.hypot(dx, dy) || 1;
     let wantX = 0, wantY = 0, spd = a.d.speed;
-    if (!a.aggro && pAlive && dist < 430) a.aggro = true;
+    if (!a.aggro && pAlive && dist < 430 && !G.tut) a.aggro = true;
     if (a.aggro && (!pAlive || dist > 1600)) a.aggro = false;
     if (!a.aggro) { // wander
       a.wanderT -= dt;
@@ -432,6 +469,11 @@ function explode(x, y, r, dmg, friendly, quiet) {
     part(x, y, Math.cos(a) * s, Math.sin(a) * s, rand(0.25, 0.6), rand(4, 9), i % 3 ? '#ffb347' : '#fff1a8', 0.86);
   }
   for (let i = 0; i < 6; i++) part(x + rand(-r, r) * 0.4, y + rand(-r, r) * 0.4, rand(-30, 30), rand(-30, 30), rand(0.8, 1.6), r * 0.25, 'rgba(60,55,50,.45)', 0.95, r * 0.4);
+  for (let i = 0; i < 8; i++) part(x + rand(-r, r) * 0.3, y + rand(-r, r) * 0.3, rand(-40, 40), rand(-40, 40), rand(1.4, 2.6), r * 0.3, 'rgba(48,44,42,.5)', 0.96, r * 0.35); // lingering smoke
+  for (let i = 0; i < 10; i++) { const a = Math.random() * TAU, sp = rand(150, 380) * r / 80; part(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rand(0.4, 0.8), 1.8, '#3a3430', 0.88); } // debris
+  for (let i = 0; i < 8; i++) { const a = Math.random() * TAU, sp = rand(80, 220) * r / 80; part(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rand(0.6, 1.2), 2.4, '#ffcf6a', 0.93); } // embers
+  addLight(x, y, r * 4.5, '255,170,90', 0.45, 1.2);
+  G.flash = Math.max(G.flash || 0, r > 100 ? 0.4 : r > 70 ? 0.18 : 0);
   decal(x, y, r * 0.75, 'rgba(20,14,10,.45)', 2);
   G.shake = Math.max(G.shake, r / 9);
   if (!quiet) AU.play(r > 75 ? 'bigboom' : 'boom'); else AU.play('boom');

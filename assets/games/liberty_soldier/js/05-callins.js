@@ -62,7 +62,7 @@ function throwBeacon() {
   const t = aimPoint(380);
   const dist = Math.hypot(t.x - p.x, t.y - p.y);
   G.beacons.push({ c, x: p.x, y: p.y, sx: p.x, sy: p.y, tx: t.x, ty: t.y, h: 0, t: 0, flight: 0.3 + dist / 800, landed: false, timer: c.delay, ang: Math.atan2(t.y - p.y, t.x - p.x) });
-  G.cd[c.id] = c.cd;
+  G.cd[c.id] = c.cd * G.diff.cd;
   CM.ready = null;
   p.fireT = 0.3;
   AU.play('throw');
@@ -263,12 +263,14 @@ function updateTurrets(dt) {
           const lead = 1.4;
           G.strikes.push({ x: t.target.x + t.target.vx * lead * 0.5 + rand(-25, 25), y: t.target.y + t.target.vy * lead * 0.5 + rand(-25, 25), r: 70, dmg: 210, t: lead, warn: true });
           part(t.x, t.y, 0, 0, 0.6, 14, 'rgba(200,200,200,.6)', 0.9, 20);
+          addLight(t.x, t.y, 160, '255,190,120', 0.12, 1);
           AU.play('mortar');
         } else {
           t.fireT = 0.085;
           const a = t.ang + rand(-0.04, 0.04);
           fireBullet(t.x + Math.cos(t.ang) * 22, t.y + Math.sin(t.ang) * 22, a, 1000, 20, 2, 0.5, null, '#9fe8ff');
           part(t.x + Math.cos(t.ang) * 24, t.y + Math.sin(t.ang) * 24, 0, 0, 0.05, 6, '#cff4ff', 0.8);
+          addLight(t.x + Math.cos(t.ang) * 24, t.y + Math.sin(t.ang) * 24, 120, '200,240,255', 0.06, 0.9);
           AU.play('turret');
         }
       }

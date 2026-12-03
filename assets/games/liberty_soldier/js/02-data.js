@@ -34,6 +34,20 @@ const CALLINS = [
 ];
 const DEFAULT_LOADOUT = ['strafe', 'barrage', 'sentry', 'mg', 'resupply'];
 
+/* Difficulty multipliers. "Hard" is the original balance; "Normal" is the default. */
+const DIFFS = [
+  { name: 'Easy', desc: 'Aliens hit softer, die faster and come in small groups. 8 reinforcements.', dmg: 0.45, hp: 0.7, group: 0.55, wave: 1.6, cap: 0.6, nest: 1.7, lives: 8, cd: 0.8 },
+  { name: 'Normal', desc: 'A fair fight for most players. 6 reinforcements.', dmg: 0.7, hp: 0.85, group: 0.75, wave: 1.25, cap: 0.8, nest: 1.3, lives: 6, cd: 0.9 },
+  { name: 'Hard', desc: 'The original balance: big swarms, hard hits. 5 reinforcements.', dmg: 1, hp: 1, group: 1, wave: 1, cap: 1, nest: 1, lives: 5, cd: 1 },
+  { name: 'Extreme', desc: 'Even bigger swarms and harder hits. 3 reinforcements.', dmg: 1.3, hp: 1.2, group: 1.3, wave: 0.85, cap: 1.2, nest: 0.8, lives: 3, cd: 1.1 },
+];
+
+/* Melee (V or middle mouse). Picked on the briefing screen. */
+const MELEE = {
+  knife: { name: 'Combat Knife', short: 'KNIFE', dmg: 75, range: 36, arc: 1.7, cd: 0.45, knock: 160, stun: 0, desc: 'Fast, deadly slash.' },
+  fists: { name: 'Fists', short: 'FISTS', dmg: 30, range: 30, arc: 1.4, cd: 0.3, knock: 650, stun: 0.9, desc: 'Weaker, but knocks aliens back and dazes them.' },
+};
+
 const ALIENS = {
   skitter: { name: 'Skitter', r: 11, hp: 35, speed: 150, dmg: 9, atk: 0.75, color: '#d8a23e', dark: '#7a5418' },
   spitter: { name: 'Spitter', r: 15, hp: 75, speed: 92, dmg: 13, atk: 2.4, color: '#86d13a', dark: '#3c6a14', keep: 290 },

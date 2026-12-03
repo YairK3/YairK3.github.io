@@ -7,7 +7,7 @@
 <title>Liberty Soldier</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2026-12-02i">
+<link rel="stylesheet" href="style.css?v=2026-12-03b">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -26,6 +26,7 @@
   <canvas id="mini" width="150" height="150"></canvas>
   <div id="msg"></div>
   <div id="center"></div>
+  <div id="tut" class="hidden"></div>
 </div>
 <div id="screen" class="hidden"></div>
 <div id="loading"><span id="loadTxt">Loading…</span></div>
@@ -34,8 +35,8 @@ const $=id=>document.getElementById(id);
 let failed=false;
 window.addEventListener('error',e=>{failed=true;const l=$('loading');if(l&&l.isConnected)l.textContent='Something went wrong: '+e.message;});
 (async function(){
- const BASE='js/',VER='2026-12-02i';/* bump VER (and the style.css tag) whenever any js/ or css file changes */
- const FILES=[['01-core.js'],['02-data.js'],['03-world.js','Scanning planet…'],['04-entities.js'],['05-callins.js'],['06-mission.js'],['07-art.js'],['08-render.js'],['09-hud.js'],['10-main.js','Preparing drop…']];
+ const BASE='js/',VER='2026-12-03b';/* bump VER (and the style.css tag) whenever any js/ or css file changes */
+ const FILES=[['01-core.js'],['02-data.js'],['03-world.js','Scanning planet…'],['04-entities.js'],['05-callins.js'],['06-mission.js'],['07-art.js'],['08-fx.js'],['09-render.js'],['10-hud.js'],['11-main.js','Preparing drop…']];
  for(const[f]of FILES){const l=document.createElement('link');l.rel='preload';l.as='script';l.href=BASE+f+'?v='+VER;document.head.appendChild(l);}
  for(const[f,msg]of FILES){
   if(msg){$('loadTxt').textContent=msg;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));}

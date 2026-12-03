@@ -9,12 +9,14 @@ input.onDown = (code, e) => {
   }
   if (G.state !== 'play') return;
   const p = G.player;
+  if (code === 'Enter' && G.tut) { G.tut.next = true; return; }
   if (code === 'Space') { openMenu(); return; }
   if (CM.open && ARROW_OF[code]) { menuArrow(ARROW_OF[code]); return; }
   if (code === 'KeyR') startReload();
   else if (code === 'KeyG') throwGrenade();
   else if (code === 'KeyF') useStim();
   else if (code === 'KeyE') interact();
+  else if (code === 'KeyV') meleeAttack();
   else if (code === 'Digit1') swapWeapon(0);
   else if (code === 'Digit2') swapWeapon(1);
   else if (code === 'KeyQ') swapWeapon();
@@ -30,12 +32,14 @@ cv.addEventListener('mousedown', e => {
   mouse.sx = e.clientX; mouse.sy = e.clientY;
   if (G.state !== 'play') return;
   if (e.button === 2) { cancelReady(); return; }
+  if (e.button === 1) { e.preventDefault(); meleeAttack(); return; }
   if (e.button !== 0) return;
   if (CM.ready) { throwBeacon(); mouse.down = true; mouse.consumed = true; return; }
   mouse.down = true; mouse.consumed = false;
 });
 addEventListener('mouseup', e => { if (e.button === 0) { mouse.down = false; mouse.consumed = false; } });
 cv.addEventListener('contextmenu', e => e.preventDefault());
+$('tut').addEventListener('click', e => { if (e.target.id === 'tutSkip') { endTutorial(true); e.stopPropagation(); } });
 cv.addEventListener('wheel', e => { if (G.state === 'play') { swapWeapon(); e.preventDefault(); } }, { passive: false });
 
 /* ---------- loop ---------- */
@@ -72,6 +76,7 @@ function frame(now) {
   // auto quality: drop resolution if frames are slow, raise it back when fast
   if (dt > 0.024) { slowT += dt; fastT = 0; } else { fastT += dt; slowT = Math.max(0, slowT - dt * 0.5); }
   if (slowT > 2 && QUALITY > 0.5) { QUALITY = Math.max(0.5, QUALITY - 0.25); slowT = 0; resize(); }
+  else if (slowT > 3 && QUALITY <= 0.5 && fxOn()) { FX.autoLow = true; slowT = 0; } // last resort: drop lighting and post effects
   if (fastT > 8 && QUALITY < 1) { QUALITY = Math.min(1, QUALITY + 0.25); fastT = 0; resize(); }
 }
 
