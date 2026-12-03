@@ -3,13 +3,14 @@ const ARROW_OF = { ArrowUp: 'U', ArrowDown: 'D', ArrowLeft: 'L', ArrowRight: 'R'
 
 input.onDown = (code, e) => {
   if (code === 'Escape') {
-    if (G.state === 'play') { if (CM.ready) cancelReady(); else if (CM.open) closeMenu(); else pauseGame(); }
+    if (G.state === 'play') { if (G.termPanel) G.termPanel = null; else if (CM.ready) cancelReady(); else if (CM.open) closeMenu(); else pauseGame(); }
     else if (G.state === 'pause') resumeGame();
     return;
   }
   if (G.state !== 'play') return;
   const p = G.player;
   if (code === 'Enter' && G.tut) { G.tut.next = true; return; }
+  if (G.termPanel && ARROW_OF[code]) { termArrow(ARROW_OF[code]); return; }
   if (code === 'Space') { openMenu(); return; }
   if (CM.open && ARROW_OF[code]) { menuArrow(ARROW_OF[code]); return; }
   if (code === 'KeyR') startReload();
@@ -17,9 +18,11 @@ input.onDown = (code, e) => {
   else if (code === 'KeyF') useStim();
   else if (code === 'KeyE') interact();
   else if (code === 'KeyV') meleeAttack();
+  else if (code === 'KeyC' || code === 'ControlLeft' || code === 'ControlRight') startDive();
   else if (code === 'Digit1') swapWeapon(0);
   else if (code === 'Digit2') swapWeapon(1);
   else if (code === 'KeyQ') swapWeapon();
+  else if (code === 'Tab') { /* held: tactical map (drawn while keys.Tab) */ }
   else if (code === 'KeyM') { SAVE.sound = !SAVE.sound; saveGame(); msg('Sound ' + (SAVE.sound ? 'on' : 'off')); }
   if (p.dead) return;
 };
@@ -42,14 +45,42 @@ cv.addEventListener('contextmenu', e => e.preventDefault());
 $('tut').addEventListener('click', e => { if (e.target.id === 'tutSkip') { endTutorial(true); e.stopPropagation(); } });
 cv.addEventListener('wheel', e => { if (G.state === 'play') { swapWeapon(); e.preventDefault(); } }, { passive: false });
 
+/* ---------- auto quality ----------
+   Judges the median of the last 120 frame times, never single frames. Ignores 4 s after a mission
+   starts, after resuming and after the tab comes back, and skips clamped (hitch) frames.
+   Steps: median > 26 ms for 4 s lowers resolution (min 0.5); then median > 30 ms for 6 s turns
+   lighting off (FX.autoLow). If it then runs < 14 ms for 10 s, lighting comes back once per mission. */
+const AQ = { buf: new Float32Array(120), tmp: new Float32Array(120), n: 0, i: 0, grace: 4, med: 0, tick: 0, slow: 0, vslow: 0, fast: 0, retried: false, warned: false };
+function aqReset(newMission) { AQ.n = 0; AQ.i = 0; AQ.grace = 4; AQ.slow = AQ.vslow = AQ.fast = 0; if (newMission) AQ.retried = false; }
+document.addEventListener('visibilitychange', () => aqReset(false));
+function autoQuality(rawDt, dt) {
+  if (G.state !== 'play' || document.hidden) return;
+  if (AQ.grace > 0) { AQ.grace -= dt; return; }
+  if (rawDt >= 0.05) return; // hitch, not a speed problem
+  AQ.buf[AQ.i] = rawDt; AQ.i = (AQ.i + 1) % AQ.buf.length; AQ.n = Math.min(AQ.buf.length, AQ.n + 1);
+  if (AQ.n < 60) return;
+  if (++AQ.tick % 10 === 0) { AQ.tmp.set(AQ.buf); const v = AQ.tmp.subarray(0, AQ.n).sort(); AQ.med = v[AQ.n >> 1]; }
+  const med = AQ.med;
+  AQ.slow = med > 0.026 ? AQ.slow + dt : 0;
+  AQ.vslow = med > 0.030 && QUALITY <= 0.5 ? AQ.vslow + dt : 0;
+  AQ.fast = med < 0.014 ? AQ.fast + dt : 0;
+  if (AQ.slow > 4 && QUALITY > 0.5) { QUALITY = Math.max(0.5, QUALITY - 0.25); resize(); aqReset(false); AQ.grace = 1; }
+  else if (AQ.vslow > 6 && fxOn()) {
+    FX.autoLow = true; AQ.vslow = 0;
+    if (!AQ.warned) { AQ.warned = true; msg('Lighting reduced for speed. Esc to change.', '#ffd23c'); }
+  } else if (AQ.fast > 10 && FX.autoLow && !AQ.retried && SAVE.gfx !== 'low') { FX.autoLow = false; AQ.retried = true; AQ.fast = 0; }
+  else if (AQ.fast > 8 && QUALITY < 1 && !FX.autoLow) { QUALITY = Math.min(1, QUALITY + 0.25); resize(); aqReset(false); AQ.grace = 1; }
+}
+
 /* ---------- loop ---------- */
-let lastT = performance.now(), slowT = 0, fastT = 0;
+let lastT = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
-  let dt = (now - lastT) / 1000; lastT = now;
-  if (dt > 0.05) dt = 0.05;
+  const rawDt = (now - lastT) / 1000; lastT = now;
+  let dt = rawDt > 0.05 ? 0.05 : rawDt;
   if (dt <= 0) return;
   G.t += dt;
+  updateZoom(dt);
   if (G.state === 'play') {
     buildAlienGrid();
     updatePlayer(dt);
@@ -72,13 +103,10 @@ function frame(now) {
     G.cam.x = lerp(G.cam.x, tx, k); G.cam.y = lerp(G.cam.y, ty, k);
   }
   G.shake = Math.max(0, G.shake - dt * 30);
+  G.barkCD = Math.max(0, (G.barkCD || 0) - dt); if (G.bark) G.bark.t -= dt;
+  { const play = G.state === 'play', p = G.player; AU.update(dt, play && (G.aggroN || 0) > 6, play && (G.extractT >= 0 || (G.shuttle && G.shuttle.state !== 'leave')), G.extractT >= 0 ? 1 - G.extractT / 60 : 1, play && p && !p.dead && p.hp < 35); }
   draw(dt);
-  // auto quality: drop resolution if frames are slow, raise it back when fast
-  if (G.state !== 'play' || document.hidden) { /* only judge speed during real play */ }
-  else if (dt > 0.024) { slowT += dt; fastT = 0; } else { fastT += dt; slowT = Math.max(0, slowT - dt * 0.5); }
-  if (slowT > 2 && QUALITY > 0.5) { QUALITY = Math.max(0.5, QUALITY - 0.25); slowT = 0; resize(); }
-  else if (slowT > 3 && QUALITY <= 0.5 && fxOn()) { FX.autoLow = true; slowT = 0; } // last resort: drop lighting and post effects
-  if (fastT > 8 && QUALITY < 1) { QUALITY = Math.min(1, QUALITY + 0.25); fastT = 0; resize(); }
+  autoQuality(rawDt, dt);
 }
 
 /* ---------- boot ---------- */
@@ -91,7 +119,8 @@ requestAnimationFrame(frame);
 
 window.__g = {
   G, SAVE, CM, startMission, spawnAlien, spawnGroup, explode, menuArrow,
-  win() { G.world.terminals.forEach(t => { t.done = true; t.progress = 1; }); G.world.nests.forEach(n => { n.dead = true; n.hp = 0; }); checkObjectives(); },
+  win() { G.world.terminals.forEach(t => { t.done = true; t.progress = 1; t.unlocked = true; }); G.world.nests.forEach(n => { n.dead = true; n.hp = 0; n.holes.forEach(h => { h.dead = true; }); }); checkObjectives(); },
   tp(x, y) { G.player.x = x; G.player.y = y; },
   god() { G.player.hp = 1e9; },
+  AQ, FX,
 };

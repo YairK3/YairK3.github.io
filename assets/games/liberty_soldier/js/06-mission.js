@@ -5,9 +5,16 @@ function startMission(level) {
   const w = G.world;
   G.aliens.length = 0; G.beacons.length = 0; G.pods.length = 0; G.turrets.length = 0; G.strikes.length = 0;
   G.booms.length = 0; G.nades.length = 0; G.jets.length = 0; G.breaches.length = 0;
+  G.lobs.length = 0; G.puddles.length = 0; G.patrols.length = 0; G.breachEv.length = 0; G.sampleDrops.length = 0;
+  G.carried = { c: 0, r: 0 }; G.optDone = false; G.kick.x = G.kick.y = 0; G.bloom = 0;
+  falconReset();
   G.fires.length = 0; G.beams.length = 0; G.lasers.length = 0; G.mines.length = 0; G.shields.length = 0;
   if (!SAVE.loadout) SAVE.loadout = DEFAULT_LOADOUT.slice();
   G.bonus = {};
+  for (const t of w.terminals) { t.code = ''; const n = 4 + ((Math.random() * 3) | 0); for (let k = 0; k < n; k++) t.code += 'UDLR'[(Math.random() * 4) | 0]; t.unlocked = false; } // uplink codes
+  w.extract.term = { x: w.extract.x + 112, y: w.extract.y + 14 };
+  G.termPanel = null; G.oobT = 10; G.oob = false;
+  if (typeof aqReset === 'function') aqReset(true);
   buildActive();
   for (const b of BULLETS) b.on = false;
   for (const p of PARTS) p.life = 0;
@@ -15,13 +22,30 @@ function startMission(level) {
   G.player = newPlayer(w.start.x, w.start.y);
   G.cam.x = w.start.x; G.cam.y = w.start.y;
   G.diff = DIFFS[clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1)];
+  G.shots = 0; G.hits = 0; G.stratUsed = 0;
   G.kills = 0; G.deaths = 0; G.lives = G.maxLives = G.diff.lives; G.time = 0;
   G.phase = 'obj'; G.waveT = Math.max(28, 55 - level * 3) * G.diff.wave; G.extractT = -1; G.shuttle = null; G.overT = -1; G.result = null;
   G.cd = {}; CM.open = false; CM.ready = null; CM.input = ''; G.tut = null;
   G.maxAliens = Math.round((70 + level * 10) * G.diff.cap);
   G.msgs = []; G.msgDirty = true;
-  // idle patrols scattered around the planet (not near the landing zone)
-  const groups = Math.round((10 + level * 2) * G.diff.group);
+  // patrols: groups of 4-8 walking between points; when they spot you, one calls for help
+  const npat = Math.max(2, Math.round((4 + level) * G.diff.group));
+  for (let g = 0; g < npat; g++) {
+    for (let tries = 0; tries < 30; tries++) {
+      const x = rand(300, w.W - 300), y = rand(300, w.H - 300);
+      if (d2(x, y, w.start.x, w.start.y) < 1000 * 1000 || !freeSpot(x, y, 30)) continue;
+      const pt = { wx: x, wy: y, members: [], alerted: false };
+      const n = 4 + ((Math.random() * 5) | 0);
+      for (let i = 0; i < n; i++) {
+        const a = spawnAlien(i < 2 ? 'skitter' : alienType(), x + rand(-50, 50), y + rand(-50, 50), false);
+        if (a) { a.emerge = 0; a.patrol = pt; a.offX = rand(-45, 45); a.offY = rand(-45, 45); pushOut(a, a.r); pt.members.push(a); }
+      }
+      if (pt.members.length) G.patrols.push(pt);
+      break;
+    }
+  }
+  // idle groups scattered around the planet (not near the landing zone)
+  const groups = Math.round((6 + level) * G.diff.group);
   for (let g = 0; g < groups; g++) {
     for (let tries = 0; tries < 30; tries++) {
       const x = rand(200, w.W - 200), y = rand(200, w.H - 200);
@@ -39,7 +63,6 @@ function startMission(level) {
     const a = spawnAlien(i === 0 && level > 1 ? 'spitter' : 'skitter', n.x + rand(-90, 90), n.y + rand(-90, 90), false);
     if (a) { a.emerge = 0; pushOut(a, a.r); }
   }
-  AU.play('pod');
   buildMinimapBase();
 }
 
@@ -55,9 +78,10 @@ function spawnGroup(cx, cy, n, minR, maxR, aggro) {
     if (d2(x, y, p.x, p.y) < 380 * 380) continue;
     G.breaches.push({ x, y, t: 1.2 });
     decal(x, y, 34, 'rgba(50,35,20,.5)', 2);
-    const k = Math.min(n - spawned, 2 + ((Math.random() * 3) | 0));
+    const t0 = alienType(), pack = t0 === 'hunter'; // hunters come in packs of 3-5
+    const k = Math.min(n - spawned, pack ? 3 + ((Math.random() * 3) | 0) : 2 + ((Math.random() * 3) | 0));
     for (let i = 0; i < k; i++) {
-      const al = spawnAlien(alienType(), x + rand(-25, 25), y + rand(-25, 25), aggro);
+      const al = spawnAlien(pack ? 'hunter' : i === 0 ? t0 : alienType(), x + rand(-25, 25), y + rand(-25, 25), aggro);
       if (al) { al.emerge = 0.4 + i * 0.25; pushOut(al, al.r); spawned++; }
     }
   }
@@ -88,7 +112,8 @@ function updateMission(dt) {
     if (t.done) continue;
     const inside = alive && d2(p.x, p.y, t.x, t.y) < t.r * t.r;
     t.inside = inside;
-    if (!inside) continue;
+    if (!inside) { if (G.termPanel && G.termPanel.t === t) G.termPanel = null; continue; }
+    if (!t.unlocked) continue; // press E and type the code first
     if (!t.active) {
       t.active = true;
       msg('Uplink ' + t.label + ': uploading…', '#4fc3ff');
@@ -118,9 +143,9 @@ function updateMission(dt) {
     n.spawnT -= dt;
     if (n.spawnT <= 0) {
       n.spawnT = Math.max(2.5, 6 - G.level * 0.4) * rand(0.8, 1.2) * G.diff.nest;
-      const a = Math.random() * TAU;
-      const al = spawnAlien(Math.random() < 0.15 + G.level * 0.03 ? 'spitter' : 'skitter', n.x + Math.cos(a) * (n.r + 14), n.y + Math.sin(a) * (n.r + 14), dd < 650 * 650);
-      if (al) { al.emerge = 0.3; burst(al.x, al.y, 6, '#7a4a8a', 60, 0.4, 3); }
+      const live = n.holes.filter(h => !h.dead), h = live[(Math.random() * live.length) | 0]; // bugs crawl out of a random living hole
+      const al = h && spawnAlien(Math.random() < 0.15 + G.level * 0.03 ? 'spitter' : 'skitter', h.x + rand(-4, 4), h.y + rand(-4, 4), dd < 650 * 650);
+      if (al) { al.emerge = 0.5; burst(al.x, al.y, 6, '#5a4028', 60, 0.4, 3); }
     }
   }
   // roaming breaches
@@ -129,7 +154,7 @@ function updateMission(dt) {
     if (G.waveT <= 0) {
       G.waveT = Math.max(22, 50 - G.level * 3) * rand(0.8, 1.2) * G.diff.wave / hiveFactor();
       const size = (5 + G.level * 2 + doneCount() * 2) * hiveFactor();
-      if (spawnGroup(p.x, p.y, size, 560, 760, true)) { msg('Hive breach detected!', '#ff8a6a'); AU.play('alarm'); }
+      for (let k = 0; k < 20; k++) { const a = Math.random() * TAU, d = rand(560, 760), bx = p.x + Math.cos(a) * d, by = p.y + Math.sin(a) * d; if (freeSpot(bx, by, 40)) { startBreach(bx, by, Math.round(size)); break; } } // breach waves crack open the ground
     }
   }
   // extraction
@@ -137,29 +162,62 @@ function updateMission(dt) {
     G.extractT -= dt;
     G.extractSpawnT -= dt;
     if (G.extractSpawnT <= 0) { G.extractSpawnT = Math.max(3.5, 7 - G.level * 0.4) * G.diff.wave / hiveFactor(); spawnGroup(w.extract.x, w.extract.y, (3 + G.level) * hiveFactor(), 520, 720, true); }
-    if (G.extractT <= 0) {
-      G.extractT = -1;
-      G.shuttle = { t: 0, state: 'land', board: 0 };
-      msg('Shuttle landing. Board it!', '#ffd23c');
-      AU.play('jet');
+    if (G.extractT <= 10 && !G.shuttle) { G.shuttle = { t: 0, state: 'approach', board: 0, ramp: 0, x: w.extract.x - 1500, y: w.extract.y - 500, h: 600 }; msg('Heron on approach', '#ffd23c'); AU.play('jet'); }
+    if (G.extractT <= 0) { G.extractT = -1; G.shuttle.state = 'wait'; msg('Heron landed. Board the ramp!', '#ffd23c'); }
+  }
+  if (G.shuttle) updateHeron(dt);
+  updateBreaches(dt);
+  if (w.tower && !w.tower.dead && Math.random() < dt * 5) { const q = part(w.tower.x + 12 + rand(-6, 6), w.tower.y - 46, rand(-15, 15), -rand(20, 45), rand(1.5, 2.5), rand(5, 9), 'rgba(255,140,40,.35)', 0.97, 12); q.kind = 3; }
+  // patrols pick a new point when they reach theirs
+  for (const pt of G.patrols) {
+    if (pt.alerted) continue;
+    const lead = pt.members.find(m => m.hp > 0); if (!lead) continue;
+    if (d2(lead.x, lead.y, pt.wx, pt.wy) < 80 * 80) for (let k = 0; k < 10; k++) { const a = Math.random() * TAU, d = rand(500, 900), nx = clamp(pt.wx + Math.cos(a) * d, 200, w.W - 200), ny = clamp(pt.wy + Math.sin(a) * d, 200, w.H - 200); if (freeSpot(nx, ny, 30)) { pt.wx = nx; pt.wy = ny; break; } }
+  }
+  // samples: walk over them; they're lost on death unless you recover the drop
+  if (alive) {
+    for (const sm of w.samples) if (!sm.taken && d2(p.x, p.y, sm.x, sm.y) < 24 * 24) { sm.taken = true; if (sm.rare) G.carried.r++; else G.carried.c++; msg(sm.rare ? '+1 rare sample' : '+1 sample', sm.rare ? '#ff9a3a' : '#7dff8a'); AU.play('pickup'); }
+    for (let i = G.sampleDrops.length - 1; i >= 0; i--) { const sd = G.sampleDrops[i]; if (d2(p.x, p.y, sd.x, sd.y) < 28 * 28) { G.carried.c += sd.c; G.carried.r += sd.r; G.sampleDrops.splice(i, 1); msg('Samples recovered', '#7dff8a'); AU.play('pickup'); } }
+    const bb = w.blackbox; // optional: carry the black box to the landing pad
+    if (bb && !bb.delivered) {
+      if (bb.carried) { bb.x = p.x; bb.y = p.y; if (d2(p.x, p.y, w.extract.x, w.extract.y) < 96 * 96) { bb.carried = false; bb.delivered = true; G.optDone = true; G.carried.c += 3; G.carried.r += 1; msg('Black box delivered (+3 samples, +1 rare)', '#7dff8a'); AU.play('sting'); } }
+      else if (p.diveT <= 0 && p.ragT <= 0 && d2(p.x, p.y, bb.x, bb.y) < 26 * 26 && !bb.cool) { bb.carried = true; msg('Black box picked up: carry it to the landing pad (E to drop)', '#ffd23c'); AU.play('pickup'); }
+      if (bb.cool) bb.cool = Math.max(0, bb.cool - dt);
     }
   }
-  if (G.shuttle) {
-    const s = G.shuttle;
-    s.t += dt;
-    if (s.state === 'land' && s.t > 3) { s.state = 'wait'; s.t = 0; }
-    if (s.state === 'wait') {
-      if (inExtractZone()) { s.board += dt; if (s.board >= 2) { s.state = 'leave'; s.t = 0; G.result = 'win'; G.overT = 3; msg('Extracted!', '#7dff8a'); AU.play('done'); } }
-      else s.board = Math.max(0, s.board - dt);
-    }
-  }
+  // leaving the mission area: 10 s warning, then an orbital strike on you
+  G.oob = alive && (p.x < 0 || p.y < 0 || p.x > w.W || p.y > w.H);
+  if (G.oob) { G.oobT -= dt; if (G.oobT <= 0) { G.strikes.push({ x: p.x, y: p.y, r: 75, dmg: 1100, t: 0.05, warn: false }); G.beams.push({ x: p.x, y: p.y, t: 0, max: 0.35, w: 22 }); G.oobT = 10; } }
+  else G.oobT = 10;
   if (G.overT > 0) { G.overT -= dt; if (G.overT <= 0) endMission(); }
   // messages expire
   if (G.msgs) for (let i = G.msgs.length - 1; i >= 0; i--) { G.msgs[i].t -= dt; if (G.msgs[i].t <= 0) { G.msgs.splice(i, 1); G.msgDirty = true; } }
 }
 
+/* the Heron: shadow sweeps in from T-10, lands over the last 3 s, drops its ramp; board by standing on the ramp */
+function updateHeron(dt) {
+  const s = G.shuttle, e = G.world.extract, p = G.player;
+  s.t += dt;
+  const ease = f => f * f * (3 - 2 * f);
+  if (s.state === 'approach') {
+    const f = clamp((10 - G.extractT) / 7, 0, 1), k = ease(f);
+    s.x = lerp(e.x - 1500, e.x, k); s.y = lerp(e.y - 500, e.y, k); s.h = lerp(600, 200, k);
+    if (G.extractT <= 3) s.state = 'land';
+  } else if (s.state === 'land') {
+    s.x = e.x; s.y = e.y; s.h = 200 * clamp(G.extractT / 3, 0, 1);
+    if (Math.random() < 0.6) { const a = Math.random() * TAU; const q = part(e.x + Math.cos(a) * 30, e.y + Math.sin(a) * 30, Math.cos(a) * 220, Math.sin(a) * 220, 1.2, 9, 'rgba(160,140,120,.4)', 0.93, 20); q.kind = 3; } // rotor dust
+  } else if (s.state === 'wait') {
+    s.h = 0; s.ramp = Math.min(1, s.ramp + dt / 0.6);
+    const rx = e.x - 62 - 17, ry = e.y; // ramp centre
+    const on = !p.dead && Math.abs(p.x - rx) < 24 && Math.abs(p.y - ry) < 20;
+    if (on) { s.board += dt; if (s.board >= 1) { s.state = 'leave'; s.t = 0; G.result = 'win'; G.overT = 3; msg('Extracted!', '#7dff8a'); AU.play('done'); } }
+    else s.board = Math.max(0, s.board - dt);
+  } else if (s.state === 'leave') { s.ramp = Math.max(0, s.ramp - dt * 2); s.h = s.t * s.t * 160; s.x = e.x + s.t * s.t * 220; }
+}
 function endMission() {
   const win = G.result === 'win';
+  G.samples = G.carried.c + G.carried.r;
+  if (win) { SAVE.samples.c += G.carried.c; SAVE.samples.r += G.carried.r; } // samples only count if you extract with them
   SAVE.kills += G.kills; SAVE.deaths += G.deaths;
   if (win) { SAVE.wins++; SAVE.level = G.level + 1; SAVE.best = Math.max(SAVE.best, SAVE.level); }
   saveGame();
@@ -199,9 +257,9 @@ const TUT_STEPS = [
   { text: () => '<b>Click</b> to throw the beacon. Strikes hurt you too!', done: () => G.beacons.length > 0 || G.pods.length > 0 },
   { text: () => 'Heal: <kbd>F</kbd> &nbsp;·&nbsp; Switch weapon: <kbd>Q</kbd> &nbsp;·&nbsp; Pause: <kbd>Esc</kbd>', info: true },
   { big: true, info: true, text: () => '<div class="tut-obj">' +
-      '<div class="o b"><i>1</i><b>UPLOAD DATA</b><span>Stand in the 3 blue uplink circles. Each one gives a bonus stratagem.</span></div>' +
-      '<div class="o p"><i>2</i><b>DESTROY THE HIVE NESTS</b><span>The purple domes. Every nest you destroy weakens the swarm.</span></div>' +
-      '<div class="o y"><i>3</i><b>EXTRACT</b><span>Call the shuttle in the yellow zone and survive until it lands.</span></div></div>' },
+      '<div class="o b"><i>1</i><b>UPLOAD DATA</b><span>At each of the 3 uplinks press E, type the code, then defend it. Each gives a bonus stratagem.</span></div>' +
+      '<div class="o p"><i>2</i><b>DESTROY THE BUG NESTS</b><span>Seal every bug hole with explosives. Grenades fall right in.</span></div>' +
+      '<div class="o y"><i>3</i><b>EXTRACT</b><span>Call the Heron at the landing pad terminal, survive, board the ramp.</span></div></div>' },
 ];
 function startTutorial() {
   const p = G.player;

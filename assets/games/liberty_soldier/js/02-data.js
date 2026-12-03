@@ -2,21 +2,21 @@
 const ARW = { U: '↑', D: '↓', L: '←', R: '→' };
 
 const WEAPONS = {
-  rifle: { name: 'AR-7 Rifle', short: 'RIFLE', mag: 30, mags: 6, maxMags: 8, rate: 0.1, dmg: 22, spread: 0.05, speed: 950, reload: 1.5, range: 700, sound: 'shot', color: '#ffe27a' },
-  mg: { name: 'M-90 Machine Gun', short: 'MG', mag: 100, mags: 2, maxMags: 3, rate: 0.065, dmg: 30, spread: 0.09, speed: 1000, reload: 3.2, range: 800, sound: 'mg', color: '#ffcf5a' },
-  rocket: { name: 'RL-4 Rocket Launcher', short: 'ROCKET', mag: 1, mags: 6, maxMags: 6, rate: 0.6, dmg: 0, blast: { r: 85, dmg: 320 }, spread: 0, speed: 560, reload: 2.0, range: 900, sound: 'rocket', color: '#ff8a3a', backblast: true },
-  flame: { name: 'F-12 Flamethrower', short: 'FLAME', mag: 150, mags: 2, maxMags: 3, rate: 0.035, dmg: 7, spread: 0.3, speed: 430, reload: 2.6, range: 230, sound: 'flame', color: '#ff9a3a', flame: true },
-  rail: { name: 'RG-2 Railgun', short: 'RAIL', mag: 1, mags: 14, maxMags: 20, rate: 0.8, dmg: 420, spread: 0, speed: 3200, reload: 1.0, range: 1000, sound: 'rail', color: '#9fe8ff', pierce: true },
-  gl: { name: 'GL-6 Grenade Launcher', short: 'GL', mag: 8, mags: 3, maxMags: 4, rate: 0.45, dmg: 0, blast: { r: 65, dmg: 180 }, spread: 0.03, speed: 520, reload: 2.8, range: 480, sound: 'gl', color: '#ffb347' },
+  rifle: { name: 'AR-7 Rifle', short: 'RIFLE', mag: 30, mags: 8, maxMags: 10, recoil: 2, rate: 0.1, dmg: 22, spread: 0.05, speed: 950, reload: 1.5, range: 700, sound: 'shot', color: '#ffe27a', pen: 1 },
+  mg: { name: 'M-90 Machine Gun', short: 'MG', recoil: 3, heavy: true, mag: 100, mags: 2, maxMags: 3, rate: 0.065, dmg: 30, spread: 0.09, speed: 1000, reload: 3.2, range: 800, sound: 'mg', color: '#ffcf5a', pen: 2 },
+  rocket: { name: 'RL-4 Rocket Launcher', short: 'ROCKET', recoil: 12, heavy: true, mag: 1, mags: 6, maxMags: 6, rate: 0.6, dmg: 0, blast: { r: 85, dmg: 320 }, spread: 0, speed: 560, reload: 2.0, range: 900, sound: 'rocket', color: '#ff8a3a', backblast: true, pen: 4 },
+  flame: { name: 'F-12 Flamethrower', short: 'FLAME', recoil: 0, mag: 150, mags: 2, maxMags: 3, rate: 0.035, dmg: 7, spread: 0.3, speed: 430, reload: 2.6, range: 230, sound: 'flame', color: '#ff9a3a', flame: true, pen: null }, // fire ignores armour
+  rail: { name: 'RG-2 Railgun', short: 'RAIL', recoil: 8, heavy: true, mag: 1, mags: 14, maxMags: 20, rate: 0.8, dmg: 420, spread: 0, speed: 3200, reload: 1.0, range: 1000, sound: 'rail', color: '#9fe8ff', pierce: true, pen: 4 },
+  gl: { name: 'GL-6 Grenade Launcher', short: 'GL', recoil: 5, mag: 8, mags: 3, maxMags: 4, rate: 0.45, dmg: 0, blast: { r: 65, dmg: 180 }, spread: 0.03, speed: 520, reload: 2.8, range: 480, sound: 'gl', color: '#ffb347', pen: 2 },
 };
 
 /* Stratagems. Pick up to 5 on the briefing screen; extraction is always added. No code may be a prefix of another. */
 const CALLINS = [
-  { id: 'strafe', name: 'Strafing Run', code: 'URR', cd: 15, delay: 0.35, kind: 'strafe', icon: 'strafe', cat: 'strike', tint: '#ff5a3c', desc: 'A jet strafes a line across your throw.' },
+  { id: 'strafe', name: 'Strafing Run', code: 'URR', cd: 15, delay: 0.35, kind: 'strafe', icon: 'strafe', cat: 'strike', falcon: 4, tint: '#ff5a3c', desc: 'A jet strafes a line across your throw.' },
   { id: 'precision', name: 'Precision Strike', code: 'RRU', cd: 25, delay: 0.8, kind: 'precision', icon: 'precision', cat: 'strike', tint: '#ff5a3c', desc: 'One heavy orbital shell. Kills brutes and nests.' },
-  { id: 'cluster', name: 'Cluster Bomb', code: 'URDDR', cd: 30, delay: 0.5, kind: 'cluster', icon: 'cluster', cat: 'strike', tint: '#ff5a3c', desc: 'Scatters bomblets over a wide area.' },
-  { id: 'napalm', name: 'Napalm Strike', code: 'URDU', cd: 35, delay: 0.4, kind: 'napalm', icon: 'napalm', cat: 'strike', tint: '#ff5a3c', desc: 'Firebombs a line; the ground burns for 8 s.' },
-  { id: 'heavy', name: 'Heavy Bomb', code: 'URDLD', cd: 45, delay: 0.5, kind: 'heavy', icon: 'heavy', cat: 'strike', tint: '#ff5a3c', desc: 'One huge bomb. Stand well back.' },
+  { id: 'cluster', name: 'Cluster Bomb', code: 'URDDR', cd: 30, delay: 0.5, kind: 'cluster', icon: 'cluster', cat: 'strike', falcon: 2, tint: '#ff5a3c', desc: 'Scatters bomblets over a wide area.' },
+  { id: 'napalm', name: 'Napalm Strike', code: 'URDU', cd: 35, delay: 0.4, kind: 'napalm', icon: 'napalm', cat: 'strike', falcon: 2, tint: '#ff5a3c', desc: 'Firebombs a line; the ground burns for 8 s.' },
+  { id: 'heavy', name: 'Heavy Bomb', code: 'URDLD', cd: 45, delay: 0.5, kind: 'heavy', icon: 'heavy', cat: 'strike', falcon: 1, tint: '#ff5a3c', desc: 'One huge bomb. Stand well back.' },
   { id: 'barrage', name: 'Orbital Barrage', code: 'RDLUU', cd: 70, delay: 1.0, kind: 'barrage', icon: 'barrage', cat: 'strike', tint: '#ff5a3c', desc: 'Shells rain on a big area for 6 s.' },
   { id: 'laser', name: 'Orbital Laser', code: 'RDURD', cd: 110, delay: 0.8, kind: 'laser', icon: 'laser', cat: 'strike', tint: '#ff5a3c', desc: 'A beam that hunts nearby aliens for 8 s.' },
   { id: 'stun', name: 'Stun Field', code: 'RUDLR', cd: 50, delay: 0.4, kind: 'stun', icon: 'stun', cat: 'strike', tint: '#9fe8ff', desc: 'Freezes every alien in the area for 6 s.' },
@@ -35,7 +35,19 @@ const CALLINS = [
   { id: 'nuke', name: 'Tactical Nuke', code: 'UUDDRL', cd: 4, delay: 2.5, kind: 'nuke', icon: 'nuke', cat: 'bonus', tint: '#ff9a1e', bonus: true, desc: 'Uplink reward. Wipes out everything in a huge radius, nests included.' },
   { id: 'extract', name: 'Call Extraction', code: 'ULDRU', cd: 0, delay: 0, kind: 'extract', icon: 'extract', cat: 'extract', tint: '#ffd23c', desc: 'Always available once objectives are done.' },
 ];
+const SLOGANS = [ // our own lines for the briefing and results
+  'Liberty doesn\'t extract itself.', 'Your sacrifice is pre-approved.', 'Every bug hole sealed is a hole in tyranny.',
+  'Courage is mandatory. Helmets are recommended.', 'Reinforcements are a privilege, not a plan.', 'Aim small. Liberate big.',
+  'Friendly fire is still technically fire.', 'Read the brief. Then forget it. Then improvise.', 'Liberty Command thanks you in advance.',
+  'If it bleeds bile, it can be liberated.', 'A clean extraction is a patriotic extraction.', 'The ship is proud of you. Statistically.',
+];
+const SHIP_NAME = 'SDV Unbroken Oath'; // our own destroyer, not a name from the inspiration
 const DEFAULT_LOADOUT = ['strafe', 'barrage', 'sentry', 'mg', 'resupply'];
+const FALCON_REARM = 45; // seconds, once every equipped jet strike is used up
+/* requisition: 8 stratagems start unlocked; the rest cost samples (c = common, r = rare) */
+const START_UNLOCKED = ['strafe', 'barrage', 'sentry', 'mg', 'resupply', 'precision', 'cluster', 'mines'];
+const UNLOCK_COST = { napalm: { c: 6, r: 0 }, heavy: { c: 8, r: 1 }, laser: { c: 10, r: 2 }, stun: { c: 6, r: 0 }, mortar: { c: 8, r: 0 }, shield: { c: 8, r: 1 },
+  rocket: { c: 6, r: 0 }, flame: { c: 6, r: 0 }, rail: { c: 8, r: 1 }, gl: { c: 6, r: 0 } };
 
 /* Difficulty multipliers. "Hard" is the original balance; "Normal" is the default. */
 const DIFFS = [
@@ -47,19 +59,33 @@ const DIFFS = [
 
 /* Melee (V or middle mouse). Picked on the briefing screen. */
 const MELEE = {
-  knife: { name: 'Combat Knife', short: 'KNIFE', dmg: 75, range: 36, arc: 1.7, cd: 0.45, knock: 160, stun: 0, desc: 'Fast, deadly slash.' },
-  fists: { name: 'Fists', short: 'FISTS', dmg: 30, range: 30, arc: 1.4, cd: 0.3, knock: 650, stun: 0.9, desc: 'Weaker, but knocks aliens back and dazes them.' },
+  knife: { name: 'Combat Knife', short: 'KNIFE', dmg: 75, range: 36, arc: 1.7, cd: 0.45, knock: 160, stun: 0, pen: 1, desc: 'Fast, deadly slash.' },
+  fists: { name: 'Fists', short: 'FISTS', dmg: 30, range: 30, arc: 1.4, cd: 0.3, knock: 650, stun: 0.9, pen: 0, desc: 'Weaker, but knocks aliens back and dazes them.' },
 };
 
+/* armor: compared with a weapon's pen (lower = bounces off, equal = half damage). front/back override armor
+   when the hit comes from within ±60° of the bug's facing (front) or from behind. */
 const ALIENS = {
-  skitter: { name: 'Skitter', r: 11, hp: 35, speed: 150, dmg: 9, atk: 0.75, color: '#d8a23e', dark: '#7a5418' },
-  spitter: { name: 'Spitter', r: 15, hp: 75, speed: 92, dmg: 13, atk: 2.4, color: '#86d13a', dark: '#3c6a14', keep: 290 },
-  brute: { name: 'Brute', r: 26, hp: 460, speed: 68, dmg: 30, atk: 1.3, color: '#c4523a', dark: '#5c1f14' },
+  skitter: { name: 'Skitter', r: 11, hp: 35, speed: 150, dmg: 9, atk: 0.75, color: '#c9822e', dark: '#6e3c12', armor: 0 },
+  hunter: { name: 'Hunter', r: 9, hp: 40, speed: 175, dmg: 12, atk: 0.9, color: '#a8622a', dark: '#4e260c', armor: 0 },
+  spitter: { name: 'Spitter', r: 15, hp: 75, speed: 92, dmg: 13, atk: 2.4, color: '#e09a2a', dark: '#6e3c12', keep: 290, armor: 1 },
+  spewer: { name: 'Bile Spewer', r: 20, hp: 220, speed: 50, dmg: 28, atk: 3.5, color: '#e09a2a', dark: '#6e3c12', keep: 420, armor: 1, back: 0 },
+  brute: { name: 'Brute', r: 26, hp: 460, speed: 68, dmg: 30, atk: 1.3, color: '#b8622c', dark: '#5a2a10', armor: 1, front: 3 },
+  charger: { name: 'Charger', r: 28, hp: 650, speed: 62, dmg: 40, atk: 1.4, color: '#a85a24', dark: '#4a2210', armor: 1, front: 3 },
+  titan: { name: 'Bile Titan', r: 60, hp: 4000, speed: 40, dmg: 45, atk: 2, color: '#9a5a2a', dark: '#3e200c', armor: 4 },
 };
 
-/* one look for every planet: grey rock, warm haze, glowing cracks, purple hive creep */
+/* biomes, by mission: 1 hive, 2 ash, 3 frost, 4 hive ... Each has its own ground, rocks, haze, cracks, pools, light and weather. */
 const PALETTES = [
-  { ground: '#6b6966', rock: '#5c5a57', rockHi: '#9a978f', rockMid: '#78756f', haze: 'rgba(150,78,36,', creep: '#2b1238', creepRim: '#6c3a8c', vein: '80,230,215', lava: '#e8681e', acid: '#86f03a' },
+  { name: 'Hive world', ground: '#8a6a3e', speck: ['#7a5c34', '#9a7848', '#6e5230'], rockDark: [92, 70, 44], rockLight: [176, 142, 96], rockTop: '#b39064', rim: '#a88a5c', bowl: ['#2e2216', '#4a3826', '#8a6e48'],
+    haze: '200,120,40', hazeDark: '40,26,12', crack: '232,162,30', crackCore: '255,230,150', crackDark: '#3a2410', pool: ['#b07a10', '#e8a21e', 'rgba(255,230,150,.55)', '255,190,60'],
+    dirt: '#6e5232', creep: false, ambient: 'rgb(176,146,124)', grade: ['rgba(70,90,120,1)', 'rgba(140,110,90,1)', 'rgba(240,150,50,1)'], weather: 'spores', mote: '210,226,110', pebble: '#5e4a30' },
+  { name: 'Ash world', ground: '#5a5754', speck: ['#68645f', '#4a4744', '#73706a'], rockDark: [62, 60, 58], rockLight: [150, 146, 138], rockTop: '#a19d94', rim: '#958f86', bowl: ['#2c2a28', '#3f3c39', '#7f7b73'],
+    haze: '160,80,34', hazeDark: '22,20,18', crack: '232,104,30', crackCore: '255,224,160', crackDark: '#2e1608', pool: ['#4fae1e', '#86f03a', 'rgba(220,255,160,.55)', '130,255,70'],
+    dirt: '#4a4540', creep: true, creepRim: '#6c3a8c', vein: '80,230,215', ambient: 'rgb(146,138,166)', grade: ['rgba(40,110,160,1)', 'rgba(120,110,120,1)', 'rgba(235,120,45,1)'], weather: 'ash', mote: '205,200,195', pebble: '#3e3c39' },
+  { name: 'Frost world', ground: '#b9c4cc', speck: ['#c8d2da', '#a8b4bc', '#d6dee4'], rockDark: [80, 92, 104], rockLight: [168, 180, 192], rockTop: '#c8d2da', rim: '#dfe6ec', bowl: ['#56646e', '#7d8a94', '#c0ccd4'],
+    haze: '170,200,230', hazeDark: '60,80,100', crack: '90,200,255', crackCore: '220,250,255', crackDark: '#1c3a4c', pool: ['#3a8ab0', '#6cc8ee', 'rgba(230,250,255,.6)', '120,210,255'],
+    dirt: '#9aa6ae', creep: false, ambient: 'rgb(150,168,200)', grade: ['rgba(60,120,180,1)', 'rgba(130,150,170,1)', 'rgba(200,220,240,1)'], weather: 'snow', mote: '255,255,255', pebble: '#7d8a94' },
 ];
 
 const NAME_A = ['Ka', 'Vor', 'Tel', 'Mar', 'Zeph', 'Ul', 'Dra', 'Hes', 'Nyx', 'Or', 'Qua', 'Sil', 'Thal', 'Ixa'];

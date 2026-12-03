@@ -9,7 +9,7 @@ function genWorld(level) {
   const W = 3600, H = 3600;
   const pal = PALETTES[(level - 1) % PALETTES.length];
   const name = NAME_A[(rnd() * NAME_A.length) | 0] + NAME_B[(rnd() * NAME_B.length) | 0] + ' ' + NAME_C[(rnd() * NAME_C.length) | 0];
-  const w = { level, W, H, pal, name, rocks: [], terminals: [], nests: [], extract: null, start: null,
+  const w = { level, W, H, pal, name, rocks: [], terminals: [], nests: [], extract: null, start: null, props: [],
     craters: [], haze: [], cracks: [], pools: [], bones: [], maws: [], pebbles: [] };
 
   const corners = [[500, 500], [W - 500, 500], [W - 500, H - 500], [500, H - 500]];
@@ -54,7 +54,16 @@ function genWorld(level) {
     }
     const spores = [];
     for (let k = 0; k < 10; k++) { const a = rnd() * TAU, r = 60 + rnd() * (creepR - 80); spores.push({ x: Math.cos(a) * r, y: Math.sin(a) * r, ph: rnd() * TAU }); }
-    w.nests.push({ x: p.x, y: p.y, r: 42, hp, max: hp, dead: false, spawnT: 2 + rnd() * 3, flash: 0, pulse: rnd() * TAU,
+    const holes = [], nh = 3 + ((rnd() * 4) | 0); // a nest is a cluster of bug holes, each closed with explosives
+    for (let tries = 0; holes.length < nh && tries < 200; tries++) {
+      const a = rnd() * TAU, d = 20 + rnd() * 80, hx = p.x + Math.cos(a) * d, hy = p.y + Math.sin(a) * d;
+      if (holes.some(o => d2(o.x, o.y, hx, hy) < 60 * 60)) continue;
+      const hhp = 300 + level * 30;
+      holes.push({ x: hx, y: hy, r: 22, hp: hhp, max: hhp, dead: false, flash: 0, rot: rnd() * TAU });
+    }
+    const stalks = [];
+    for (let k = 0; k < 2; k++) { const a = rnd() * TAU, d = 110 + rnd() * 50; stalks.push({ x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, ph: rnd() * TAU }); }
+    w.nests.push({ holes, stalks, x: p.x, y: p.y, r: 42, hp, max: hp, dead: false, spawnT: 2 + rnd() * 3, flash: 0, pulse: rnd() * TAU,
       creepR, creepEdge: blobRadii(rnd, 28, 0.86, 1.06), eggs, veins, spores, rot: rnd() * TAU });
   }
   // sinkhole maws (decoration) away from objectives
@@ -67,6 +76,17 @@ function genWorld(level) {
     w.pools.push(p); keyPts.push({ x, y });
   }
 
+  // props from earlier battles (decoration): wrecked pods, broken sentries, bunkers, a fallen soldier with a flag
+  const PROP_KINDS = ['wreckpod', 'wreckpod', 'brokensentry', 'bunker', 'flag', 'brokensentry', 'wreckpod', 'bunker', 'flag'];
+  for (let i = 0; i < 16; i++) {
+    for (let tries = 0; tries < 40; tries++) {
+      const x = 200 + rnd() * (W - 400), y = 200 + rnd() * (H - 400);
+      if (keyPts.some(k => d2(x, y, k.x, k.y) < 280 * 280) || w.props.some(o => d2(x, y, o.x, o.y) < 300 * 300)) continue;
+      w.props.push({ kind: PROP_KINDS[i % PROP_KINDS.length], x, y, rot: rnd() * TAU });
+      break;
+    }
+  }
+
   // rocks: angular boulders. Always keep a gap of 70 between rocks so every place stays reachable
   const nRocks = 150 + level * 6;
   for (let i = 0, tries = 0; i < nRocks && tries < 5000; tries++) {
@@ -76,6 +96,7 @@ function genWorld(level) {
     for (const k of keyPts) if (d2(x, y, k.x, k.y) < (r + 170) ** 2) { ok = false; break; }
     if (!ok) continue;
     for (const o of w.rocks) if (d2(x, y, o.x, o.y) < (r + o.r + 70) ** 2) { ok = false; break; }
+    for (const o of w.props) if (d2(x, y, o.x, o.y) < (r + 90) ** 2) { ok = false; break; }
     if (!ok) continue;
     const n = 6 + ((rnd() * 2) | 0), rot = rnd() * TAU, out = [], top = [];
     const tx = -r * 0.12, ty = -r * 0.16, ts = 0.55 + rnd() * 0.15;
@@ -114,6 +135,16 @@ function genWorld(level) {
   }
   for (let i = 0; i < 9; i++) w.bones.push({ x: rnd() * W, y: rnd() * H, rot: rnd() * TAU, len: 70 + rnd() * 60, bend: (rnd() - 0.5) * 0.6 });
 
+  // samples (seeded): common ones near nests, rare ones far from the landing zone
+  w.samples = [];
+  for (const n of w.nests) for (let k = 0; k < 2; k++) { const a = rnd() * TAU, d = 170 + rnd() * 90; w.samples.push({ x: n.x + Math.cos(a) * d, y: n.y + Math.sin(a) * d, rare: false, taken: false }); }
+  for (let k = 0, tries = 0; k < 3 && tries < 200; tries++) { const x = 200 + rnd() * (W - 400), y = 200 + rnd() * (H - 400); if (d2(x, y, w.start.x, w.start.y) < 1500 * 1500) continue; w.samples.push({ x, y, rare: true, taken: false }); k++; }
+  w.samples.forEach(sm => { for (let k = 0; k < 20 && w.rocks.some(r => d2(sm.x, sm.y, r.x, r.y) < (r.r + 20) ** 2); k++) { sm.x += 25; } });
+  // one optional objective per mission: a jamming spore tower (mission 3+) or a black box to carry to extraction
+  w.optional = level >= 3 && rnd() < 0.6 ? 'tower' : 'blackbox';
+  if (w.optional === 'tower') { const n = w.nests[0], a = rnd() * TAU; w.tower = { x: n.x + Math.cos(a) * 190, y: n.y + Math.sin(a) * 190, r: 26, hp: 1400, max: 1400, dead: false, ph: rnd() * TAU }; }
+  else { for (let tries = 0; tries < 200; tries++) { const x = 300 + rnd() * (W - 600), y = 300 + rnd() * (H - 600); if (d2(x, y, w.start.x, w.start.y) < 1200 * 1200 || d2(x, y, w.extract.x, w.extract.y) < 1000 * 1000 || w.rocks.some(r => d2(x, y, r.x, r.y) < (r.r + 40) ** 2)) continue; w.blackbox = { x, y, carried: false, delivered: false }; break; } }
+
   // rock grid
   w.gw = Math.ceil(W / ROCK_CELL); w.gh = Math.ceil(H / ROCK_CELL);
   w.grid = [];
@@ -132,7 +163,7 @@ function rocksAt(x, y) {
   return w.grid[gx + gy * w.gw];
 }
 /* push a circle entity out of rocks and keep it inside the world */
-function pushOut(e, r) {
+function pushOut(e, r, margin) { // margin: how far past the map edge this entity may go (the player may step out)
   const w = G.world;
   const list = rocksAt(e.x, e.y);
   for (let i = 0; i < list.length; i++) {
@@ -144,7 +175,8 @@ function pushOut(e, r) {
       e.x = rk.x + (dx / d) * rr; e.y = rk.y + (dy / d) * rr;
     }
   }
-  e.x = clamp(e.x, r, w.W - r); e.y = clamp(e.y, r, w.H - r);
+  const m = margin || 0;
+  e.x = clamp(e.x, r - m, w.W - r + m); e.y = clamp(e.y, r - m, w.H - r + m);
 }
 function rockHit(x, y, pad) {
   const list = rocksAt(x, y);

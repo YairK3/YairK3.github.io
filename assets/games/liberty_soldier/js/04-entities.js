@@ -6,7 +6,7 @@ const G = {
   fires: [], beams: [], lasers: [], mines: [], shields: [], active: [],
   shake: 0, cam: { x: 0, y: 0 }, kills: 0, deaths: 0, lives: 5, maxLives: 5,
   phase: 'obj', waveT: 45, extractT: -1, extractSpawnT: 0, shuttle: null, overT: -1, result: null,
-  cd: {}, menu: { open: false, input: '', ready: null, err: 0 }, maxAliens: 80, diff: DIFFS[1], tut: null, bonus: {},
+  cd: {}, menu: { open: false, input: '', ready: null, err: 0 }, maxAliens: 80, diff: DIFFS[1], tut: null, bonus: {}, wind: { x: 10, y: -4 }, windA: 0, lobs: [], puddles: [], patrols: [], breachEv: [], kick: { x: 0, y: 0 }, bloom: 0, falcon: { uses: {}, rearm: 0 }, carried: { c: 0, r: 0 }, sampleDrops: [], optDone: false, intro: null, zoom: 1, shots: 0, hits: 0, stratUsed: 0, hitMark: { t: 0, kill: false },
 };
 
 /* ---------- pools (no per-frame allocation) ---------- */
@@ -19,24 +19,27 @@ function fireBullet(x, y, ang, speed, dmg, from, life, blast, color) {
     bulletIdx = (bulletIdx + 1) % BULLETS.length;
     if (b.on) continue;
     b.on = true; b.x = x; b.y = y; b.vx = Math.cos(ang) * speed; b.vy = Math.sin(ang) * speed;
-    b.life = b.max = life; b.dmg = dmg; b.from = from; b.blast = blast || null; b.color = color || '#fff'; b.flame = false; b.pierce = false; b.hits = null;
+    b.life = b.max = life; b.dmg = dmg; b.from = from; b.blast = blast || null; b.color = color || '#fff'; b.flame = false; b.pierce = false; b.hits = null; b.pen = 1;
     return b;
   }
   return null;
 }
 const PARTS = [];
-for (let i = 0; i < 700; i++) PARTS.push({ life: 0, max: 1, x: 0, y: 0, vx: 0, vy: 0, size: 1, color: '#fff', drag: 0.9, grow: 0 });
+for (let i = 0; i < 900; i++) PARTS.push({ life: 0, max: 1, x: 0, y: 0, vx: 0, vy: 0, size: 1, color: '#fff', drag: 0.9, grow: 0, kind: 0, h: 0, vh: 0, bounced: false });
 let partIdx = 0;
 function part(x, y, vx, vy, life, size, color, drag, grow) {
   const p = PARTS[partIdx]; partIdx = (partIdx + 1) % PARTS.length;
   p.x = x; p.y = y; p.vx = vx; p.vy = vy; p.life = p.max = life; p.size = size; p.color = color; p.drag = drag == null ? 0.9 : drag; p.grow = grow || 0;
+  p.kind = 0; p.h = 0; p.vh = 0; p.bounced = false;
+  return p;
 }
 const DECALS = [];
-for (let i = 0; i < 260; i++) DECALS.push({ on: false, x: 0, y: 0, r: 0, color: '', rot: 0, kind: 0 });
+for (let i = 0; i < 400; i++) DECALS.push({ on: false, x: 0, y: 0, r: 0, color: '', rot: 0, kind: 0 });
 let decalIdx = 0;
 function decal(x, y, r, color, kind) {
   const d = DECALS[decalIdx]; decalIdx = (decalIdx + 1) % DECALS.length;
-  d.on = true; d.x = x; d.y = y; d.r = r; d.color = color; d.kind = kind || 0; d.rot = Math.random() * TAU;
+  d.on = true; d.x = x; d.y = y; d.r = r; d.color = color; d.kind = kind || 0; d.rot = Math.random() * TAU; d.t0 = G.t;
+  return d;
 }
 function burst(x, y, n, color, speed, life, size) {
   for (let i = 0; i < n; i++) {
@@ -46,6 +49,19 @@ function burst(x, y, n, color, speed, life, size) {
 }
 
 /* ---------- messages ---------- */
+/* voice barks: a short subtitle line, at most one every 4 s (our own lines) */
+const BARKS = {
+  throw: ['Calling it in!', 'Beacon out!', 'Marking the spot!', 'Incoming, stand clear!'],
+  reload: ['Reloading!', 'Swapping mags!', 'Cover me, reloading!'],
+  lowhp: ['Need a stim!', 'I\'m hit bad!', 'Patching up soon!'],
+  kills: ['Bugs down!', 'That\'s how Liberty does it!', 'Next!', 'Keep them coming!'],
+  nest: ['Nest\'s gone!', 'Hole sealed for good!'],
+  extract: ['Heron, we\'re ready!', 'Hold the pad!'],
+};
+function bark(kind) {
+  if ((G.barkCD || 0) > 0) return;
+  const L = BARKS[kind]; G.bark = { text: L[(Math.random() * L.length) | 0], t: 1.5 }; G.barkCD = 4;
+}
 function msg(text, color) {
   G.msgs = G.msgs || [];
   G.msgs.push({ text, color: color || '#fff', t: 4.5 });
@@ -59,7 +75,7 @@ function newPlayer(x, y) {
   return {
     x, y, vx: 0, vy: 0, r: 13, hp: 100, ang: -Math.PI / 2, weapons: [makeWeapon('rifle'), null], cur: 0,
     fireT: 0, reloadT: 0, stims: 4, nades: 3, stam: 1, dead: false, respawnT: 0, inv: 0, walk: 0, hurtT: 0,
-    dropT: 1.1, healT: 0, sprint: false, meleeT: 0, swing: 0, swingSide: 1,
+    dropT: 1.1, healT: 0, sprint: false, meleeT: 0, swing: 0, swingSide: 1, diveT: 0, proneT: 0, ragT: 0, ragAng: 0, spin: 0, rvx: 0, rvy: 0, dvx: 0, dvy: 0, diveA: 0,
   };
 }
 function curWeapon() { const p = G.player; return p.weapons[p.cur] || p.weapons[0]; }
@@ -68,7 +84,8 @@ function screenToWorld(sx, sy) { return { x: (sx - VW / 2) / SCALE + G.cam.x, y:
 function startReload() {
   const p = G.player, w = curWeapon();
   if (p.reloadT > 0 || p.dead || w.ammo >= w.def.mag || w.mags <= 0) return;
-  p.reloadT = w.def.reload; AU.play('reload');
+  p.reloadT = w.def.reload; AU.play('reload'); bark('reload');
+  if (w.def.mag > 1) { const md = decal(p.x + rand(-6, 6), p.y + rand(-6, 6), 3, '#25272b', 6); md.rot = p.ang + rand(-1, 1); } // the old magazine drops, with whatever was left in it
   if (G.tut) G.tut.reloaded = true;
 }
 function swapWeapon(i) {
@@ -112,13 +129,23 @@ function meleeAttack() {
   }
   for (const a of MELEE_HITS) { // act after the NEAR loop (damageAlien never queries, but keep the rule)
     const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy) || 1;
-    damageAlien(a, m.dmg, dx / d * m.knock, dy / d * m.knock);
+    damageAlien(a, m.dmg, dx / d * m.knock, dy / d * m.knock, false, m.pen);
     if (a.hp > 0 && m.stun) { a.stun = Math.max(a.stun || 0, m.stun); a.vx = dx / d * m.knock * 0.4; a.vy = dy / d * m.knock * 0.4; }
     burst(a.x - dx / d * a.r, a.y - dy / d * a.r, 6, SAVE.melee === 'fists' ? '#fff1c0' : a.d.color, 120, 0.25, 2.5);
   }
-  for (const nst of G.world.nests) if (!nst.dead && d2(p.x, p.y, nst.x, nst.y) < (m.range + nst.r + p.r) ** 2) { damageNest(nst, m.dmg * 0.5); MELEE_HITS.push(nst); }
   AU.play(MELEE_HITS.length ? (SAVE.melee === 'fists' ? 'punch' : 'slash') : 'swing');
   if (MELEE_HITS.length) G.shake = Math.max(G.shake, SAVE.melee === 'fists' ? 3 : 2);
+}
+
+/* dive: C or Ctrl. 0.45 s forward at 1.6x, then 0.35 s getting up; costs 25% stamina */
+function startDive() {
+  const p = G.player;
+  if (p.dead || p.dropT > 0 || p.diveT > 0 || p.proneT > 0 || p.ragT > 0 || p.stam < 0.25 || G.menu.open || G.termPanel) return;
+  let mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), my = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
+  if (!mx && !my) { mx = Math.cos(p.ang); my = Math.sin(p.ang); }
+  const l = Math.hypot(mx, my) || 1;
+  p.stam -= 0.25; p.diveA = Math.atan2(my, mx); p.dvx = mx / l * 165 * 1.6; p.dvy = my / l * 165 * 1.6; p.diveT = 0.45; p.reloadT = 0;
+  AU.play('swing');
 }
 
 /* the point the player is aiming at, clamped to maxD from the player */
@@ -131,12 +158,18 @@ function aimPoint(maxD) {
   return { x: clamp(tx, 20, G.world.W - 20), y: clamp(ty, 20, G.world.H - 20) };
 }
 
-function hurtPlayer(dmg, quiet) {
+const HITDIR = [];
+for (let i = 0; i < 4; i++) HITDIR.push({ ang: 0, t: 0 });
+let hitIdx = 0;
+function hurtPlayer(dmg, quiet, sx, sy) {
   const p = G.player;
   if (p.dead || p.inv > 0 || p.dropT > 0 || G.state !== 'play' || G.result) return;
   if (G.tut) dmg *= 0.25; // the tutorial is forgiving
-  p.hp -= dmg * G.diff.dmg; p.hurtT = Math.max(p.hurtT, quiet ? 0.12 : 0.3);
+  const hpBefore = p.hp;
+  p.hp -= dmg * G.diff.dmg;
+  if (hpBefore >= 35 && p.hp < 35 && p.hp > 0) bark('lowhp'); p.hurtT = Math.max(p.hurtT, quiet ? 0.12 : 0.3);
   if (!quiet) { G.shake = Math.max(G.shake, 6); AU.play('hurt'); burst(p.x, p.y, 6, '#d33', 90, 0.4, 3); }
+  if (sx != null) { const h = HITDIR[hitIdx]; hitIdx = (hitIdx + 1) % HITDIR.length; h.ang = Math.atan2(sy - p.y, sx - p.x); h.t = 0.8; }
   if (p.hp <= 0) killPlayer();
 }
 function killPlayer() {
@@ -149,6 +182,8 @@ function killPlayer() {
     G.pods.push({ kind: 'weapon', weap: p.weapons[1], x: p.x, y: p.y, fall: 0, landed: true, used: false, life: 0 });
     p.weapons[1] = null; p.cur = 0;
   }
+  if (G.carried.c + G.carried.r > 0) { G.sampleDrops.push({ x: p.x, y: p.y, c: G.carried.c, r: G.carried.r }); G.carried.c = G.carried.r = 0; msg('Samples dropped. Recover them!', '#7dff8a'); }
+  if (G.world.blackbox && G.world.blackbox.carried) { const b = G.world.blackbox; b.carried = false; b.x = p.x; b.y = p.y; }
   if (G.lives > 0) { G.lives--; p.respawnT = 4; msg('Reinforcing… (' + G.lives + ' left)', '#ff6b5a'); }
   else { p.respawnT = 999; msg('No reinforcements left.', '#ff6b5a'); G.overT = 2.5; G.result = 'lose'; }
 }
@@ -160,10 +195,9 @@ function respawn() {
     const nx = x + Math.cos(a) * r, ny = y + Math.sin(a) * r;
     if (freeSpot(nx, ny, 20)) { x = nx; y = ny; break; }
   }
-  p.x = x; p.y = y; p.vx = p.vy = 0; p.hp = 100; p.dead = false; p.dropT = 1.1; p.inv = 0;
+  p.x = x; p.y = y; p.vx = p.vy = 0; p.hp = 100; p.dead = false; p.dropT = 1.7; p.inv = 0; p.reinforce = true; // blue beam first, then the pod
   p.weapons[0] = makeWeapon('rifle'); p.cur = 0; p.reloadT = 0;
   p.stims = Math.max(p.stims, 2); p.nades = Math.max(p.nades, 2);
-  AU.play('pod');
 }
 
 function updatePlayer(dt) {
@@ -175,20 +209,37 @@ function updatePlayer(dt) {
   }
   if (p.dropT > 0) { // arriving in a drop pod
     p.dropT -= dt;
-    if (p.dropT <= 0) { landImpact(p.x, p.y, false); p.inv = 1.5; }
+    if (p.dropT < 1.1 && p.dropT + dt >= 1.1) AU.play('podfall');
+    if (p.dropT < 1.1) podSparks(p.x, p.y, p.dropT / 1.1);
+    if (p.dropT <= 0) { landImpact(p.x, p.y, false, 'hatch'); p.inv = 1.5; p.climbT = 0.4; p.reinforce = false; }
     return;
   }
   p.inv = Math.max(0, p.inv - dt);
   p.hurtT = Math.max(0, p.hurtT - dt);
-  p.meleeT = Math.max(0, p.meleeT - dt); p.swing = Math.max(0, p.swing - dt);
+  p.meleeT = Math.max(0, p.meleeT - dt); p.swing = Math.max(0, p.swing - dt); p.climbT = Math.max(0, (p.climbT || 0) - dt);
+  if (p.hp < 35) { p.heartT = (p.heartT || 0) - dt; if (p.heartT <= 0) { p.heartT = 0.9; AU.play('heart'); } }
   if (p.healT > 0) { p.healT -= dt; p.hp = Math.min(100, p.hp + 100 * dt); }
 
   // aim
   { const m = screenToWorld(mouse.sx, mouse.sy); p.ang = Math.atan2(m.y - p.y, m.x - p.x); }
 
+  // ragdoll (flung by a blast), dive and getting up: no other actions
+  if (p.ragT > 0) {
+    p.ragT -= dt; p.ragAng += p.spin * dt; p.x += p.rvx * dt; p.y += p.rvy * dt;
+    const f = Math.pow(0.03, dt); p.rvx *= f; p.rvy *= f; p.vx = p.vy = 0; pushOut(p, p.r, 380);
+    if (p.ragT <= 0) for (let i = 0; i < 8; i++) { const q = part(p.x, p.y, rand(-90, 90), rand(-90, 90), 1, 8, 'rgba(150,130,110,.4)', 0.92, 14); q.kind = 3; }
+    return;
+  }
+  if (p.diveT > 0) {
+    p.diveT -= dt; p.x += p.dvx * dt; p.y += p.dvy * dt; p.vx = p.dvx * 0.3; p.vy = p.dvy * 0.3; pushOut(p, p.r, 380);
+    if (p.diveT <= 0) { p.proneT = 0.35; for (let i = 0; i < 6; i++) { const q = part(p.x, p.y, rand(-70, 70), rand(-70, 70), 0.8, 7, 'rgba(150,130,110,.4)', 0.92, 12); q.kind = 3; } }
+    return;
+  }
+  if (p.proneT > 0) { p.proneT -= dt; p.vx *= 0.8; p.vy *= 0.8; return; }
+
   // move
   let mx = 0, my = 0;
-  if (!G.menu.open) {
+  if (!G.menu.open && !G.termPanel) {
     if (keys.KeyW || keys.ArrowUp) my -= 1;
     if (keys.KeyS || keys.ArrowDown) my += 1;
     if (keys.KeyA || keys.ArrowLeft) mx -= 1;
@@ -199,11 +250,12 @@ function updatePlayer(dt) {
   const wantSprint = (keys.ShiftLeft || keys.ShiftRight) && len > 0.1;
   p.sprint = wantSprint && p.stam > 0.02;
   if (p.sprint) p.stam = Math.max(0, p.stam - dt * 0.28); else p.stam = Math.min(1, p.stam + dt * (len > 0.1 ? 0.12 : 0.22));
-  const sp = 165 * (p.sprint ? 1.55 : 1) * (p.reloadT > 0 ? 0.85 : 1);
+  const wcur = curWeapon(), bb = G.world.blackbox;
+  const sp = 165 * (p.sprint ? 1.55 : 1) * (p.reloadT > 0 ? 0.85 : 1) * (wcur.def.heavy ? 0.85 : 1) * (bb && bb.carried ? 0.65 : 1);
   const k = 1 - Math.exp(-dt * 14);
   p.vx = lerp(p.vx, mx * sp, k); p.vy = lerp(p.vy, my * sp, k);
   p.x += p.vx * dt; p.y += p.vy * dt;
-  pushOut(p, p.r);
+  pushOut(p, p.r, 380);
   p.walk += Math.hypot(p.vx, p.vy) * dt * 0.06;
 
   // weapon
@@ -213,14 +265,17 @@ function updatePlayer(dt) {
     p.reloadT -= dt;
     if (p.reloadT <= 0) { w.ammo = d.mag; w.mags--; p.reloadT = 0; }
   } else {
-    const firing = mouse.down && !mouse.consumed;
+    const firing = mouse.down && !mouse.consumed && !(G.world.blackbox && G.world.blackbox.carried);
+    if (!firing && (p.heat || 0) > 4 && Math.random() < dt * 12) { const q = part(p.x + Math.cos(p.ang) * 24, p.y + Math.sin(p.ang) * 24, rand(-10, 10), -rand(10, 30), 0.9, 3, 'rgba(190,190,190,.35)', 0.95, 8); q.kind = 3; } // muzzle smoke after a burst
+    if (!firing) p.heat = Math.max(0, (p.heat || 0) - dt * 6);
     if (firing && !G.menu.ready && !G.menu.open && !p.sprint && p.fireT <= 0) {
       if (w.ammo > 0) {
         w.ammo--; p.fireT = d.rate;
         const a = p.ang + (Math.random() - 0.5) * d.spread;
         const mx2 = p.x + Math.cos(p.ang) * 20, my2 = p.y + Math.sin(p.ang) * 20;
         const nb = fireBullet(mx2, my2, a, d.speed * (d.flame ? rand(0.8, 1.1) : 1), d.dmg, 0, d.range / d.speed, d.blast, d.color);
-        if (nb) { nb.flame = !!d.flame; nb.pierce = !!d.pierce; if (d.pierce) nb.hits = []; }
+        if (nb) { nb.flame = !!d.flame; nb.pierce = !!d.pierce; nb.pen = d.pen; if (d.pierce) nb.hits = []; }
+        if (!d.flame) G.shots++;
         part(mx2, my2, Math.cos(a) * 60, Math.sin(a) * 60, 0.06, d.blast ? 9 : 6, '#ffd27a', 0.8);
         addLight(mx2, my2, d.flame ? 110 : d.pierce ? 220 : 170, d.flame ? '255,140,60' : d.pierce ? '150,225,255' : '255,205,130', d.flame ? 0.08 : 0.07, 1);
         if (!d.flame && !d.blast) { // ejected shell casing
@@ -229,6 +284,7 @@ function updatePlayer(dt) {
         }
         if (d.backblast) { for (let i = 0; i < 6; i++) part(p.x - Math.cos(p.ang) * 14, p.y - Math.sin(p.ang) * 14, -Math.cos(p.ang + rand(-0.5, 0.5)) * 120, -Math.sin(p.ang + rand(-0.5, 0.5)) * 120, 0.5, 6, 'rgba(200,200,200,.6)', 0.9, 14); }
         G.shake = Math.max(G.shake, d.backblast || d.pierce ? 5 : d.flame ? 0.5 : 1.5);
+        G.kick.x -= Math.cos(p.ang) * (d.recoil || 0); G.kick.y -= Math.sin(p.ang) * (d.recoil || 0); G.bloom = Math.min(14, G.bloom + (d.recoil || 0) * 0.9); p.heat = (p.heat || 0) + 1; // recoil
         const kick = d.backblast || d.pierce ? 120 : d.flame ? 1 : 8; p.vx -= Math.cos(p.ang) * kick; p.vy -= Math.sin(p.ang) * kick;
         AU.play(d.sound);
         if (w.ammo === 0 && w.mags > 0) startReload();
@@ -239,9 +295,21 @@ function updatePlayer(dt) {
 }
 
 /* drop-pod / respawn landing */
-function landImpact(x, y, friendly) {
-  explode(x, y, 55, 400, friendly, true);
-  for (let i = 0; i < 14; i++) part(x, y, rand(-200, 200), rand(-200, 200), 0.8, 10, 'rgba(150,130,110,.5)', 0.9, 20);
+const POD_HITS = [];
+function landImpact(x, y, friendly, propKind) {
+  POD_HITS.length = 0;
+  queryAliens(x, y, 70);
+  for (let n = 0; n < nearN; n++) { const a = G.aliens[NEAR[n]]; if (a.hp > 0 && d2(x, y, a.x, a.y) < (40 + a.r) ** 2) POD_HITS.push(a); }
+  for (const a of POD_HITS) { const d = Math.hypot(a.x - x, a.y - y) || 1; damageAlien(a, 200, (a.x - x) / d * 600, (a.y - y) / d * 600); } // pods crush bugs
+  const p = G.player;
+  if (friendly && !p.dead && d2(x, y, p.x, p.y) < 30 * 30) hurtPlayer(80, false, x, y);
+  { const pd = Math.hypot(p.x - x, p.y - y); G.shake = Math.max(G.shake, 14 * clamp(1.2 - pd / 700, 0.2, 1)); }
+  for (let i = 0; i < 12; i++) { const a = Math.random() * TAU, sp = rand(80, 180); const q = part(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rand(1, 1.5), rand(1.8, 3), '#5a4632', 0.985); q.kind = 1; q.h = 2; q.vh = rand(120, 260); }
+  for (let i = 0; i < 14; i++) { const a = i / 14 * TAU, sp = rand(140, 200); const q = part(x + Math.cos(a) * 10, y + Math.sin(a) * 10, Math.cos(a) * sp, Math.sin(a) * sp, rand(1.4, 2.2), 10, 'rgba(150,130,110,.42)', 0.93, 26); q.kind = 3; }
+  decal(x, y, 46, '', 4);
+  addLight(x, y, 260, '255,200,140', 0.25, 1);
+  AU.play('podland');
+  if (propKind) addPodProp(x, y, propKind);
 }
 
 /* ---------- aliens ---------- */
@@ -269,8 +337,8 @@ function queryAliens(x, y, rad) {
   }
 }
 
-function spawnAlien(type, x, y, aggro) {
-  if (G.aliens.length >= G.maxAliens) return null;
+function spawnAlien(type, x, y, aggro, force) {
+  if (G.aliens.length >= G.maxAliens && !force) return null;
   const d = ALIENS[type];
   const hp = d.hp * (1 + (G.level - 1) * 0.08) * G.diff.hp;
   const a = {
@@ -282,27 +350,94 @@ function spawnAlien(type, x, y, aggro) {
 }
 function alienType() {
   const r = Math.random(), L = G.level;
-  if (r < 0.04 + L * 0.02) return 'brute';
-  if (r < 0.26 + L * 0.04) return 'spitter';
+  const pB = 0.04 + L * 0.02, pC = L >= 2 ? 0.02 + L * 0.008 : 0, pS = L >= 3 ? 0.03 + L * 0.008 : 0, pH = 0.1 + L * 0.015, pP = 0.22 + L * 0.04;
+  let acc = pB; if (r < acc) return 'brute';
+  acc += pC; if (r < acc) return 'charger';
+  acc += pS; if (r < acc) return 'spewer';
+  acc += pH; if (r < acc) return 'hunter';
+  acc += pP; if (r < acc) return 'spitter';
   return 'skitter';
 }
-function damageAlien(a, dmg, kx, ky, quiet) {
+/* line of sight: blocked by rocks (sampled every 40 units) */
+function lineOfSight(x0, y0, x1, y1) {
+  const d = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, (d / 40) | 0);
+  for (let i = 1; i < n; i++) { const f = i / n; if (rockHit(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, 0)) return false; }
+  return true;
+}
+/* a patrol that spots you turns on you, and one bug calls for help: kill it within 3 s or the bugs breach */
+function alertPatrol(pt, spotter) {
+  if (pt.alerted) return;
+  pt.alerted = true;
+  for (const m of pt.members) if (m.hp > 0) m.aggro = true;
+  const caller = pt.members.find(m => m.hp > 0 && (m.type === 'skitter' || m.type === 'hunter')) || spotter;
+  caller.calling = 3; caller.callMax = 3;
+  msg('A bug is calling for help: kill it!', '#ff9a3a'); AU.play('roar');
+}
+/* bug breach: the ground cracks open with an orange glow, then 10-20 bugs climb out one after another */
+function startBreach(x, y, n) {
+  for (let k = 0; k < 10 && !freeSpot(x, y, 40); k++) { x += rand(-40, 40); y += rand(-40, 40); }
+  G.breachEv.push({ x, y, t: 0, n: Math.max(6, n), spawned: 0, next: 0 });
+  msg('BUG BREACH', '#ff9a3a'); AU.play('alarm'); G.breachBanner = 2.5;
+}
+function updateBreaches(dt) {
+  for (let i = G.breachEv.length - 1; i >= 0; i--) {
+    const b = G.breachEv[i]; b.t += dt;
+    if (Math.random() < dt * 25) { const q = part(b.x + rand(-30, 30), b.y + rand(-30, 30), rand(-40, 40), rand(-40, 40), 0.8, rand(2, 3), '#5a4028', 0.97); q.kind = 1; q.h = 1; q.vh = rand(150, 320); } // dirt bursting up
+    if (b.t < 1.5) continue;
+    b.next -= dt;
+    if (b.next <= 0 && b.spawned < b.n) {
+      b.next = 0.15;
+      const a = spawnAlien(alienType(), b.x + rand(-25, 25), b.y + rand(-25, 25), true, true);
+      if (a) { a.emerge = 0.5; }
+      b.spawned++;
+    }
+    if (b.spawned >= b.n && b.t > 4) { decal(b.x, b.y, 50, '', 4); G.breachEv.splice(i, 1); }
+  }
+  G.breachBanner = Math.max(0, (G.breachBanner || 0) - dt);
+}
+
+/* bug melee: skipped during the first 0.25 s of a dive */
+function bugHit(dmg, a) { if (G.player.diveT > 0.2) return; hurtPlayer(dmg, false, a.x, a.y); }
+/* bile spewer artillery: an arcing glob with a ground marker, splash damage and a lingering puddle */
+function lobBile(x, y, tx, ty) { G.lobs.push({ sx: x, sy: y, tx, ty, t: 0, flight: 1.1 }); AU.play('acid'); }
+/* armour: pen below armour bounces off with sparks, equal pen does half damage, higher pen full. pen undefined = ignores armour (fire, lasers, crushing). */
+function damageAlien(a, dmg, kx, ky, quiet, pen) {
   if (a.hp <= 0) return;
+  if (pen != null) {
+    let arm = a.d.armor || 0;
+    if (a.d.front != null || a.d.back != null) {
+      const front = Math.abs(angDiff(a.ang, Math.atan2(-ky, -kx))) < Math.PI / 3;
+      if (front && a.d.front != null) arm = a.d.front; else if (!front && a.d.back != null) arm = a.d.back;
+    }
+    if (pen < arm) { // ricochet
+      a.aggro = true;
+      const kl = Math.hypot(kx, ky) || 1, ra = Math.atan2(-ky, -kx) + rand(-1, 1);
+      for (let i = 0; i < 4; i++) part(a.x - kx / kl * a.r * 0.8, a.y - ky / kl * a.r * 0.8, Math.cos(ra + rand(-0.4, 0.4)) * rand(150, 300), Math.sin(ra + rand(-0.4, 0.4)) * rand(150, 300), 0.25, 1.8, '#fff2b0', 0.85);
+      if (!quiet) AU.play('ping');
+      return;
+    }
+    if (pen === arm) dmg *= 0.5;
+  }
   a.hp -= dmg; a.flash = 0.08; a.aggro = true;
-  const kb = a.type === 'brute' ? 0.02 : 0.12;
+  const kb = a.type === 'brute' || a.type === 'charger' || a.type === 'titan' ? 0.02 : a.type === 'spewer' ? 0.06 : 0.12;
   a.vx += kx * kb; a.vy += ky * kb;
-  if (!quiet) burst(a.x, a.y, 3, a.d.color, 70, 0.3, 2.5);
+  if (!quiet) { const kl = Math.hypot(kx, ky) || 1; for (let i = 0; i < 2; i++) part(a.x, a.y, kx / kl * rand(80, 160) + rand(-30, 30), ky / kl * rand(80, 160) + rand(-30, 30), 0.35, 2.4, '#c8861a', 0.88); } // bile spray
   if (a.hp <= 0) {
     G.kills++;
+    if (a.type === 'titan') { G.booms.push({ x: a.x, y: a.y, r: 160, t: 0, max: 1 }); burst(a.x, a.y, 60, '#ffb21e', 260, 1.2, 5); G.shake = Math.max(G.shake, 18); AU.play('bigboom'); msg('Bile Titan down!', '#ffb21e'); }
+    G.streak = G.t - (G.lastKillT || 0) < 3 ? (G.streak || 0) + 1 : 1; G.lastKillT = G.t;
+    if (G.streak >= 5) { bark('kills'); G.streak = 0; }
     burst(a.x, a.y, a.type === 'brute' ? 26 : 12, a.d.color, 140, 0.6, 3.5);
     burst(a.x, a.y, 6, a.d.dark, 80, 0.8, 4);
-    decal(a.x, a.y, a.r * 1.4, a.type === 'spitter' ? 'rgba(110,190,40,.45)' : 'rgba(170,120,30,.45)', 1);
+    decal(a.x, a.y, a.r * 1.5, 'rgba(230,160,30,.45)', 1); // bile splat
+    const cd = decal(a.x, a.y, a.r, '', 3); cd.type = a.type; cd.rot = a.ang; // corpse, stays 20 s
     AU.play('die');
   } else if (!quiet) AU.play('hit');
 }
 function updateAliens(dt) {
   const p = G.player, A = G.aliens;
   const pAlive = !p.dead && p.dropT <= 0;
+  let nearN2 = 0, aggroN = 0;
   for (let i = 0; i < A.length; i++) {
     const a = A[i];
     if (a.hp <= 0) continue;
@@ -317,19 +452,27 @@ function updateAliens(dt) {
     let tx = p.x, ty = p.y;
     const dx = tx - a.x, dy = ty - a.y, dist = Math.hypot(dx, dy) || 1;
     let wantX = 0, wantY = 0, spd = a.d.speed;
-    if (!a.aggro && pAlive && dist < 430 && !G.tut) a.aggro = true;
+    if (a.patrol) { if (!a.aggro && pAlive && !G.tut && dist < 380 && lineOfSight(a.x, a.y, p.x, p.y)) alertPatrol(a.patrol, a); }
+    else if (!a.aggro && pAlive && dist < 430 && !G.tut) a.aggro = true;
     if (a.aggro && (!pAlive || dist > 1600)) a.aggro = false;
-    if (!a.aggro) { // wander
+    if (a.aggro) aggroN++;
+    if (dist < 400) nearN2++;
+    if (a.calling > 0) { // calling for help: stands still in an orange spore plume
+      a.calling -= dt; spd = 0;
+      if (Math.random() < dt * 20) { const q = part(a.x + rand(-8, 8), a.y + rand(-8, 8), rand(-15, 15), -rand(30, 60), rand(1, 1.6), rand(6, 10), 'rgba(255,140,40,.45)', 0.96, 14); q.kind = 3; }
+      if (a.calling <= 0) { startBreach(a.x, a.y, Math.round((10 + G.level * 1.5) * hiveFactor() * G.diff.group)); }
+    } else if (!a.aggro) { // wander
       a.wanderT -= dt;
-      if (a.wanderT <= 0) { a.wanderT = rand(2, 5); a.wx = a.x + rand(-120, 120); a.wy = a.y + rand(-120, 120); }
+      if (a.patrol) { a.wx = a.patrol.wx + a.offX; a.wy = a.patrol.wy + a.offY; a.wanderT = 1; }
+      else if (a.wanderT <= 0) { a.wanderT = rand(2, 5); a.wx = a.x + rand(-120, 120); a.wy = a.y + rand(-120, 120); }
       const wx = a.wx - a.x, wy = a.wy - a.y, wd = Math.hypot(wx, wy);
-      if (wd > 10) { wantX = wx / wd; wantY = wy / wd; spd *= 0.3; }
+      if (wd > 10) { wantX = wx / wd; wantY = wy / wd; spd *= a.patrol ? 0.42 : 0.3; }
     } else if (a.type === 'skitter') {
       wantX = dx / dist; wantY = dy / dist;
       // slight weave so swarms don't move in single file
       const s = Math.sin(a.leg * 3) * 0.35 * a.side;
       wantX += -dy / dist * s; wantY += dx / dist * s;
-      if (dist < a.r + p.r + 6 && a.atkT <= 0) { a.atkT = a.d.atk; hurtPlayer(a.d.dmg); }
+      if (dist < a.r + p.r + 6 && a.atkT <= 0) { a.atkT = a.d.atk; bugHit(a.d.dmg, a); }
     } else if (a.type === 'spitter') {
       const keep = a.d.keep;
       if (dist > keep + 40) { wantX = dx / dist; wantY = dy / dist; }
@@ -339,16 +482,70 @@ function updateAliens(dt) {
         a.atkT = a.d.atk * rand(0.8, 1.2);
         const lead = dist / 380;
         const ang = Math.atan2(p.y + p.vy * lead * 0.6 - a.y, p.x + p.vx * lead * 0.6 - a.x);
-        fireBullet(a.x + Math.cos(ang) * a.r, a.y + Math.sin(ang) * a.r, ang, 380, a.d.dmg, 1, 1.6, null, '#a6ff3a');
+        fireBullet(a.x + Math.cos(ang) * a.r, a.y + Math.sin(ang) * a.r, ang, 380, a.d.dmg, 1, 1.6, null, '#ffb21e');
         AU.play('acid');
       }
-      if (dist < a.r + p.r + 4 && a.atkT <= 0) { a.atkT = a.d.atk; hurtPlayer(a.d.dmg * 0.6); }
-    } else { // brute: walk, wind up, charge
+      if (dist < a.r + p.r + 4 && a.atkT <= 0) { a.atkT = a.d.atk; bugHit(a.d.dmg * 0.6, a); }
+    } else if (a.type === 'hunter') { // fast, leaps at you
       a.stT -= dt;
       if (a.state === 0) {
         wantX = dx / dist; wantY = dy / dist;
-        if (dist < 280 && a.stT <= 0 && pAlive) { a.state = 1; a.stT = 0.55; a.chx = dx / dist; a.chy = dy / dist; }
-        if (dist < a.r + p.r + 6 && a.atkT <= 0) { a.atkT = a.d.atk; hurtPlayer(a.d.dmg); }
+        const s2 = Math.sin(a.leg * 4) * 0.4 * a.side; wantX += -dy / dist * s2; wantY += dx / dist * s2;
+        if (dist < 190 && a.stT <= 0 && pAlive) { a.state = 1; a.stT = 0.4; a.chx = dx / dist; a.chy = dy / dist; }
+        if (dist < a.r + p.r + 5 && a.atkT <= 0) { a.atkT = a.d.atk; bugHit(a.d.dmg * 0.7, a); }
+      } else if (a.state === 1) { spd = 0; a.chx = dx / dist; a.chy = dy / dist; if (a.stT <= 0) { a.state = 2; a.stT = 0.35; a.hitDone = false; } } // crouch
+      else {
+        wantX = a.chx; wantY = a.chy; spd = 540;
+        if (!a.hitDone && dist < a.r + p.r + 8) { a.hitDone = true; bugHit(a.d.dmg, a); }
+        if (a.stT <= 0) { a.state = 0; a.stT = 1.6; }
+      }
+    } else if (a.type === 'spewer') { // slow artillery
+      const keep = a.d.keep;
+      if (dist > keep + 40) { wantX = dx / dist; wantY = dy / dist; }
+      else if (dist < keep - 90) { wantX = -dx / dist; wantY = -dy / dist; }
+      else spd = 0;
+      if (a.atkT <= 0 && dist < 640 && pAlive) { a.atkT = a.d.atk * rand(0.85, 1.15); lobBile(a.x, a.y, p.x + p.vx * 0.55, p.y + p.vy * 0.55); }
+    } else if (a.type === 'titan') { // boss: walks, winds up, sweeps a bile beam
+      a.stT -= dt;
+      if (a.state === 0) {
+        wantX = dx / dist; wantY = dy / dist;
+        if (a.stT <= 0 && dist < 520 && pAlive) { a.state = 1; a.stT = 1.0; a.beamA = Math.atan2(dy, dx); AU.play('roar'); }
+        if (dist < a.r + p.r + 6 && a.atkT <= 0) { a.atkT = a.d.atk; bugHit(a.d.dmg, a); p.vx += dx / dist * 500; p.vy += dy / dist * 500; }
+      } else {
+        spd = 0;
+        a.beamA += clamp(angDiff(a.beamA, Math.atan2(dy, dx)), -dt * (a.state === 1 ? 1.5 : 0.6), dt * (a.state === 1 ? 1.5 : 0.6));
+        a.ang = a.beamA;
+        if (a.state === 1) { if (a.stT <= 0) { a.state = 2; a.stT = 1.6; } }
+        else {
+          const ca = Math.cos(a.beamA), sa = Math.sin(a.beamA), mx0 = a.x + ca * a.r, my0 = a.y + sa * a.r;
+          const t2 = clamp((p.x - mx0) * ca + (p.y - my0) * sa, 0, 380), qx = mx0 + ca * t2, qy = my0 + sa * t2;
+          if (pAlive && d2(p.x, p.y, qx, qy) < (28 + p.r) ** 2) hurtPlayer(45 * dt, true, a.x, a.y);
+          if (Math.random() < 0.8) { const tt = Math.random() * 380; part(mx0 + ca * tt, my0 + sa * tt, rand(-40, 40), rand(-40, 40), 0.4, rand(3, 6), '#ffb21e', 0.9); }
+          if (a.stT <= 0) { a.state = 0; a.stT = 6; }
+        }
+      }
+    } else if (a.type === 'charger') { // charges in a straight line, can't turn, crashes into rocks
+      a.stT -= dt;
+      if (a.state === 0) {
+        wantX = dx / dist; wantY = dy / dist;
+        if (dist < 420 && a.stT <= 0 && pAlive) { a.state = 1; a.stT = 0.6; a.chx = dx / dist; a.chy = dy / dist; AU.play('roar'); }
+        if (dist < a.r + p.r + 6 && a.atkT <= 0) { a.atkT = a.d.atk; bugHit(a.d.dmg * 0.6, a); }
+      } else if (a.state === 1) {
+        spd = 0; a.chx = lerp(a.chx, dx / dist, dt * 4); a.chy = lerp(a.chy, dy / dist, dt * 4);
+        const l = Math.hypot(a.chx, a.chy) || 1; a.chx /= l; a.chy /= l;
+        if (a.stT <= 0) { a.state = 2; a.stT = 1.4; a.hitDone = false; }
+      } else {
+        wantX = a.chx; wantY = a.chy; spd = 380;
+        if (!a.hitDone && dist < a.r + p.r + 8) { a.hitDone = true; bugHit(a.d.dmg, a); p.vx += a.chx * 600; p.vy += a.chy * 600; }
+        if (Math.random() < 0.6) part(a.x, a.y, rand(-30, 30), rand(-30, 30), 0.5, 8, 'rgba(140,120,100,.4)', 0.9, 12);
+        if (a.stT <= 0) { a.state = 0; a.stT = 2.5; }
+      }
+    } else { // brute: walk, wind up, charge (turns while charging, unlike the charger)
+      a.stT -= dt;
+      if (a.state === 0) {
+        wantX = dx / dist; wantY = dy / dist;
+        if (dist < 280 && a.stT <= 0 && pAlive) { a.state = 1; a.stT = 0.55; a.chx = dx / dist; a.chy = dy / dist; AU.play('roar'); }
+        if (dist < a.r + p.r + 6 && a.atkT <= 0) { a.atkT = a.d.atk; bugHit(a.d.dmg, a); }
       } else if (a.state === 1) { // wind-up: aim tracks slowly
         a.chx = lerp(a.chx, dx / dist, dt * 3); a.chy = lerp(a.chy, dy / dist, dt * 3);
         const l = Math.hypot(a.chx, a.chy) || 1; a.chx /= l; a.chy /= l;
@@ -356,12 +553,12 @@ function updateAliens(dt) {
         if (a.stT <= 0) { a.state = 2; a.stT = 0.9; a.hitDone = false; }
       } else {
         wantX = a.chx; wantY = a.chy; spd = 340;
-        if (!a.hitDone && dist < a.r + p.r + 8) { a.hitDone = true; hurtPlayer(a.d.dmg * 1.2); p.vx += a.chx * 500; p.vy += a.chy * 500; }
+        if (!a.hitDone && dist < a.r + p.r + 8) { a.hitDone = true; bugHit(a.d.dmg * 1.2, a); p.vx += a.chx * 500; p.vy += a.chy * 500; }
         if (Math.random() < 0.5) part(a.x, a.y, rand(-30, 30), rand(-30, 30), 0.5, 7, 'rgba(140,120,100,.4)', 0.9, 10);
         if (a.stT <= 0) { a.state = 0; a.stT = 2.2; }
       }
     }
-    const k = 1 - Math.exp(-dt * (a.state === 2 ? 3 : 8));
+    const k = 1 - Math.exp(-dt * (a.type === 'hunter' && a.state === 2 ? 60 : a.state === 2 ? 3 : 8));
     a.vx = lerp(a.vx, wantX * spd, k); a.vy = lerp(a.vy, wantY * spd, k);
     // separation
     queryAliens(a.x, a.y, a.r + 30);
@@ -376,15 +573,24 @@ function updateAliens(dt) {
       }
     }
     a.x += a.vx * dt; a.y += a.vy * dt;
+    const bx = a.x, by = a.y;
     pushOut(a, a.r);
+    if (a.type === 'charger' && a.state === 2 && Math.hypot(a.x - bx, a.y - by) > 1.5) { // crashed into a rock
+      a.state = 0; a.stT = 2.5; a.stun = 1.5; a.vx = a.vy = 0;
+      for (let q = 0; q < 10; q++) { const pq = part(a.x + a.chx * a.r, a.y + a.chy * a.r, rand(-160, 160), rand(-160, 160), rand(0.8, 1.3), rand(1.8, 3), '#4a4440', 0.98); pq.kind = 1; pq.h = 2; pq.vh = rand(120, 260); }
+      AU.play('boom'); G.shake = Math.max(G.shake, 4);
+    }
     for (let k = 0; k < G.shields.length; k++) { // shield domes keep aliens out
       const sh = G.shields[k], sx = a.x - sh.x, sy = a.y - sh.y, rr = sh.r + a.r, dd = sx * sx + sy * sy;
       if (dd < rr * rr) { const dl = Math.sqrt(dd) || 1; a.x = sh.x + sx / dl * rr; a.y = sh.y + sy / dl * rr; }
     }
     const sp = a.vx * a.vx + a.vy * a.vy;
-    if (sp > 25) { const ta = Math.atan2(a.vy, a.vx); a.ang += angDiff(a.ang, a.aggro && a.state !== 2 && a.type === 'spitter' ? Math.atan2(dy, dx) : ta) * Math.min(1, dt * 10); }
+    if (sp > 25) { const ta = Math.atan2(a.vy, a.vx); a.ang += angDiff(a.ang, a.aggro && a.state !== 2 && (a.type === 'spitter' || a.type === 'spewer') ? Math.atan2(dy, dx) : ta) * Math.min(1, dt * 10); }
     else if (a.aggro) a.ang += angDiff(a.ang, Math.atan2(dy, dx)) * Math.min(1, dt * 6);
   }
+  G.aggroN = aggroN; // drives the music
+  G.chitT = (G.chitT || 0) - dt;
+  if (nearN2 > 0 && G.chitT <= 0) { AU.play('chitter', nearN2); G.chitT = rand(0.2, 0.55) / Math.sqrt(nearN2); } // chittering scales with how many are close
   // compact dead
   let j = 0;
   for (let i = 0; i < A.length; i++) if (A[i].hp > 0) A[j++] = A[i];
@@ -409,21 +615,18 @@ function updateBullets(dt) {
         for (let n = 0; n < nearN; n++) {
           const a = A[NEAR[n]];
           if (a.hp > 0 && a.emerge <= 0 && d2(b.x, b.y, a.x, a.y) < (a.r + 3) * (a.r + 3)) {
-            if (b.pierce) { if (!b.hits.includes(a)) { b.hits.push(a); damageAlien(a, b.dmg, b.vx * 0.3, b.vy * 0.3); } continue; }
+            if (b.pierce) { if (!b.hits.includes(a)) { b.hits.push(a); damageAlien(a, b.dmg, b.vx * 0.3, b.vy * 0.3, false, b.pen); if (b.from === 0) { if (b.hits.length === 1) G.hits++; G.hitMark.t = 0.18; G.hitMark.kill = a.hp <= 0; } } continue; }
             hitA = a; break;
           }
         }
         if (hitA) { dead = true; break; }
-        for (const nst of w.nests) if (!nst.dead && d2(b.x, b.y, nst.x, nst.y) < nst.r * nst.r) {
-          if (b.pierce) { if (!b.hits.includes(nst)) { b.hits.push(nst); damageNest(nst, b.dmg); } continue; }
-          hitN = nst; break;
-        }
-        if (hitN) { dead = true; break; }
+        if (w.tower && !w.tower.dead && d2(b.x, b.y, w.tower.x, w.tower.y) < w.tower.r * w.tower.r) { damageTower(b.dmg * (b.pen >= 2 ? 1 : 0.25)); dead = true; break; }
+        if (b.flame) for (const nst of w.nests) if (!nst.dead) for (const h of nst.holes) if (!h.dead && d2(b.x, b.y, h.x, h.y) < h.r * h.r) damageHole(nst, h, b.dmg * 0.1, true); // bug holes only fear explosives
       } else if (shieldBlocks(b.x, b.y)) {
         dead = true; burst(b.x, b.y, 6, '#9fe8ff', 80, 0.3, 2.5); break;
       } else if (!p.dead && p.dropT <= 0 && d2(b.x, b.y, p.x, p.y) < (p.r + 5) * (p.r + 5)) {
-        hurtPlayer(b.dmg); dead = true;
-        decal(b.x, b.y, 10, 'rgba(140,230,40,.35)', 1);
+        hurtPlayer(b.dmg, false, b.x - b.vx, b.y - b.vy); dead = true;
+        decal(b.x, b.y, 10, 'rgba(240,170,40,.35)', 1);
         break;
       }
     }
@@ -432,9 +635,8 @@ function updateBullets(dt) {
     if (dead) {
       b.on = false;
       if (b.blast) explode(b.x, b.y, b.blast.r, b.blast.dmg, true);
-      else if (hitA) damageAlien(hitA, b.dmg, b.vx, b.vy);
-      else if (hitN) damageNest(hitN, b.dmg);
-      else if (b.from === 1) burst(b.x, b.y, 5, '#a6ff3a', 50, 0.3, 2.5);
+      else if (hitA) { damageAlien(hitA, b.dmg, b.vx, b.vy, false, b.pen); if (b.from === 0) { if (!b.flame) G.hits++; G.hitMark.t = 0.18; G.hitMark.kill = hitA.hp <= 0; } }
+      else if (b.from === 1) burst(b.x, b.y, 5, '#ffb21e', 50, 0.3, 2.5);
     }
   }
 }
@@ -444,57 +646,87 @@ function shieldBlocks(x, y) {
   for (let k = 0; k < G.shields.length; k++) { const sh = G.shields[k]; if (d2(x, y, sh.x, sh.y) < sh.r * sh.r) return true; }
   return false;
 }
-function damageNest(n, dmg, quiet) {
-  if (n.dead) return;
-  n.hp -= dmg; n.flash = 0.08;
-  if (!quiet) burst(n.x + rand(-20, 20), n.y + rand(-20, 20), 3, '#b06ad6', 80, 0.4, 3);
-  if (n.hp <= 0) {
-    n.dead = true;
-    G.booms.push({ x: n.x, y: n.y, r: 110, t: 0, max: 0.7 });
-    burst(n.x, n.y, 40, '#b06ad6', 220, 1, 5);
-    decal(n.x, n.y, 70, 'rgba(60,20,70,.6)', 2);
-    G.shake = Math.max(G.shake, 10);
-    AU.play('bigboom');
-    const left = G.world.nests.filter(x => !x.dead).length;
-    msg(left ? 'Nest destroyed (' + left + ' left)' : 'All nests destroyed', '#d59cff');
-    checkObjectives();
+/* bug holes: only explosions hurt them (flamethrower 10%); a nest is destroyed when all its holes are sealed */
+function damageHole(n, h, dmg, quiet) {
+  if (h.dead || n.dead) return;
+  h.hp -= dmg; h.flash = 0.08;
+  if (!quiet) burst(h.x + rand(-8, 8), h.y + rand(-8, 8), 4, '#5a4028', 80, 0.4, 3);
+  if (h.hp <= 0) killHole(n, h);
+}
+function killHole(n, h) {
+  if (h.dead) return;
+  h.dead = true; h.hp = 0;
+  for (let i = 0; i < 18; i++) { const q = part(h.x + rand(-8, 8), h.y + rand(-8, 8), rand(-45, 45), rand(-45, 45), rand(1, 1.6), rand(2, 3.5), '#5a4028', 0.97); q.kind = 1; q.h = 2; q.vh = rand(300, 540); } // dirt geyser
+  for (let i = 0; i < 6; i++) { const q = part(h.x, h.y, rand(-30, 30), rand(-30, 30), rand(1.5, 2.5), 12, 'rgba(110,84,56,.45)', 0.95, 18); q.kind = 3; }
+  decal(h.x, h.y, 32, '', 4);
+  G.shake = Math.max(G.shake, 5);
+  const left = n.holes.filter(o => !o.dead).length;
+  if (left) { msg('Bug hole sealed (' + left + ' left)', '#d59cff'); AU.play('boom'); return; }
+  n.dead = true;
+  G.booms.push({ x: n.x, y: n.y, r: 110, t: 0, max: 0.7 });
+  const nl = G.world.nests.filter(x => !x.dead).length;
+  msg(nl ? 'Nest destroyed (' + nl + ' left)' : 'All nests destroyed', '#d59cff');
+  bark('nest');
+  AU.play('sting');
+  checkObjectives();
+}
+function damageTower(dmg) {
+  const t = G.world.tower; if (!t || t.dead) return;
+  t.hp -= dmg; t.flash = 0.08;
+  if (t.hp <= 0) {
+    t.dead = true; G.optDone = true;
+    G.booms.push({ x: t.x, y: t.y, r: 120, t: 0, max: 0.8 }); burst(t.x, t.y, 50, '#ff9a3a', 240, 1, 5); decal(t.x, t.y, 60, '', 4);
+    G.carried.c += 4; G.carried.r += 1;
+    msg('Spore tower destroyed: stratagems back online (+4 samples, +1 rare)', '#7dff8a'); AU.play('sting');
   }
+}
+function holeNear(x, y, r) { // nearest living bug hole within r (or null)
+  let best = null, bd = r * r;
+  for (const n of G.world.nests) if (!n.dead) for (const h of n.holes) if (!h.dead) { const dd = d2(x, y, h.x, h.y); if (dd < bd) { bd = dd; best = { n, h }; } }
+  return best;
 }
 
 /* ---------- explosions ---------- */
 function explode(x, y, r, dmg, friendly, quiet) {
-  G.booms.push({ x, y, r, t: 0, max: 0.45 });
-  for (let i = 0; i < 14 + r / 6; i++) {
-    const a = Math.random() * TAU, s = rand(40, 260) * r / 80;
-    part(x, y, Math.cos(a) * s, Math.sin(a) * s, rand(0.25, 0.6), rand(4, 9), i % 3 ? '#ffb347' : '#fff1a8', 0.86);
+  G.booms.push({ x, y, r, t: 0, max: 0.5 });
+  const nfb = r > 70 ? 8 : 5; // rising fireball: white -> yellow -> orange -> dark red (see the particle renderer)
+  for (let i = 0; i < nfb; i++) { const q = part(x + rand(-r, r) * 0.35, y + rand(-r, r) * 0.35, rand(-20, 20), -rand(40, 80), rand(0.45, 0.75), r * rand(0.26, 0.4), '#fff4d6', 0.93, r * 0.45); q.kind = 2; }
+  for (let i = 0; i < 8 + r / 10; i++) { const a = Math.random() * TAU, sp = rand(80, 260) * r / 80; part(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rand(0.3, 0.9), 2.2, i % 3 ? '#ffcf6a' : '#fff1a8', 0.9); } // sparks and embers
+  for (let i = 0, n = Math.min(14, 8 + r / 12); i < n; i++) { // chunks thrown up, bounce once
+    const a = Math.random() * TAU, sp = rand(60, 200) * Math.min(1.6, r / 70);
+    const q = part(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rand(1.2, 1.8), rand(1.6, 2.8), '#2e2824', 0.985); q.kind = 1; q.h = 2; q.vh = rand(160, 360) * Math.min(1.5, r / 70);
   }
-  for (let i = 0; i < 6; i++) part(x + rand(-r, r) * 0.4, y + rand(-r, r) * 0.4, rand(-30, 30), rand(-30, 30), rand(0.8, 1.6), r * 0.25, 'rgba(60,55,50,.45)', 0.95, r * 0.4);
-  for (let i = 0; i < 8; i++) part(x + rand(-r, r) * 0.3, y + rand(-r, r) * 0.3, rand(-40, 40), rand(-40, 40), rand(1.4, 2.6), r * 0.3, 'rgba(48,44,42,.5)', 0.96, r * 0.35); // lingering smoke
-  for (let i = 0; i < 10; i++) { const a = Math.random() * TAU, sp = rand(150, 380) * r / 80; part(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rand(0.4, 0.8), 1.8, '#3a3430', 0.88); } // debris
-  for (let i = 0; i < 8; i++) { const a = Math.random() * TAU, sp = rand(80, 220) * r / 80; part(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rand(0.6, 1.2), 2.4, '#ffcf6a', 0.93); } // embers
+  const big = r >= 70; // smoke column drifting with the wind
+  for (let i = 0; i < (big ? 9 : 5); i++) { const q = part(x + rand(-r, r) * 0.3, y + rand(-r, r) * 0.3, rand(-15, 15), -rand(10, 30), big ? rand(3, 5) : rand(1.5, 2.5), r * 0.25, 'rgba(70,62,56,.42)', 0.97, r * 0.3); q.kind = 3; }
   addLight(x, y, r * 4.5, '255,170,90', 0.45, 1.2);
-  G.flash = Math.max(G.flash || 0, r > 100 ? 0.4 : r > 70 ? 0.18 : 0);
-  decal(x, y, r * 0.75, 'rgba(20,14,10,.45)', 2);
-  G.shake = Math.max(G.shake, r / 9);
+  if (r > 100) { G.flash = Math.max(G.flash || 0, 0.15); AU.muffle(0.6); }
+  decal(x, y, r * 0.9, '', 4); // scorch crater stamp
+  { const pl = G.player, pd = Math.hypot(pl.x - x, pl.y - y); G.shake = Math.max(G.shake, r / 9 * clamp(1.2 - pd / 800, 0.15, 1.2)); } // shake by distance
   if (!quiet) AU.play(r > 75 ? 'bigboom' : 'boom'); else AU.play('boom');
   queryAliens(x, y, r + 30);
   const A = G.aliens;
   for (let n = 0; n < nearN; n++) {
     const a = A[NEAR[n]];
     const d = Math.sqrt(d2(x, y, a.x, a.y));
-    if (d < r + a.r) { const f = 1 - 0.5 * d / (r + a.r); damageAlien(a, dmg * f, (a.x - x) / (d || 1) * 900, (a.y - y) / (d || 1) * 900); }
+    if (d < r + a.r) { const f = 1 - 0.5 * d / (r + a.r); damageAlien(a, dmg * f, (a.x - x) / (d || 1) * 900, (a.y - y) / (d || 1) * 900, false, r < 60 ? 3 : r < 100 ? 4 : 5); } // blast pen 3-5 by size
   }
   for (const nst of G.world.nests) {
-    if (nst.dead) continue;
-    const d = Math.sqrt(d2(x, y, nst.x, nst.y));
-    if (d < r + nst.r) damageNest(nst, dmg * (1 - 0.5 * d / (r + nst.r)) * 0.9);
+    if (nst.dead || d2(x, y, nst.x, nst.y) > (r + 140) ** 2) continue;
+    for (const h of nst.holes) { if (h.dead) continue; const d = Math.sqrt(d2(x, y, h.x, h.y)); if (d < r + h.r) damageHole(nst, h, dmg * (1 - 0.5 * d / (r + h.r))); }
   }
+  const tw = G.world.tower;
+  if (tw && !tw.dead) { const d = Math.sqrt(d2(x, y, tw.x, tw.y)); if (d < r + tw.r) damageTower(dmg * (1 - 0.5 * d / (r + tw.r))); }
   const p = G.player;
   if (friendly !== false && !p.dead) {
     const d = Math.sqrt(d2(x, y, p.x, p.y));
     if (d < r + p.r) {
-      hurtPlayer(dmg * (1 - 0.5 * d / (r + p.r)) * 0.45);
+      const dealt = dmg * (1 - 0.5 * d / (r + p.r)) * 0.45 * (p.diveT > 0 || p.proneT > 0 ? 0.5 : 1); // diving halves blast damage
+      hurtPlayer(dealt, false, x, y);
       p.vx += (p.x - x) / (d || 1) * 300; p.vy += (p.y - y) / (d || 1) * 300;
+      if (dealt >= 15 && !p.dead) { // ragdoll: flung away, spinning
+        p.ragT = 0.6; p.diveT = 0; p.proneT = 0; p.ragAng = p.ang;
+        p.rvx = (p.x - x) / (d || 1) * 520; p.rvy = (p.y - y) / (d || 1) * 520; p.spin = (Math.random() < 0.5 ? -1 : 1) * rand(10.5, 21);
+      }
     }
   }
 }
@@ -508,16 +740,39 @@ function updateEffects(dt) {
     const f = Math.pow(p.drag, dt * 60);
     p.vx *= f; p.vy *= f;
     p.x += p.vx * dt; p.y += p.vy * dt; p.size += p.grow * dt;
+    if (p.kind === 1) { // debris with fake height: falls, bounces once, rests
+      p.vh -= 900 * dt; p.h += p.vh * dt;
+      if (p.h < 0) { if (!p.bounced) { p.h = 0; p.vh = -p.vh * 0.35; p.bounced = true; p.vx *= 0.5; p.vy *= 0.5; } else { p.h = 0; p.vh = 0; p.vx = p.vy = 0; } }
+    } else if (p.kind === 3) { p.x += G.wind.x * dt; p.y += G.wind.y * dt; } // smoke drifts with the wind
   }
+  G.windA += dt * 0.05; G.wind.x = Math.cos(G.windA) * 16; G.wind.y = Math.sin(G.windA) * 7 - 5;
   for (let i = G.booms.length - 1; i >= 0; i--) { const b = G.booms[i]; b.t += dt; if (b.t >= b.max) G.booms.splice(i, 1); }
   // grenades
   for (let i = G.nades.length - 1; i >= 0; i--) {
     const n = G.nades[i];
     n.t += dt;
     if (n.t < n.flight) { const f = n.t / n.flight; n.x = lerp(n.sx, n.tx, f); n.y = lerp(n.sy, n.ty, f); n.h = Math.sin(f * Math.PI) * 40; }
-    else n.h = 0;
+    else {
+      n.h = 0;
+      if (!n.landed) { n.landed = true; const hit = holeNear(n.x, n.y, 30); if (hit) { n.x = hit.h.x; n.y = hit.h.y; n.hole = hit; n.fuse = Math.min(n.fuse, 0.3); } } // it rolls into the hole
+    }
     n.fuse -= dt;
-    if (n.fuse <= 0) { explode(n.x, n.y, 95, 240, true); G.nades.splice(i, 1); }
+    if (n.fuse <= 0) { explode(n.x, n.y, 95, 240, true); if (n.hole) killHole(n.hole.n, n.hole.h); G.nades.splice(i, 1); }
+  }
+  // bile globs and puddles
+  const pl = G.player;
+  for (let i = G.lobs.length - 1; i >= 0; i--) {
+    const l = G.lobs[i]; l.t += dt;
+    if (l.t < l.flight) continue;
+    if (!pl.dead && d2(pl.x, pl.y, l.tx, l.ty) < (60 + pl.r) ** 2) hurtPlayer(28, false, l.tx, l.ty);
+    G.puddles.push({ x: l.tx, y: l.ty, r: 52, life: 4, max: 4 });
+    burst(l.tx, l.ty, 14, '#ffb21e', 140, 0.5, 3); decal(l.tx, l.ty, 40, 'rgba(230,150,20,.4)', 1); AU.play('acid');
+    G.lobs.splice(i, 1);
+  }
+  for (let i = G.puddles.length - 1; i >= 0; i--) {
+    const pu = G.puddles[i]; pu.life -= dt;
+    if (!pl.dead && pl.dropT <= 0 && d2(pl.x, pl.y, pu.x, pu.y) < pu.r * pu.r) hurtPlayer(14 * dt, true);
+    if (pu.life <= 0) G.puddles.splice(i, 1);
   }
   // breaches (dirt bursts where aliens dig out)
   for (let i = G.breaches.length - 1; i >= 0; i--) {

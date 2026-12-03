@@ -1,5 +1,40 @@
 # Changelog
 
+## 2026-12-06
+- New: patrols roam the planet in groups; if one spots you, a bug calls for help in an orange spore plume. Kill it within 3 seconds or the ground cracks open in a bug breach. Breach waves now arrive the same way.
+- Changed: reloading drops the old magazine (rifle carries 2 more mags); the machine gun, rocket launcher and railgun slow you down; weapons kick the camera and bloom the crosshair; barrels smoke after a burst.
+- Changed: Falcon-1 jet strikes (strafing run, cluster bomb, napalm, heavy bomb) have a number of uses instead of cooldowns and rearm together after 45 s once all are spent. Beacons that land on big bugs stick to them.
+- New: some missions have a spore tower that jams stratagems nearby until destroyed; others have a black box to carry to the landing pad. Both are optional and pay out samples.
+- New: samples to collect (common and rare), lost if you die until you recover them, and kept when you extract. Spend them on the briefing screen to unlock stratagems; 8 start unlocked.
+
+## 2026-12-05
+- New: armour: weapons have penetration and bugs have armour. The rifle bounces off armour with sparks, the machine gun and grenade launcher do better, railgun, rockets and big blasts get through. Brutes and chargers are armoured at the front: shoot the glowing sac on their back.
+- New bugs: hunters (fast, leap at you, in packs), chargers (charge in a straight line and get stunned when they hit a rock), bile spewers (lob bile that leaves burning puddles, marked on the ground) and, from mission 4 during extraction, the Bile Titan, a huge armoured boss that sweeps a bile beam.
+- New: dive with C or Ctrl: a quick forward dive that dodges bug attacks for a moment and halves blast damage, then you get up. Big blasts now fling you spinning through the air.
+- New: much richer sound: all audio runs through a compressor; big explosions muffle the world for a moment and low health keeps it dull; rifle and machine gun shots crack and thump; hits on bugs sound wet; orbital shells whistle down before they land; jets scream past from one ear to the other; drop pods whine as they fall and clank on landing; beacons beep faster as the strike gets close; nearby bugs chitter and brutes roar before they charge.
+- New: dynamic music: a low drone that adds a pulsing beat when a big fight starts, and a rising line during extraction.
+- New: short subtitle callouts from your soldier when calling a stratagem, reloading, getting badly hurt, on kill streaks, sealing a nest and calling extraction.
+- Changed: new HUD: the stratagem panel shrinks to icons and slides open while you hold Space, with cooldowns shown as a dark sweep and seconds; a compass strip at the top shows uplinks, nests and extraction with distances; mission name, timer and objective cards sit on the right under the minimap; the weapon panel has a callsign, a 10-segment health bar and stim pips. New condensed font.
+- New: hit markers at the crosshair (white on a hit, red on a kill), and a big tactical map while Tab is held.
+- Changed: the briefing is a war table with a rotating planet, a Liberty Command slogan, an icon-only loadout with tooltips, and hold-to-deploy.
+- Changed: the results screen counts up kills, accuracy, stratagems, reinforcements, samples and time, and awards a gold, silver or bronze medal for a win.
+
+## 2026-12-04
+- New: three biomes: Hive world (ochre ground, bile-glowing cracks, spores), Ash world (grey rock, lava, purple creep) and Frost world (pale ground, ice cracks, snow), each with its own light and colours. The briefing names the biome.
+- Changed: bug nests are now clusters of 3–6 bug holes on dirt mounds with eggs and spore stalks. Only explosives close a hole (the flamethrower a little); a grenade landing next to a hole drops in and seals it. Bugs crawl out of the holes.
+- Changed: the Swarm bugs are ochre with thick plate outlines and bile sacs; dead bugs leave bile and a corpse for 20 s; hits spray bile.
+- Changed: the soldier wears bone armour with black webbing and yellow trim, a navy cape with a yellow border and chevron emblem, an angular helmet with a T-visor and a backpack with an antenna.
+- New: uplinks are concrete pads with a turning satellite dish, console, lights and a generator; press E and type the code to start the upload; a finished uplink sends a data beam up.
+- New: extraction happens at a hexagonal landing pad: call it at the pad terminal, then the Heron dropship sweeps in, lands with landing lights and dust, lowers its ramp, and you board by standing on the ramp.
+- New: wrecked pods, broken sentries, bunkers and a fallen soldier with a flag lie around the map. The red map border is gone: outside is dark and foggy, and staying out for 10 s calls an orbital strike on you.
+- New: stratagem beacons now throw a tall light column to the top of the screen, bounce when they land, show a countdown ring and a filled impact area, and leave a smoke trail in flight; the soldier holds the glowing beacon while aiming. Typing a code flashes its row with a lock sound; a wrong arrow flashes the panel red with a buzz.
+- New: drop pods are dark capsules falling at an angle with a fiery re-entry trail, sparks and a growing shadow, crushing bugs on impact and leaving a crater and the opened pod behind. Reinforcements are marked by a blue beam first, and the soldier climbs out.
+- New: missions open with a fade from black and the ship and planet name before the drop.
+- New: explosions have a white-hot flash, a rising fireball, a fast shockwave ring, bouncing debris, wind-blown smoke columns and scorch craters with radial streaks; camera shake depends on how close you are. Napalm burns with flickering flame tongues and heat shimmer.
+- Fixed: lighting no longer switches itself off after a few seconds. Speed is judged on the median of recent frames, ignores the first seconds after starting or resuming, warns once if it has to reduce lighting, and turns lighting back on if the game speeds up.
+- Changed: getting hit no longer turns the whole screen red: red only shows at the screen edges, red chevrons point at whatever hit you, and at low health the colours fade a little with a heartbeat.
+- Changed: the camera is about 20% closer and pulls out while sprinting, extracting or aiming a stratagem. The soldier is bigger, outlined, has a yellow ring under him and a red laser sight.
+
 ## 2026-12-03
 - Changed: much less text: a one-line objective summary on the briefing screen, short in-game messages, shorter tutorial steps, no hint lines that repeat the tutorial.
 - New: the tutorial's last page shows the three objectives (Upload data, Destroy the hive nests, Extract) big and colour-coded.
