@@ -74,7 +74,13 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; margin: 0 1px; bor
 #tut .tut-t b.b { color: #4fc3ff; } #tut .tut-t b.p { color: #c47aff; } #tut .tut-t b.y { color: #ffd23c; }
 #tut .tut-t .code .ar { fill: #ffd23c; }
 #tut .tut-f { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: #aab4c0; }
-#tut .tut-wait { font-style: italic; }
+#tut.big { width: min(720px, 92vw); bottom: auto; top: 50%; transform: translate(-50%, -50%); padding: 16px 22px 14px; }
+.tut-obj { display: flex; flex-direction: column; gap: 12px; margin: 6px 0 4px; text-align: left; }
+.tut-obj .o { display: grid; grid-template-columns: 46px 1fr; grid-template-rows: auto auto; column-gap: 12px; align-items: center; padding: 8px 12px; border-left: 4px solid var(--oc); background: rgba(255,255,255,.04); }
+.tut-obj .o i { grid-row: span 2; display: flex; align-items: center; justify-content: center; width: 42px; height: 42px; border: 2px solid var(--oc); color: var(--oc); font-style: normal; font-size: 24px; font-weight: 700; }
+.tut-obj .o b { font-size: 30px; letter-spacing: 2px; line-height: 1; color: var(--oc); }
+.tut-obj .o span { font-size: 16px; color: #c8d0da; }
+.tut-obj .o.b { --oc: #4fc3ff; } .tut-obj .o.p { --oc: #c47aff; } .tut-obj .o.y { --oc: #ffd23c; }
 #tut button { padding: 3px 12px; border: 1px solid #4a5462; background: #232830; color: #c8d0da; font: 600 13px Rajdhani, sans-serif; cursor: pointer; }
 #tut button:hover { background: #2e3540; }
 #center { position: absolute; left: 50%; top: 38%; transform: translate(-50%,-50%); font-size: 34px; font-weight: 700; letter-spacing: 4px; color: #ffd23c; }
@@ -89,6 +95,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; margin: 0 1px; bor
 .panel h3 { margin: 18px 0 6px; font-size: 15px; color: #c8d0da; font-weight: 600; }
 .panel p { margin: 8px 0; font-size: 16px; line-height: 1.35; color: #c8d0da; }
 .panel .sub { color: #ffd23c; letter-spacing: 1px; }
+.panel .obj-line { font-size: 18px; letter-spacing: .5px; }
 .panel b.b { color: #4fc3ff; } .panel b.p { color: #c47aff; } .panel b.y { color: #ffd23c; }
 .panel .note { font-size: 13px; color: #8a96a4; }
 button.big { display: block; margin: 14px auto 4px; padding: 10px 40px; border: 0; background: #ffd23c; color: #14171c; font: 700 22px Rajdhani, sans-serif; letter-spacing: 3px; cursor: pointer; text-transform: uppercase; }

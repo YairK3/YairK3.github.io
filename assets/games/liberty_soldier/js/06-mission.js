@@ -7,6 +7,7 @@ function startMission(level) {
   G.booms.length = 0; G.nades.length = 0; G.jets.length = 0; G.breaches.length = 0;
   G.fires.length = 0; G.beams.length = 0; G.lasers.length = 0; G.mines.length = 0; G.shields.length = 0;
   if (!SAVE.loadout) SAVE.loadout = DEFAULT_LOADOUT.slice();
+  G.bonus = {};
   buildActive();
   for (const b of BULLETS) b.on = false;
   for (const p of PARTS) p.life = 0;
@@ -39,7 +40,6 @@ function startMission(level) {
     if (a) { a.emerge = 0; pushOut(a, a.r); }
   }
   AU.play('pod');
-  msg('Mission ' + level + ' on ' + w.name + '. Upload data at 3 terminals and destroy ' + w.nests.length + ' hive nests.', '#ffd23c');
   buildMinimapBase();
 }
 
@@ -63,6 +63,8 @@ function spawnGroup(cx, cy, n, minR, maxR, aggro) {
   }
   return spawned;
 }
+/* fewer and smaller breaches as hive nests die: 1 with all nests alive, 0.3 with none left */
+function hiveFactor() { const n = G.world.nests.length; return n ? 0.3 + 0.7 * nestsLeft() / n : 1; }
 function doneCount() { return G.world.terminals.filter(t => t.done).length; }
 function nestsLeft() { return G.world.nests.filter(n => !n.dead).length; }
 
@@ -70,7 +72,7 @@ function checkObjectives() {
   if (G.phase !== 'obj') return;
   if (doneCount() === G.world.terminals.length && nestsLeft() === 0) {
     G.phase = 'exfil';
-    msg('Objectives complete! Get to the extraction zone and call extraction (hold Space: ' + codeStr('ULDRU') + ')', '#ffd23c');
+    msg('Objectives complete. Go to extraction!', '#ffd23c');
     AU.play('done');
   }
 }
@@ -89,19 +91,20 @@ function updateMission(dt) {
     if (!inside) continue;
     if (!t.active) {
       t.active = true;
-      msg('Uplink ' + t.label + ': uploading. Stay in the circle!', '#4fc3ff');
-      spawnGroup(t.x, t.y, 4 + G.level * 2, 500, 700, true);
+      msg('Uplink ' + t.label + ': uploading…', '#4fc3ff');
+      spawnGroup(t.x, t.y, (4 + G.level * 2) * hiveFactor(), 500, 700, true);
       AU.play('alarm');
     }
     const before = t.progress;
     t.progress = Math.min(1, t.progress + dt / 16);
     if (((before * 20) | 0) !== ((t.progress * 20) | 0)) AU.play('upload');
     t.spawnT -= dt;
-    if (t.spawnT <= 0) { t.spawnT = Math.max(4, 8 - G.level * 0.5) * G.diff.wave; spawnGroup(t.x, t.y, 2 + G.level, 480, 680, true); }
+    if (t.spawnT <= 0) { t.spawnT = Math.max(4, 8 - G.level * 0.5) * G.diff.wave / hiveFactor(); spawnGroup(t.x, t.y, (2 + G.level) * hiveFactor(), 480, 680, true); }
     if (t.progress >= 1) {
       t.done = true;
       const left = w.terminals.length - doneCount();
-      msg(left ? 'Uplink ' + t.label + ' complete. ' + left + ' left.' : 'All uplinks complete!', '#4fc3ff');
+      msg(left ? 'Uplink ' + t.label + ' done' : 'All uplinks done', '#4fc3ff');
+      if (doneCount() < 3) grantBonus('napalm2', 2); else grantBonus('nuke', 1); // uplink rewards
       AU.play('done');
       checkObjectives();
     }
@@ -124,8 +127,8 @@ function updateMission(dt) {
   if (alive && !G.tut) {
     G.waveT -= dt;
     if (G.waveT <= 0) {
-      G.waveT = Math.max(22, 50 - G.level * 3) * rand(0.8, 1.2) * G.diff.wave;
-      const size = 5 + G.level * 2 + doneCount() * 2 + (G.world.nests.length - nestsLeft());
+      G.waveT = Math.max(22, 50 - G.level * 3) * rand(0.8, 1.2) * G.diff.wave / hiveFactor();
+      const size = (5 + G.level * 2 + doneCount() * 2) * hiveFactor();
       if (spawnGroup(p.x, p.y, size, 560, 760, true)) { msg('Hive breach detected!', '#ff8a6a'); AU.play('alarm'); }
     }
   }
@@ -133,11 +136,11 @@ function updateMission(dt) {
   if (G.extractT >= 0) {
     G.extractT -= dt;
     G.extractSpawnT -= dt;
-    if (G.extractSpawnT <= 0) { G.extractSpawnT = Math.max(3.5, 7 - G.level * 0.4) * G.diff.wave; spawnGroup(w.extract.x, w.extract.y, 3 + G.level, 520, 720, true); }
+    if (G.extractSpawnT <= 0) { G.extractSpawnT = Math.max(3.5, 7 - G.level * 0.4) * G.diff.wave / hiveFactor(); spawnGroup(w.extract.x, w.extract.y, (3 + G.level) * hiveFactor(), 520, 720, true); }
     if (G.extractT <= 0) {
       G.extractT = -1;
       G.shuttle = { t: 0, state: 'land', board: 0 };
-      msg('Shuttle is landing. Get in the zone to board!', '#ffd23c');
+      msg('Shuttle landing. Board it!', '#ffd23c');
       AU.play('jet');
     }
   }
@@ -146,7 +149,7 @@ function updateMission(dt) {
     s.t += dt;
     if (s.state === 'land' && s.t > 3) { s.state = 'wait'; s.t = 0; }
     if (s.state === 'wait') {
-      if (inExtractZone()) { s.board += dt; if (s.board >= 2) { s.state = 'leave'; s.t = 0; G.result = 'win'; G.overT = 3; msg('Extracted! Mission complete.', '#7dff8a'); AU.play('done'); } }
+      if (inExtractZone()) { s.board += dt; if (s.board >= 2) { s.state = 'leave'; s.t = 0; G.result = 'win'; G.overT = 3; msg('Extracted!', '#7dff8a'); AU.play('done'); } }
       else s.board = Math.max(0, s.board - dt);
     }
   }
@@ -183,19 +186,22 @@ function tutCallin() { // the stratagem the tutorial teaches: Resupply if picked
   return G.active.find(c => c.id === 'resupply') || G.active.find(c => c.kind !== 'extract');
 }
 const TUT_STEPS = [
-  { text: () => 'Move with <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>.', done: t => t.moved > 220 },
-  { text: () => 'Hold <kbd>Shift</kbd> while moving to sprint. The blue bar under you is your stamina.', done: t => t.sprint > 0.8 },
-  { text: () => 'Aim with the mouse and <b>click</b> to shoot. Take out the three frozen training aliens.', start: t => { t.targets = [tutTarget(210, -1), tutTarget(240, 0), tutTarget(210, 1)].filter(Boolean); },
+  { text: () => 'Move: <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>', done: t => t.moved > 220 },
+  { text: () => 'Sprint: hold <kbd>Shift</kbd>', done: t => t.sprint > 0.8 },
+  { text: () => 'Aim with the mouse, <b>click</b> to shoot the 3 frozen aliens', start: t => { t.targets = [tutTarget(210, -1), tutTarget(240, 0), tutTarget(210, 1)].filter(Boolean); },
     done: t => t.targets.every(a => a.hp <= 0) },
-  { text: () => 'Press <kbd>V</kbd> (or the middle mouse button) to attack with your <b>' + (MELEE[SAVE.melee] || MELEE.knife).name.toLowerCase() + '</b>. Hit the alien next to you.', start: t => { t.targets = [tutTarget(48, 0)].filter(Boolean); },
+  { text: () => 'Melee: <kbd>V</kbd> the alien next to you', start: t => { t.targets = [tutTarget(48, 0)].filter(Boolean); },
     done: t => t.targets.every(a => a.hp <= 0) },
-  { text: () => 'Press <kbd>R</kbd> to reload.', done: t => G.player.reloadT > 0 || t.reloaded },
-  { text: () => 'Press <kbd>G</kbd> to throw a grenade where you aim.', done: t => G.player.nades < t.nades0 },
-  { text: () => { const c = tutCallin(); return 'Stratagems: hold <kbd>Space</kbd> and type <span class="code">' + arrowsHtml(c.code) + '</span> (or WASD) to call <b>' + c.name + '</b>.'; },
+  { text: () => 'Reload: <kbd>R</kbd>', done: t => G.player.reloadT > 0 || t.reloaded },
+  { text: () => 'Grenade: <kbd>G</kbd>', done: t => G.player.nades < t.nades0 },
+  { text: () => { const c = tutCallin(); return 'Stratagem: hold <kbd>Space</kbd>, type <span class="code">' + arrowsHtml(c.code) + '</span> (' + c.name + ')'; },
     done: () => !!G.menu.ready || G.beacons.length > 0 },
-  { text: () => '<b>Click</b> to throw the beacon. Strikes and drop pods hurt you too, so throw them away from yourself.', done: () => G.beacons.length > 0 || G.pods.length > 0 },
-  { text: () => 'Hurt? Press <kbd>F</kbd> to heal with a stim. <kbd>1</kbd> <kbd>2</kbd> or <kbd>Q</kbd> switch weapons once you have a support weapon. <kbd>Esc</kbd> pauses.', info: true },
-  { text: () => 'Your mission: upload data at the 3 <b class="b">uplinks</b> (stand in the blue circle) and destroy the <b class="p">hive nests</b> (purple). Follow the arrows at the screen edge. Then reach <b class="y">extraction</b> and call the shuttle.', info: true },
+  { text: () => '<b>Click</b> to throw the beacon. Strikes hurt you too!', done: () => G.beacons.length > 0 || G.pods.length > 0 },
+  { text: () => 'Heal: <kbd>F</kbd> &nbsp;·&nbsp; Switch weapon: <kbd>Q</kbd> &nbsp;·&nbsp; Pause: <kbd>Esc</kbd>', info: true },
+  { big: true, info: true, text: () => '<div class="tut-obj">' +
+      '<div class="o b"><i>1</i><b>UPLOAD DATA</b><span>Stand in the 3 blue uplink circles. Each one gives a bonus stratagem.</span></div>' +
+      '<div class="o p"><i>2</i><b>DESTROY THE HIVE NESTS</b><span>The purple domes. Every nest you destroy weakens the swarm.</span></div>' +
+      '<div class="o y"><i>3</i><b>EXTRACT</b><span>Call the shuttle in the yellow zone and survive until it lands.</span></div></div>' },
 ];
 function startTutorial() {
   const p = G.player;
@@ -209,7 +215,7 @@ function endTutorial(skipped) {
   G.cd = {}; // practice stratagem is ready again
   G.tut = null;
   SAVE.tutDone = true; saveGame();
-  msg(skipped ? 'Tutorial skipped.' : 'Tutorial complete. Good luck, soldier!', '#7dff8a');
+  if (!skipped) msg('Tutorial complete', '#7dff8a');
   if (!skipped) AU.play('done');
 }
 function updateTutorial(dt) {

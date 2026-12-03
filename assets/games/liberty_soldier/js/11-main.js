@@ -74,7 +74,8 @@ function frame(now) {
   G.shake = Math.max(0, G.shake - dt * 30);
   draw(dt);
   // auto quality: drop resolution if frames are slow, raise it back when fast
-  if (dt > 0.024) { slowT += dt; fastT = 0; } else { fastT += dt; slowT = Math.max(0, slowT - dt * 0.5); }
+  if (G.state !== 'play' || document.hidden) { /* only judge speed during real play */ }
+  else if (dt > 0.024) { slowT += dt; fastT = 0; } else { fastT += dt; slowT = Math.max(0, slowT - dt * 0.5); }
   if (slowT > 2 && QUALITY > 0.5) { QUALITY = Math.max(0.5, QUALITY - 0.25); slowT = 0; resize(); }
   else if (slowT > 3 && QUALITY <= 0.5 && fxOn()) { FX.autoLow = true; slowT = 0; } // last resort: drop lighting and post effects
   if (fastT > 8 && QUALITY < 1) { QUALITY = Math.min(1, QUALITY + 0.25); fastT = 0; resize(); }

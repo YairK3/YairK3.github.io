@@ -12,17 +12,17 @@ const WEAPONS = {
 
 /* Stratagems. Pick up to 5 on the briefing screen; extraction is always added. No code may be a prefix of another. */
 const CALLINS = [
-  { id: 'strafe', name: 'Strafing Run', code: 'URR', cd: 15, delay: 1.0, kind: 'strafe', icon: 'strafe', cat: 'strike', tint: '#ff5a3c', desc: 'A jet strafes a line across your throw.' },
-  { id: 'precision', name: 'Precision Strike', code: 'RRU', cd: 25, delay: 2.2, kind: 'precision', icon: 'precision', cat: 'strike', tint: '#ff5a3c', desc: 'One heavy orbital shell. Kills brutes and nests.' },
-  { id: 'cluster', name: 'Cluster Bomb', code: 'URDDR', cd: 30, delay: 1.4, kind: 'cluster', icon: 'cluster', cat: 'strike', tint: '#ff5a3c', desc: 'Scatters bomblets over a wide area.' },
-  { id: 'napalm', name: 'Napalm Strike', code: 'URDU', cd: 35, delay: 1.2, kind: 'napalm', icon: 'napalm', cat: 'strike', tint: '#ff5a3c', desc: 'Firebombs a line; the ground burns for 8 s.' },
-  { id: 'heavy', name: 'Heavy Bomb', code: 'URDLD', cd: 45, delay: 1.2, kind: 'heavy', icon: 'heavy', cat: 'strike', tint: '#ff5a3c', desc: 'One huge bomb. Stand well back.' },
-  { id: 'barrage', name: 'Orbital Barrage', code: 'RDLUU', cd: 70, delay: 2.5, kind: 'barrage', icon: 'barrage', cat: 'strike', tint: '#ff5a3c', desc: 'Shells rain on a big area for 6 s.' },
-  { id: 'laser', name: 'Orbital Laser', code: 'RDURD', cd: 110, delay: 2.0, kind: 'laser', icon: 'laser', cat: 'strike', tint: '#ff5a3c', desc: 'A beam that hunts nearby aliens for 8 s.' },
-  { id: 'stun', name: 'Stun Field', code: 'RUDLR', cd: 50, delay: 1.2, kind: 'stun', icon: 'stun', cat: 'strike', tint: '#9fe8ff', desc: 'Freezes every alien in the area for 6 s.' },
+  { id: 'strafe', name: 'Strafing Run', code: 'URR', cd: 15, delay: 0.35, kind: 'strafe', icon: 'strafe', cat: 'strike', tint: '#ff5a3c', desc: 'A jet strafes a line across your throw.' },
+  { id: 'precision', name: 'Precision Strike', code: 'RRU', cd: 25, delay: 0.8, kind: 'precision', icon: 'precision', cat: 'strike', tint: '#ff5a3c', desc: 'One heavy orbital shell. Kills brutes and nests.' },
+  { id: 'cluster', name: 'Cluster Bomb', code: 'URDDR', cd: 30, delay: 0.5, kind: 'cluster', icon: 'cluster', cat: 'strike', tint: '#ff5a3c', desc: 'Scatters bomblets over a wide area.' },
+  { id: 'napalm', name: 'Napalm Strike', code: 'URDU', cd: 35, delay: 0.4, kind: 'napalm', icon: 'napalm', cat: 'strike', tint: '#ff5a3c', desc: 'Firebombs a line; the ground burns for 8 s.' },
+  { id: 'heavy', name: 'Heavy Bomb', code: 'URDLD', cd: 45, delay: 0.5, kind: 'heavy', icon: 'heavy', cat: 'strike', tint: '#ff5a3c', desc: 'One huge bomb. Stand well back.' },
+  { id: 'barrage', name: 'Orbital Barrage', code: 'RDLUU', cd: 70, delay: 1.0, kind: 'barrage', icon: 'barrage', cat: 'strike', tint: '#ff5a3c', desc: 'Shells rain on a big area for 6 s.' },
+  { id: 'laser', name: 'Orbital Laser', code: 'RDURD', cd: 110, delay: 0.8, kind: 'laser', icon: 'laser', cat: 'strike', tint: '#ff5a3c', desc: 'A beam that hunts nearby aliens for 8 s.' },
+  { id: 'stun', name: 'Stun Field', code: 'RUDLR', cd: 50, delay: 0.4, kind: 'stun', icon: 'stun', cat: 'strike', tint: '#9fe8ff', desc: 'Freezes every alien in the area for 6 s.' },
   { id: 'sentry', name: 'Sentry Turret', code: 'DURRU', cd: 75, delay: 1.2, kind: 'pod', pod: 'sentry', icon: 'sentry', cat: 'defense', tint: '#7dd65a', desc: 'Automatic machine gun for 45 s.' },
   { id: 'mortar', name: 'Mortar Sentry', code: 'DURRR', cd: 90, delay: 1.2, kind: 'pod', pod: 'mortar', icon: 'mortar', cat: 'defense', tint: '#7dd65a', desc: 'Shells distant aliens for 60 s. Friendly fire!' },
-  { id: 'mines', name: 'Minefield', code: 'DLUR', cd: 60, delay: 1.0, kind: 'mines', icon: 'mines', cat: 'defense', tint: '#7dd65a', desc: '14 mines. They go off under you too.' },
+  { id: 'mines', name: 'Minefield', code: 'DLUR', cd: 60, delay: 0.6, kind: 'mines', icon: 'mines', cat: 'defense', tint: '#7dd65a', desc: '14 mines. They go off under you too.' },
   { id: 'shield', name: 'Shield Dome', code: 'DULRR', cd: 80, delay: 1.0, kind: 'pod', pod: 'shield', icon: 'shield', cat: 'defense', tint: '#7dd65a', desc: 'Aliens and acid cannot pass it for 20 s.' },
   { id: 'mg', name: 'Machine Gun', code: 'DLDUR', cd: 120, delay: 1.5, kind: 'pod', pod: 'mg', icon: 'mg', cat: 'weapon', tint: '#4fc3ff', desc: '100-round belt, high fire rate.' },
   { id: 'rocket', name: 'Rocket Launcher', code: 'DLRRL', cd: 120, delay: 1.5, kind: 'pod', pod: 'rocket', icon: 'rocket', cat: 'weapon', tint: '#4fc3ff', desc: 'Big blasts for brutes and nests.' },
@@ -30,6 +30,9 @@ const CALLINS = [
   { id: 'rail', name: 'Railgun', code: 'DRDULR', cd: 110, delay: 1.5, kind: 'pod', pod: 'rail', icon: 'rail', cat: 'weapon', tint: '#4fc3ff', desc: 'Pierces every alien in a line.' },
   { id: 'gl', name: 'Grenade Launcher', code: 'DLULD', cd: 110, delay: 1.5, kind: 'pod', pod: 'gl', icon: 'gl', cat: 'weapon', tint: '#4fc3ff', desc: 'Explosive rounds, 8 per magazine.' },
   { id: 'resupply', name: 'Resupply', code: 'DDRU', cd: 80, delay: 1.5, kind: 'pod', pod: 'supply', icon: 'supply', cat: 'supply', tint: '#e0c84a', desc: 'Refills ammo, grenades and stims.' },
+  /* uplink rewards: not in the loadout picker, limited uses (G.bonus[id]) */
+  { id: 'napalm2', name: 'Napalm Barrage', code: 'LRLRD', cd: 4, delay: 0.4, kind: 'napalm2', icon: 'napalm', cat: 'bonus', tint: '#ff9a1e', bonus: true, desc: 'Uplink reward. Carpets a wide area in fire.' },
+  { id: 'nuke', name: 'Tactical Nuke', code: 'UUDDRL', cd: 4, delay: 2.5, kind: 'nuke', icon: 'nuke', cat: 'bonus', tint: '#ff9a1e', bonus: true, desc: 'Uplink reward. Wipes out everything in a huge radius, nests included.' },
   { id: 'extract', name: 'Call Extraction', code: 'ULDRU', cd: 0, delay: 0, kind: 'extract', icon: 'extract', cat: 'extract', tint: '#ffd23c', desc: 'Always available once objectives are done.' },
 ];
 const DEFAULT_LOADOUT = ['strafe', 'barrage', 'sentry', 'mg', 'resupply'];

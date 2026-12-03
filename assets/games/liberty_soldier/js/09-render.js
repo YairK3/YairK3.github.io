@@ -271,7 +271,7 @@ function draw(dt) {
   const hi = fxOn();
   if (hi) { renderLighting(w, sx, sy, vis, dt); compositeLighting(); drawAtmosphere(sx, sy, dt); }
   else for (const l of LIGHTS) if (l.life > 0) l.life -= dt;
-  if (G.flash > 0) { ctx.fillStyle = 'rgba(255,238,215,' + Math.min(0.45, G.flash) + ')'; ctx.fillRect(0, 0, VW, VH); G.flash = Math.max(0, G.flash - dt * 2.2); }
+  if (G.flash > 0) { ctx.fillStyle = 'rgba(255,238,215,' + Math.min(0.9, G.flash) + ')'; ctx.fillRect(0, 0, VW, VH); G.flash = Math.max(0, G.flash - dt * 2.2); }
 
   // screen space overlays
   if (p.hurtT > 0 || (p.hp < 35 && !p.dead)) {
@@ -310,7 +310,7 @@ function bar(x, y, w, f, col) {
   ctx.fillStyle = col; ctx.fillRect(x - w / 2, y, w * clamp(f, 0, 1), 4);
 }
 
-const BEACON_RADIUS = { barrage: 190, cluster: 140, precision: 75, heavy: 150, laser: 60, stun: 180, mines: 140, shield: 115 };
+const BEACON_RADIUS = { nuke: 330, napalm2: 170, barrage: 190, cluster: 140, precision: 75, heavy: 150, laser: 60, stun: 180, mines: 140, shield: 115 };
 
 function drawPlayer(p) {
   if (p.dropT > 0) { // falling pod

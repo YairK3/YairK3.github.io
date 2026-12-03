@@ -9,12 +9,21 @@ CALLINS.forEach(a => CALLINS.forEach(b => { if (a !== b && b.code.startsWith(a.c
 /* the loadout picked on the briefing screen, plus extraction (always available once objectives are done) */
 function cleanLoadout(list) {
   const out = [];
-  for (const id of list || []) if (CALLIN_BY_ID[id] && CALLIN_BY_ID[id].kind !== 'extract' && !out.includes(id) && out.length < MAX_LOADOUT) out.push(id);
+  for (const id of list || []) if (CALLIN_BY_ID[id] && CALLIN_BY_ID[id].kind !== 'extract' && !CALLIN_BY_ID[id].bonus && !out.includes(id) && out.length < MAX_LOADOUT) out.push(id);
   return out;
 }
 function buildActive() {
   SAVE.loadout = cleanLoadout(SAVE.loadout);
-  G.active = SAVE.loadout.map(id => CALLIN_BY_ID[id]).concat([CALLIN_BY_ID.extract]);
+  const bonus = ['napalm2', 'nuke'].filter(id => (G.bonus[id] || 0) > 0).map(id => CALLIN_BY_ID[id]);
+  G.active = SAVE.loadout.map(id => CALLIN_BY_ID[id]).concat(bonus, [CALLIN_BY_ID.extract]);
+}
+/* uplink rewards */
+function grantBonus(id, n) {
+  G.bonus[id] = (G.bonus[id] || 0) + n;
+  buildActive();
+  const c = CALLIN_BY_ID[id];
+  msg('Bonus: ' + c.name + ' ×' + n, '#ff9a1e');
+  AU.play('pickup');
 }
 
 function inExtractZone() {
@@ -24,6 +33,7 @@ function inExtractZone() {
 function callinVisible(c) { return c.kind !== 'extract' || G.phase === 'exfil'; }
 function callinReady(c) {
   if (c.kind === 'extract') return G.phase === 'exfil' && G.extractT < 0 && !G.shuttle && inExtractZone();
+  if (c.bonus && !((G.bonus[c.id] || 0) > 0)) return false;
   return (G.cd[c.id] || 0) <= 0;
 }
 function openMenu() {
@@ -32,7 +42,7 @@ function openMenu() {
   CM.open = true; CM.input = '';
 }
 function closeMenu() { CM.open = false; CM.input = ''; }
-function cancelReady() { if (CM.ready) { CM.ready = null; msg('Stratagem cancelled'); } }
+function cancelReady() { CM.ready = null; }
 
 function menuArrow(dir) {
   if (!CM.open || CM.ready) return;
@@ -44,7 +54,7 @@ function menuArrow(dir) {
   }
   if (!any) {
     CM.input = ''; CM.err = 0.35; AU.play('err');
-    if (G.phase === 'exfil' && CALLIN_BY_ID.extract.code.startsWith(inp) && !inExtractZone()) msg('Extraction must be called from inside the extraction zone', '#ffd23c');
+    if (G.phase === 'exfil' && CALLIN_BY_ID.extract.code.startsWith(inp) && !inExtractZone()) msg('Call extraction inside the zone', '#ffd23c');
     return;
   }
   CM.input = inp; AU.play('beep', inp.length);
@@ -61,9 +71,11 @@ function throwBeacon() {
   if (!c || p.dead) return;
   const t = aimPoint(380);
   const dist = Math.hypot(t.x - p.x, t.y - p.y);
-  G.beacons.push({ c, x: p.x, y: p.y, sx: p.x, sy: p.y, tx: t.x, ty: t.y, h: 0, t: 0, flight: 0.3 + dist / 800, landed: false, timer: c.delay, ang: Math.atan2(t.y - p.y, t.x - p.x) });
+  G.beacons.push({ c, x: p.x, y: p.y, sx: p.x, sy: p.y, tx: t.x, ty: t.y, h: 0, t: 0, flight: 0.2 + dist / 1400, landed: false, timer: c.delay, ang: Math.atan2(t.y - p.y, t.x - p.x) });
   G.cd[c.id] = c.cd * G.diff.cd;
   CM.ready = null;
+  if (c.bonus) { G.bonus[c.id]--; buildActive(); }
+  if (c.kind === 'nuke') { msg('NUKE INBOUND. Get clear!', '#ff5a3c'); AU.play('alarm'); }
   p.fireT = 0.3;
   AU.play('throw');
 }
@@ -115,8 +127,8 @@ function crossLine(b, n, len, fn) {
 function triggerCallin(b) {
   const c = b.c, x = b.x, y = b.y;
   if (c.kind === 'strafe') {
-    const a = crossLine(b, 10, 440, (px, py, i) => G.strikes.push({ x: px + rand(-12, 12), y: py + rand(-12, 12), r: 52, dmg: 150, t: 0.35 + i * 0.06, warn: false }));
-    G.jets.push({ x, y, ang: a, t: 0, max: 1.6 });
+    const a = crossLine(b, 10, 440, (px, py, i) => G.strikes.push({ x: px + rand(-12, 12), y: py + rand(-12, 12), r: 52, dmg: 150, t: 0.12 + i * 0.035, warn: false }));
+    G.jets.push({ x, y, ang: a, t: 0, max: 0.9 });
     AU.play('jet');
   } else if (c.kind === 'precision') {
     G.strikes.push({ x, y, r: 75, dmg: 1100, t: 0.05, warn: false });
@@ -124,24 +136,39 @@ function triggerCallin(b) {
   } else if (c.kind === 'cluster') {
     for (let i = 0; i < 16; i++) {
       const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * 140;
-      G.strikes.push({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, r: 46, dmg: 120, t: 0.5 + Math.random() * 0.7, warn: false });
+      G.strikes.push({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, r: 46, dmg: 120, t: 0.2 + Math.random() * 0.35, warn: false });
     }
-    G.jets.push({ x, y, ang: b.ang + Math.PI / 2, t: 0, max: 1.6 });
+    G.jets.push({ x, y, ang: b.ang + Math.PI / 2, t: 0, max: 0.9 });
     AU.play('jet');
   } else if (c.kind === 'napalm') {
-    const a = crossLine(b, 7, 320, (px, py, i) => G.strikes.push({ x: px, y: py, r: 45, dmg: 70, t: 0.4 + i * 0.07, warn: false, fire: 50 }));
-    G.jets.push({ x, y, ang: a, t: 0, max: 1.6 });
+    const a = crossLine(b, 7, 320, (px, py, i) => G.strikes.push({ x: px, y: py, r: 45, dmg: 70, t: 0.12 + i * 0.04, warn: false, fire: 50 }));
+    G.jets.push({ x, y, ang: a, t: 0, max: 0.9 });
     AU.play('jet');
   } else if (c.kind === 'heavy') {
-    G.strikes.push({ x, y, r: 150, dmg: 950, t: 0.8, warn: true });
-    G.jets.push({ x, y, ang: b.ang + Math.PI / 2, t: 0, max: 1.6 });
+    G.strikes.push({ x, y, r: 150, dmg: 950, t: 0.4, warn: true });
+    G.jets.push({ x, y, ang: b.ang + Math.PI / 2, t: 0, max: 0.9 });
     AU.play('jet');
+  } else if (c.kind === 'napalm2') { // a 4x3 carpet of firebombs from two jets
+    const ca = Math.cos(b.ang), sa = Math.sin(b.ang);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
+      const u = (i - 1.5) * 85, v = (j - 1) * 85;
+      G.strikes.push({ x: x + ca * u - sa * v + rand(-15, 15), y: y + sa * u + ca * v + rand(-15, 15), r: 48, dmg: 90, t: 0.12 + (i + j) * 0.05, warn: false, fire: 58 });
+    }
+    G.jets.push({ x: x - sa * 60, y: y + ca * 60, ang: b.ang + Math.PI / 2, t: 0, max: 0.9 }, { x: x + sa * 60, y: y - ca * 60, ang: b.ang + Math.PI / 2, t: 0.1, max: 1.0 });
+    AU.play('jet');
+  } else if (c.kind === 'nuke') {
+    explode(x, y, 330, 4000, true);
+    G.booms.push({ x, y, r: 600, t: 0, max: 1.4 }, { x, y, r: 380, t: 0, max: 1.0, color: '255,250,230' });
+    for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, d = 120 + Math.random() * 190; G.fires.push({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, r: 60, life: 10, max: 10 }); }
+    for (let i = 0; i < 30; i++) { const a = Math.random() * TAU, sp = rand(40, 160); part(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rand(2, 4), rand(40, 80), 'rgba(55,48,44,.5)', 0.97, 60); }
+    addLight(x, y, 2200, '255,210,160', 1.2, 1.5);
+    G.flash = 0.9; G.shake = 32;
   } else if (c.kind === 'barrage') {
     for (let i = 0; i < 14; i++) {
       const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * 190;
-      G.strikes.push({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, r: 85, dmg: 320, t: 0.8 + i * 0.38 + Math.random() * 0.2, warn: true });
+      G.strikes.push({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, r: 85, dmg: 320, t: 0.35 + i * 0.3 + Math.random() * 0.15, warn: true });
     }
-    msg('Orbital barrage incoming. Stay clear!', '#ff8a6a');
+    msg('Barrage incoming!', '#ff8a6a');
     AU.play('alarm');
   } else if (c.kind === 'laser') {
     G.lasers.push({ x, y, life: 8, target: null, retarget: 0 });
@@ -201,7 +228,7 @@ function updatePods(dt) {
       p.weapons[0].mags = WEAPONS.rifle.maxMags;
       if (p.weapons[1]) p.weapons[1].mags = p.weapons[1].def.maxMags;
       p.nades = 4; p.stims = 4;
-      msg('Resupplied: ammo, grenades, stims', '#7dff8a');
+      msg('Resupplied', '#7dff8a');
       AU.play('pickup');
     } else if (pod.kind === 'weapon' && !p.weapons[1]) {
       pickUpWeapon(pod, i);
@@ -329,6 +356,6 @@ function updateAreaEffects(dt) {
 /* ---------- extraction ---------- */
 function startExtraction() {
   G.extractT = 60; G.extractSpawnT = 3;
-  msg('Extraction inbound in 60 seconds. Hold the zone!', '#ffd23c');
+  msg('Extraction in 60 s. Hold the zone!', '#ffd23c');
   AU.play('alarm');
 }

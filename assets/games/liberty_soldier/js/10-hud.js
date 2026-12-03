@@ -45,9 +45,10 @@ const ICON = {
   flame: '<path d="M1.5 9.5h11V13h-11zM12.5 10h3v2.5h-3zM4 13h3.5l-1 5H4z"/><path d="M16 11.2c3-4 6-2 6.5-.5-1.5-.5-2.5.3-2.5 1.5 1.5 0 2.5 1.5 2 3-1-1.5-3-1.5-6-4z"/><circle cx="5" cy="7" r="2.5"/>',
   rail: '<path d="M1 10h17v3H1zM18 10.8h5v1.4h-5zM4 13h3.5l-1 5H4zM6 8h8v2H6z"/>',
   gl: '<path d="M2 9h11v5H2zM13 10h6v3h-6zM4 14h3.5l-1 5H4z"/><circle cx="21" cy="11.5" r="2.4"/>',
+  nuke: '<circle cx="12" cy="12" r="2.6"/><path d="M12 1.5a10.5 10.5 0 0 1 9.1 5.25L14.6 10.5A3 3 0 0 0 12 9zM2.9 6.75A10.5 10.5 0 0 1 12 1.5V9a3 3 0 0 0-2.6 1.5zM12 22.5a10.5 10.5 0 0 1-9.1-5.25l6.5-3.75A3 3 0 0 0 12 15z" transform="rotate(30 12 12)"/>',
   reinforce: '<path d="M3 16.5a8.5 8.5 0 0 1 17 0v2H3zM7 19.5h9v2.5H7z"/><path d="M18.2 1h2.2v3.2h3.1v2.2h-3.1v3.2h-2.2V6.4h-3.1V4.2h3.1z"/>',
 };
-const CAT = { strike: ['#c33a2c', 'rgba(120,24,18,.85)'], weapon: ['#3c8fd6', 'rgba(16,52,86,.85)'], defense: ['#5b9c3a', 'rgba(30,62,20,.85)'], supply: ['#b9a43c', 'rgba(70,62,18,.85)'], extract: ['#ffd23c', 'rgba(90,72,10,.85)'] };
+const CAT = { strike: ['#c33a2c', 'rgba(120,24,18,.85)'], weapon: ['#3c8fd6', 'rgba(16,52,86,.85)'], defense: ['#5b9c3a', 'rgba(30,62,20,.85)'], supply: ['#b9a43c', 'rgba(70,62,18,.85)'], extract: ['#ffd23c', 'rgba(90,72,10,.85)'], bonus: ['#ff9a1e', 'rgba(110,45,0,.9)'] };
 function iconBox(id, cat, badge) {
   const c = CAT[cat];
   return '<div class="ib" style="--c:' + c[0] + ';--cb:' + c[1] + '"><svg viewBox="0 0 24 24">' + ICON[id] + '</svg>' + (badge != null ? '<b class="badge">' + badge + '</b>' : '') + '</div>';
@@ -85,9 +86,9 @@ function updateHUD(dt) {
   // tutorial box
   if (G.tut) {
     const st = TUT_STEPS[G.tut.i];
-    HUD.set('tut', 'html', '<div class="tut-h">TUTORIAL ' + (G.tut.i + 1) + '/' + TUT_STEPS.length + '</div><div class="tut-t">' + st.text() + '</div><div class="tut-f">' + (st.info ? 'Press <kbd>Enter</kbd> to continue' : '<span class="tut-wait">Do it to continue</span>') + '<button id="tutSkip">Skip tutorial</button></div>');
+    HUD.set('tut', 'html', '<div class="tut-h">TUTORIAL ' + (G.tut.i + 1) + '/' + TUT_STEPS.length + '</div><div class="tut-t">' + st.text() + '</div><div class="tut-f">' + (st.info ? '<kbd>Enter</kbd> to continue' : '<span></span>') + '<button id="tutSkip">Skip</button></div>');
   }
-  HUD.set('tut', 'cls', G.tut ? '' : 'hidden');
+  HUD.set('tut', 'cls', !G.tut ? 'hidden' : TUT_STEPS[G.tut.i].big ? 'big' : '');
 
   // objectives
   const done = doneCount(), nl = nestsLeft();
@@ -129,12 +130,12 @@ function updateHUD(dt) {
       else if (!rdy && c.kind === 'extract') sq = '<span class="cdt">Enter the extraction zone</span>';
       else sq = arrowsHtml(c.code, match ? CM.input : '', false);
       const cls = (rdy ? '' : ' cd') + ((typing && !match) || (CM.ready && !isReady) ? ' off' : '') + (match ? ' on' : '') + (isReady ? ' rdy' : '');
-      h += '<div class="ci' + cls + '">' + iconBox(c.icon, c.cat) + '<div class="tx"><div class="nm">' + c.name + '</div><div class="sq">' + sq + '</div></div></div>';
+      h += '<div class="ci' + cls + '">' + iconBox(c.icon, c.cat, c.bonus ? G.bonus[c.id] : null) + '<div class="tx"><div class="nm">' + c.name + '</div><div class="sq">' + sq + '</div></div></div>';
     }
     HUD.set('callins', 'html', h);
     HUD.set('strat', 'cls', (CM.open ? 'open' : '') + (CM.err > 0 ? ' err' : ''));
   }
-  HUD.set('callHint', 'html', CM.open ? 'Enter code: <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> or <kbd>WASD</kbd>' : 'Hold <kbd>Space</kbd> to call a stratagem');
+  HUD.set('callHint', 'html', CM.open ? '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> / <kbd>WASD</kbd>' : '');
   // center banner
   let c = '';
   if (p.dead && G.result == null) c = 'REINFORCING IN ' + Math.max(0, Math.ceil(p.respawnT));
@@ -171,7 +172,7 @@ function loadoutHtml() {
     }
     h += '</div>';
   }
-  return h + '<p class="note">Call Extraction is always added once the objectives are done.</p>';
+  return h;
 }
 function bindLoadout() {
   const box = $('loadout');
@@ -198,11 +199,10 @@ function showStart() {
   showScreen(
     '<h1>LIBERTY <span>SOLDIER</span></h1>' +
     '<p class="sub">Mission ' + SAVE.level + ' · Planet <b>' + w.name + '</b>' + (SAVE.wins ? ' · ' + SAVE.wins + ' missions won' : '') + '</p>' +
-    '<p>Drop onto an alien-infested planet. <b class="b">Upload data at 3 uplinks</b>, <b class="p">destroy ' + w.nests.length + ' hive nests</b>, then reach <b class="y">extraction</b>, call in the shuttle and survive until it lands.</p>' +
+    '<p class="obj-line"><b class="b">Upload 3 uplinks</b> · <b class="p">Destroy ' + w.nests.length + ' nests</b> · <b class="y">Extract</b></p>' +
     setupHtml() +
     '<div id="loadout"></div>' +
     '<button class="big" id="playBtn">Deploy</button>' +
-    '<p class="note">In the mission: hold <kbd>Space</kbd>, type the arrows, then click to throw the beacon. Your own strikes and drop pods hurt you too.</p>' +
     controlsHtml()
   , 'wide');
   bindLoadout();
@@ -218,7 +218,7 @@ function setupHtml() {
     '<div class="ticks">' + DIFFS.map(d => '<span>' + d.name + '</span>').join('') + '</div><small id="diffDesc"></small></div>' +
     '<div class="set"><div class="set-h">Melee <kbd>V</kbd></div><span class="seg" id="meleeSeg">' +
     Object.keys(MELEE).map(k => '<button data-melee="' + k + '">' + MELEE[k].name + '</button>').join('') + '</span><small id="meleeDesc"></small></div>' +
-    '<div class="set"><label class="chk"><input type="checkbox" id="tutChk"' + (G.wantTut ? ' checked' : '') + '> Play the tutorial</label><small>Learn the controls step by step at the start of the mission. No aliens attack until it is done.</small></div>' +
+    '<div class="set"><label class="chk"><input type="checkbox" id="tutChk"' + (G.wantTut ? ' checked' : '') + '> Play the tutorial</label></div>' +
     '</div>';
 }
 function bindSetup() {
@@ -253,7 +253,7 @@ function pauseGame() {
     '<button class="big" id="resumeBtn">Resume</button>' +
     '<div class="row">Sound <span class="seg"><button id="sOn" class="' + (SAVE.sound ? 'on' : '') + '">On</button><button id="sOff" class="' + (SAVE.sound ? '' : 'on') + '">Off</button></span></div>' +
     '<div class="row">Graphics <span class="seg"><button id="gHi" class="' + (SAVE.gfx !== 'low' ? 'on' : '') + '">High</button><button id="gLo" class="' + (SAVE.gfx === 'low' ? 'on' : '') + '">Low</button></span></div>' +
-    (FX.autoLow && SAVE.gfx !== 'low' ? '<p class="note">Lighting was switched off automatically because the game ran slowly. Choose High to turn it back on.</p>' : '') +
+    (FX.autoLow && SAVE.gfx !== 'low' ? '<p class="note">Lighting was turned off because the game ran slowly.</p>' : '') +
     '<button class="big alt" id="quitBtn">Abandon mission</button>' +
     '<h3>Your stratagems</h3>' + codesTable(G.active) + controlsHtml()
   );
@@ -270,10 +270,8 @@ function showResult(win) {
   G.state = 'over'; input.active = false; clearKeys();
   showScreen(
     '<h2 class="' + (win ? 'win' : 'lose') + '">' + (win ? 'MISSION COMPLETE' : 'MISSION FAILED') + '</h2>' +
-    '<p>' + (win ? 'You extracted from ' + G.world.name + '. The next planet will fight harder.' : 'Your squad was overrun on ' + G.world.name + '.') + '</p>' +
     '<div class="stats"><div><b>' + G.kills + '</b>kills</div><div><b>' + fmtTime(G.time) + '</b>time</div><div><b>' + G.deaths + '</b>deaths</div><div><b>' + doneCount() + '/3</b>uplinks</div><div><b>' + (G.world.nests.length - nestsLeft()) + '/' + G.world.nests.length + '</b>nests</div></div>' +
     '<button class="big" id="againBtn">' + (win ? 'Next mission (' + SAVE.level + ')' : 'Retry mission') + '</button>' +
-    '<p class="note">You can change your stratagems on the briefing screen.</p>' +
     '<p class="note">Total: ' + SAVE.wins + ' missions won · ' + SAVE.kills + ' aliens killed</p>'
   );
   $('againBtn').onclick = () => { startMission(SAVE.level); G.started = false; $('hud').classList.add('hidden'); showStart(); };

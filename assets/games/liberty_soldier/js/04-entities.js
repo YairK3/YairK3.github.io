@@ -6,7 +6,7 @@ const G = {
   fires: [], beams: [], lasers: [], mines: [], shields: [], active: [],
   shake: 0, cam: { x: 0, y: 0 }, kills: 0, deaths: 0, lives: 5, maxLives: 5,
   phase: 'obj', waveT: 45, extractT: -1, extractSpawnT: 0, shuttle: null, overT: -1, result: null,
-  cd: {}, menu: { open: false, input: '', ready: null, err: 0 }, maxAliens: 80, diff: DIFFS[1], tut: null,
+  cd: {}, menu: { open: false, input: '', ready: null, err: 0 }, maxAliens: 80, diff: DIFFS[1], tut: null, bonus: {},
 };
 
 /* ---------- pools (no per-frame allocation) ---------- */
@@ -149,7 +149,7 @@ function killPlayer() {
     G.pods.push({ kind: 'weapon', weap: p.weapons[1], x: p.x, y: p.y, fall: 0, landed: true, used: false, life: 0 });
     p.weapons[1] = null; p.cur = 0;
   }
-  if (G.lives > 0) { G.lives--; p.respawnT = 4; msg('You died. Reinforcing… (' + G.lives + ' left)', '#ff6b5a'); }
+  if (G.lives > 0) { G.lives--; p.respawnT = 4; msg('Reinforcing… (' + G.lives + ' left)', '#ff6b5a'); }
   else { p.respawnT = 999; msg('No reinforcements left.', '#ff6b5a'); G.overT = 2.5; G.result = 'lose'; }
 }
 function respawn() {
@@ -233,7 +233,7 @@ function updatePlayer(dt) {
         AU.play(d.sound);
         if (w.ammo === 0 && w.mags > 0) startReload();
       } else if (w.mags > 0) startReload();
-      else { AU.play('empty'); p.fireT = 0.3; if (p.cur === 1 && p.weapons[0]) { msg('Out of ammo: switching to rifle'); swapWeapon(0); } }
+      else { AU.play('empty'); p.fireT = 0.3; if (p.cur === 1 && p.weapons[0]) { msg('Out of ammo'); swapWeapon(0); } }
     }
   }
 }
@@ -456,7 +456,7 @@ function damageNest(n, dmg, quiet) {
     G.shake = Math.max(G.shake, 10);
     AU.play('bigboom');
     const left = G.world.nests.filter(x => !x.dead).length;
-    msg(left ? 'Hive nest destroyed. ' + left + ' left.' : 'All hive nests destroyed!', '#d59cff');
+    msg(left ? 'Nest destroyed (' + left + ' left)' : 'All nests destroyed', '#d59cff');
     checkObjectives();
   }
 }

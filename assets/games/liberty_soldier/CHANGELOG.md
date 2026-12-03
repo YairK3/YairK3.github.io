@@ -1,6 +1,12 @@
 # Changelog
 
 ## 2026-12-03
+- Changed: much less text: a one-line objective summary on the briefing screen, short in-game messages, shorter tutorial steps, no hint lines that repeat the tutorial.
+- New: the tutorial's last page shows the three objectives (Upload data, Destroy the hive nests, Extract) big and colour-coded.
+- Fixed: the automatic graphics fallback only measures speed during real play, so menus or a background tab no longer switch lighting off.
+- Changed: destroying hive nests now weakens the aliens: breaches, uplink defenders and extraction waves get smaller and rarer with every nest you destroy (down to 30% with all nests gone). Before, they grew.
+- New: uplink rewards: the 1st and 2nd uplink each give 2 Napalm Barrages, the 3rd a Tactical Nuke (huge blast, kills nests). They appear in the stratagem list with a uses badge and don't take a loadout slot.
+- Changed: attack stratagems land much faster after the beacon lands (e.g. Strafing Run 0.35 s, Precision Strike 0.8 s, Orbital Barrage starts after 1 s) and beacons fly faster, so strikes can be placed precisely.
 - New: AAA-style graphics: dusk lighting with a soldier flashlight, glowing lava, hives, acid, alien eyes and projectiles, bloom, soft sprite smoke and additive fire, fireballs with shock rings, embers, debris, shell casings, impact flashes, drifting fog and dust, colour grading and film grain, ambient occlusion under rocks, a more detailed soldier with a flowing cape and glowing visor.
 - New: Graphics High/Low in the pause menu; lighting turns itself off if the game runs slowly.
 - New: difficulty slider on the briefing screen (Easy, Normal, Hard, Extreme). Hard is the old balance; the default is now Normal.
