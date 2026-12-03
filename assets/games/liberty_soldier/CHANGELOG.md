@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-07
+- Changed: brutes and chargers turn slowly, so you can circle round to their weak back. They're winded for a moment after every charge, and a charger that slams into a rock is stunned for 3.5 s.
+- Changed: your chosen stratagems stand out on the briefing screen (gold frame and glow; the rest are dimmed).
+- New: steer your reinforcement pod with WASD while it falls. It kills anything it lands on, even a Bile Titan.
+
 ## 2026-12-06
 - New: patrols roam the planet in groups; if one spots you, a bug calls for help in an orange spore plume. Kill it within 3 seconds or the ground cracks open in a bug breach. Breach waves now arrive the same way.
 - Changed: reloading drops the old magazine (rifle carries 2 more mags); the machine gun, rocket launcher and railgun slow you down; weapons kick the camera and bloom the crosshair; barrels smoke after a burst.

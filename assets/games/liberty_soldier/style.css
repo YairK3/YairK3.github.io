@@ -244,3 +244,11 @@ button.deploy:disabled { opacity: .4; cursor: not-allowed; }
 #lo-tip .lk { color: #ffd23c; }
 #objectives .oc.g { --oc: #7dff8a; }
 #objectives .oc.opt span { opacity: .9; }
+/* selected stratagems stand out: gold frame + glow, unselected ones dimmed */
+.lo-card:not(.on) .ib { opacity: .55; filter: saturate(.6); }
+.lo-card:not(.on):hover .ib { opacity: .9; filter: none; }
+.lo-card.on { border: 2px solid #ffd23c; background: rgba(255,210,60,.22); box-shadow: 0 0 0 1px rgba(255,210,60,.35), 0 0 14px rgba(255,210,60,.55); transform: scale(1.08); z-index: 1; }
+.lo-card.on .ib { opacity: 1; filter: drop-shadow(0 0 4px rgba(255,210,60,.7)); }
+.lo-card.on .lo-n { top: -8px; right: -8px; width: 18px; height: 18px; line-height: 18px; text-align: center; border-radius: 50%; background: #ffd23c; color: #14171c; font-size: 12px; }
+.lo-card.on.locked .ib { filter: grayscale(1) brightness(.5); }
+.lo-slot:not(.empty) { outline: 2px solid #ffd23c; box-shadow: 0 0 10px rgba(255,210,60,.5); }

@@ -195,7 +195,8 @@ function respawn() {
     const nx = x + Math.cos(a) * r, ny = y + Math.sin(a) * r;
     if (freeSpot(nx, ny, 20)) { x = nx; y = ny; break; }
   }
-  p.x = x; p.y = y; p.vx = p.vy = 0; p.hp = 100; p.dead = false; p.dropT = 1.7; p.inv = 0; p.reinforce = true; // blue beam first, then the pod
+  p.x = x; p.y = y; p.vx = p.vy = 0; p.hp = 100; p.dead = false; p.dropT = 2.8; p.inv = 0; p.reinforce = true; // blue beam first, then the pod (steerable with WASD)
+  msg('WASD: steer your pod onto bugs', '#5aaaff');
   p.weapons[0] = makeWeapon('rifle'); p.cur = 0; p.reloadT = 0;
   p.stims = Math.max(p.stims, 2); p.nades = Math.max(p.nades, 2);
 }
@@ -209,6 +210,14 @@ function updatePlayer(dt) {
   }
   if (p.dropT > 0) { // arriving in a drop pod
     p.dropT -= dt;
+    if (p.reinforce && !G.menu.open) { // steer the reinforcement pod
+      let sx = 0, sy = 0;
+      if (keys.KeyW || keys.ArrowUp) sy -= 1; if (keys.KeyS || keys.ArrowDown) sy += 1;
+      if (keys.KeyA || keys.ArrowLeft) sx -= 1; if (keys.KeyD || keys.ArrowRight) sx += 1;
+      const sl = Math.hypot(sx, sy);
+      if (sl > 0) { p.x += sx / sl * 260 * dt; p.y += sy / sl * 260 * dt; }
+      p.x = clamp(p.x, 20, G.world.W - 20); p.y = clamp(p.y, 20, G.world.H - 20); pushOut(p, p.r + 8);
+    }
     if (p.dropT < 1.1 && p.dropT + dt >= 1.1) AU.play('podfall');
     if (p.dropT < 1.1) podSparks(p.x, p.y, p.dropT / 1.1);
     if (p.dropT <= 0) { landImpact(p.x, p.y, false, 'hatch'); p.inv = 1.5; p.climbT = 0.4; p.reinforce = false; }
@@ -298,9 +307,10 @@ function updatePlayer(dt) {
 const POD_HITS = [];
 function landImpact(x, y, friendly, propKind) {
   POD_HITS.length = 0;
-  queryAliens(x, y, 70);
-  for (let n = 0; n < nearN; n++) { const a = G.aliens[NEAR[n]]; if (a.hp > 0 && d2(x, y, a.x, a.y) < (40 + a.r) ** 2) POD_HITS.push(a); }
-  for (const a of POD_HITS) { const d = Math.hypot(a.x - x, a.y - y) || 1; damageAlien(a, 200, (a.x - x) / d * 600, (a.y - y) / d * 600); } // pods crush bugs
+  const cr = friendly ? 40 : 52; // the soldier's own pod is bigger and kills anything it lands on
+  queryAliens(x, y, cr + 70);
+  for (let n = 0; n < nearN; n++) { const a = G.aliens[NEAR[n]]; if (a.hp > 0 && d2(x, y, a.x, a.y) < (cr + a.r) ** 2) POD_HITS.push(a); }
+  for (const a of POD_HITS) { const d = Math.hypot(a.x - x, a.y - y) || 1; damageAlien(a, friendly ? 200 : a.hp + 1, (a.x - x) / d * 600, (a.y - y) / d * 600); } // pods crush bugs
   const p = G.player;
   if (friendly && !p.dead && d2(x, y, p.x, p.y) < 30 * 30) hurtPlayer(80, false, x, y);
   { const pd = Math.hypot(p.x - x, p.y - y); G.shake = Math.max(G.shake, 14 * clamp(1.2 - pd / 700, 0.2, 1)); }
@@ -397,6 +407,9 @@ function updateBreaches(dt) {
 }
 
 /* bug melee: skipped during the first 0.25 s of a dive */
+/* brutes and chargers turn slowly (rad/s), so you can get round to their unarmoured back */
+const HEAVY_TURN = 1.1;
+function heavyTurn(a, dx, dy, dt, rate) { const d = angDiff(a.ang, Math.atan2(dy, dx)); a.ang += clamp(d, -rate * dt, rate * dt); }
 function bugHit(dmg, a) { if (G.player.diveT > 0.2) return; hurtPlayer(dmg, false, a.x, a.y); }
 /* bile spewer artillery: an arcing glob with a ground marker, splash damage and a lingering puddle */
 function lobBile(x, y, tx, ty) { G.lobs.push({ sx: x, sy: y, tx, ty, t: 0, flight: 1.1 }); AU.play('acid'); }
@@ -527,35 +540,35 @@ function updateAliens(dt) {
     } else if (a.type === 'charger') { // charges in a straight line, can't turn, crashes into rocks
       a.stT -= dt;
       if (a.state === 0) {
-        wantX = dx / dist; wantY = dy / dist;
-        if (dist < 420 && a.stT <= 0 && pAlive) { a.state = 1; a.stT = 0.6; a.chx = dx / dist; a.chy = dy / dist; AU.play('roar'); }
-        if (dist < a.r + p.r + 6 && a.atkT <= 0) { a.atkT = a.d.atk; bugHit(a.d.dmg * 0.6, a); }
-      } else if (a.state === 1) {
-        spd = 0; a.chx = lerp(a.chx, dx / dist, dt * 4); a.chy = lerp(a.chy, dy / dist, dt * 4);
-        const l = Math.hypot(a.chx, a.chy) || 1; a.chx /= l; a.chy /= l;
+        heavyTurn(a, dx, dy, dt, HEAVY_TURN); wantX = Math.cos(a.ang); wantY = Math.sin(a.ang);
+        const facing = Math.abs(angDiff(a.ang, Math.atan2(dy, dx))) < 0.5;
+        if (dist < 420 && a.stT <= 0 && pAlive && facing) { a.state = 1; a.stT = 0.7; AU.play('roar'); }
+        if (dist < a.r + p.r + 6 && a.atkT <= 0 && Math.abs(angDiff(a.ang, Math.atan2(dy, dx))) < 1.1) { a.atkT = a.d.atk; bugHit(a.d.dmg * 0.6, a); }
+      } else if (a.state === 1) { // wind-up: aim tracks slowly
+        spd = 0; heavyTurn(a, dx, dy, dt, HEAVY_TURN * 0.6); a.chx = Math.cos(a.ang); a.chy = Math.sin(a.ang);
         if (a.stT <= 0) { a.state = 2; a.stT = 1.4; a.hitDone = false; }
       } else {
         wantX = a.chx; wantY = a.chy; spd = 380;
         if (!a.hitDone && dist < a.r + p.r + 8) { a.hitDone = true; bugHit(a.d.dmg, a); p.vx += a.chx * 600; p.vy += a.chy * 600; }
         if (Math.random() < 0.6) part(a.x, a.y, rand(-30, 30), rand(-30, 30), 0.5, 8, 'rgba(140,120,100,.4)', 0.9, 12);
-        if (a.stT <= 0) { a.state = 0; a.stT = 2.5; }
+        if (a.stT <= 0) { a.state = 0; a.stT = 2.5; a.stun = 1.6; } // winded after a charge: a window to flank
       }
     } else { // brute: walk, wind up, charge (turns while charging, unlike the charger)
       a.stT -= dt;
       if (a.state === 0) {
-        wantX = dx / dist; wantY = dy / dist;
-        if (dist < 280 && a.stT <= 0 && pAlive) { a.state = 1; a.stT = 0.55; a.chx = dx / dist; a.chy = dy / dist; AU.play('roar'); }
-        if (dist < a.r + p.r + 6 && a.atkT <= 0) { a.atkT = a.d.atk; bugHit(a.d.dmg, a); }
+        heavyTurn(a, dx, dy, dt, HEAVY_TURN * 1.3); wantX = Math.cos(a.ang); wantY = Math.sin(a.ang);
+        const facing = Math.abs(angDiff(a.ang, Math.atan2(dy, dx))) < 0.5;
+        if (dist < 280 && a.stT <= 0 && pAlive && facing) { a.state = 1; a.stT = 0.6; AU.play('roar'); }
+        if (dist < a.r + p.r + 6 && a.atkT <= 0 && Math.abs(angDiff(a.ang, Math.atan2(dy, dx))) < 1.1) { a.atkT = a.d.atk; bugHit(a.d.dmg, a); }
       } else if (a.state === 1) { // wind-up: aim tracks slowly
-        a.chx = lerp(a.chx, dx / dist, dt * 3); a.chy = lerp(a.chy, dy / dist, dt * 3);
-        const l = Math.hypot(a.chx, a.chy) || 1; a.chx /= l; a.chy /= l;
+        heavyTurn(a, dx, dy, dt, HEAVY_TURN * 0.8); a.chx = Math.cos(a.ang); a.chy = Math.sin(a.ang);
         spd = 0;
         if (a.stT <= 0) { a.state = 2; a.stT = 0.9; a.hitDone = false; }
       } else {
         wantX = a.chx; wantY = a.chy; spd = 340;
         if (!a.hitDone && dist < a.r + p.r + 8) { a.hitDone = true; bugHit(a.d.dmg * 1.2, a); p.vx += a.chx * 500; p.vy += a.chy * 500; }
         if (Math.random() < 0.5) part(a.x, a.y, rand(-30, 30), rand(-30, 30), 0.5, 7, 'rgba(140,120,100,.4)', 0.9, 10);
-        if (a.stT <= 0) { a.state = 0; a.stT = 2.2; }
+        if (a.stT <= 0) { a.state = 0; a.stT = 2.2; a.stun = 1.1; } // winded after a charge
       }
     }
     const k = 1 - Math.exp(-dt * (a.type === 'hunter' && a.state === 2 ? 60 : a.state === 2 ? 3 : 8));
@@ -576,7 +589,7 @@ function updateAliens(dt) {
     const bx = a.x, by = a.y;
     pushOut(a, a.r);
     if (a.type === 'charger' && a.state === 2 && Math.hypot(a.x - bx, a.y - by) > 1.5) { // crashed into a rock
-      a.state = 0; a.stT = 2.5; a.stun = 1.5; a.vx = a.vy = 0;
+      a.state = 0; a.stT = 2.5; a.stun = 3.5; a.vx = a.vy = 0;
       for (let q = 0; q < 10; q++) { const pq = part(a.x + a.chx * a.r, a.y + a.chy * a.r, rand(-160, 160), rand(-160, 160), rand(0.8, 1.3), rand(1.8, 3), '#4a4440', 0.98); pq.kind = 1; pq.h = 2; pq.vh = rand(120, 260); }
       AU.play('boom'); G.shake = Math.max(G.shake, 4);
     }
@@ -585,7 +598,8 @@ function updateAliens(dt) {
       if (dd < rr * rr) { const dl = Math.sqrt(dd) || 1; a.x = sh.x + sx / dl * rr; a.y = sh.y + sy / dl * rr; }
     }
     const sp = a.vx * a.vx + a.vy * a.vy;
-    if (sp > 25) { const ta = Math.atan2(a.vy, a.vx); a.ang += angDiff(a.ang, a.aggro && a.state !== 2 && (a.type === 'spitter' || a.type === 'spewer') ? Math.atan2(dy, dx) : ta) * Math.min(1, dt * 10); }
+    if (a.aggro && (a.type === 'brute' || a.type === 'charger')) { if (a.state === 2) a.ang = Math.atan2(a.chy, a.chx); }
+    else if (sp > 25) { const ta = Math.atan2(a.vy, a.vx); a.ang += angDiff(a.ang, a.aggro && a.state !== 2 && (a.type === 'spitter' || a.type === 'spewer') ? Math.atan2(dy, dx) : ta) * Math.min(1, dt * 10); }
     else if (a.aggro) a.ang += angDiff(a.ang, Math.atan2(dy, dx)) * Math.min(1, dt * 6);
   }
   G.aggroN = aggroN; // drives the music
