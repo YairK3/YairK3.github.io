@@ -87,13 +87,20 @@ const PACKS = { // backpack stats (Engineering Bay adds the bonus in brackets)
   shieldpack: { name: 'Shield Pack', short: 'SHIELD', hp: 150, delay: 4, regen: 60 }, // (+50 hp)
 };
 /* Super Destroyer modules: permanent upgrades bought with samples on the briefing screen */
+/* Super Destroyer modules: each has 3 tiers bought in order with samples (c = common, r = rare) */
+const SHIP_TIER_COST = [{ c: 6, r: 0 }, { c: 10, r: 1 }, { c: 16, r: 3 }];
 const SHIP_MODULES = [
-  { id: 'cannons', name: 'Orbital Cannons', desc: 'Stratagem cooldowns −15%.', cost: { c: 8, r: 1 } },
-  { id: 'hangar', name: 'Expanded Hangar', desc: 'Falcon-1 jet strikes get +1 use.', cost: { c: 8, r: 1 } },
-  { id: 'armory', name: 'Armory', desc: 'Carry 1 more grenade and 1 more stim.', cost: { c: 6, r: 0 } },
-  { id: 'engineering', name: 'Engineering Bay', desc: 'Support weapons drop with +1 magazine; backpacks get more charges, ammo and shield.', cost: { c: 6, r: 0 } },
-  { id: 'robotics', name: 'Robotics Workshop', desc: 'Sentries last 50% longer.', cost: { c: 6, r: 0 } },
-  { id: 'bridge', name: 'Command Bridge', desc: 'Reinforcements recharge every 90 s instead of 150 s.', cost: { c: 10, r: 2 } },
+  { id: 'cannons', name: 'Orbital Cannons', tiers: ['Stratagem cooldowns −10%.', 'Stratagem cooldowns −18%.', 'Stratagem cooldowns −25%.'] },
+  { id: 'targeting', name: 'Targeting Computer', tiers: ['Orbital and jet strikes hit a 10% wider area.', 'Strike area +20%.', 'Strike area +30% and +25% damage.'] },
+  { id: 'hangar', name: 'Expanded Hangar', tiers: ['Falcon-1 jet strikes get +1 use.', 'Falcon-1 jet strikes get +2 uses.', 'Falcon-1 rearms 30% faster.'] },
+  { id: 'armory', name: 'Armory', tiers: ['Carry 1 more grenade and stim.', 'Carry 2 more grenades and stims.', 'Grenades blast 30% wider.'] },
+  { id: 'engineering', name: 'Engineering Bay', tiers: ['Support weapons drop with +1 magazine.', 'Backpacks get more charges, ammo and shield.', 'Support weapons reload 25% faster.'] },
+  { id: 'robotics', name: 'Robotics Workshop', tiers: ['Sentries last 50% longer.', 'Sentries carry 50% more ammo.', 'Sentries fire 30% faster.'] },
+  { id: 'hellpod', name: 'Hellpod Bay', tiers: ['Stratagem pods land 40% sooner.', 'Your reinforcement pod crushes a wider area.', 'Reinforce in 2 s instead of 4 s.'] },
+  { id: 'medical', name: 'Medical Bay', tiers: ['Stims also refill your stamina.', 'Slowly heal to 50 HP after 5 s without damage.', 'Carry 1 more stim.'] },
+  { id: 'logistics', name: 'Logistics Deck', tiers: ['Resupply cooldown −25%.', 'Resupply pods also heal you to full.', 'Supply caches give double.'] },
+  { id: 'scramblers', name: 'Signal Scramblers', tiers: ['Bugs take 25% longer to spot you.', 'Bugs see 15% less far.', 'Your gunfire is heard 30% less far.'] },
+  { id: 'bridge', name: 'Command Bridge', tiers: ['Reinforcements recharge every 120 s.', 'Reinforcements recharge every 90 s.', 'Reinforcements recharge every 60 s.'] },
 ];
 /* Major Orders: a campaign goal across missions, paid out in samples */
 const ORDER_TYPES = [

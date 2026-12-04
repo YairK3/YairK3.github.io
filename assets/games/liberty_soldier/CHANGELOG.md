@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-12
+- New: ship modules now have 3 upgrade tiers each (33 upgrades), and there are 5 new modules: Targeting Computer (wider, harder-hitting strikes), Hellpod Bay (faster pods, wider reinforcement crush, 2 s respawn), Medical Bay (stims refill stamina, slow out-of-combat healing, an extra stim), Logistics Deck (faster Resupply that also heals, double supply caches) and Signal Scramblers (bugs spot and hear you less). The existing six get two more tiers each. Modules you already bought carry over as tier 1 (Command Bridge as tier 2).
+
 ## 2026-12-11
 - New: backpack stratagems (one on your back at a time, X to use, dropped where you die): Jump Pack (leap over bugs and rocks, 6 s recharge), Guard Dog (a drone circles you and shoots bugs), Supply Pack (4 self-resupplies) and Shield Pack (a bubble that soaks 150 damage and recharges).
 - New: Super Destroyer ship modules, permanent upgrades bought with samples on the briefing screen: Orbital Cannons, Expanded Hangar, Armory, Engineering Bay, Robotics Workshop and Command Bridge.

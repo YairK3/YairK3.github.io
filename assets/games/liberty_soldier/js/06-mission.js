@@ -198,7 +198,7 @@ function updateMission(dt) {
 }
 
 /* the reinforcement budget recharges one at a time while you're below the maximum (not after the destroyer leaves) */
-function reinforceTime() { return hasModule('bridge') ? 90 : 150; }
+function reinforceTime() { return [150, 120, 90, 60][moduleLvl('bridge')]; }
 function updateReinforce(dt) {
   if (G.departed || G.lives >= G.maxLives || G.player.dead) { G.reinfT = 0; return; }
   G.reinfT += dt;

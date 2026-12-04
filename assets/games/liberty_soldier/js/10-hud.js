@@ -166,7 +166,7 @@ function updateHUD(dt) {
       else if (!rdy && c.kind === 'extract') sq = '<span class="cdt">Go to the pad terminal</span>';
       else sq = arrowsHtml(c.code, match ? CM.input : '', false);
       const cls = (CM.flashT > 0 && CM.flashId === c.id ? ' flash' : '') + (rdy ? '' : ' cd') + ((typing && !match) || (CM.ready && !isReady) ? ' off' : '') + (match ? ' on' : '') + (isReady ? ' rdy' : '');
-      const fr = c.falcon && G.falcon.rearm > 0, cdMax = fr ? FALCON_REARM * G.diff.cd : c.falcon ? 2 : c.cd * G.diff.cd * (hasModule('cannons') ? 0.85 : 1), cdv = fr ? G.falcon.rearm : cd;
+      const fr = c.falcon && G.falcon.rearm > 0, cdMax = fr ? falconRearm() : c.falcon ? 2 : callinCd(c), cdv = fr ? G.falcon.rearm : cd;
       h += '<div class="ci' + cls + '">' + iconBox(c.icon, c.cat, c.bonus ? G.bonus[c.id] : c.falcon ? (G.falcon.uses[c.id] || 0) : null, cdv > 0 && cdMax > 0 ? cdv / cdMax : 0, Math.ceil(cdv)) + '<div class="tx"><div class="nm">' + c.name + '</div><div class="sq">' + sq + '</div></div></div>';
     }
     HUD.set('callins', 'html', h);
@@ -317,7 +317,7 @@ function showStart() {
     const b = e.currentTarget;
     if (!armed) { armed = setTimeout(() => { armed = 0; b.textContent = 'Restart campaign'; b.classList.remove('armed'); }, 4000); b.textContent = 'Click again: wipes missions, samples and unlocks'; b.classList.add('armed'); AU.init(); AU.play('err'); return; }
     clearTimeout(armed);
-    Object.assign(SAVE, { level: 1, best: 1, wins: 0, kills: 0, deaths: 0, samples: { c: 0, r: 0 }, unlocked: null, loadout: DEFAULT_LOADOUT.slice(), primary: 'rifle', lib: 0, sector: 1, ship: [], order: null });
+    Object.assign(SAVE, { level: 1, best: 1, wins: 0, kills: 0, deaths: 0, samples: { c: 0, r: 0 }, unlocked: null, loadout: DEFAULT_LOADOUT.slice(), primary: 'rifle', lib: 0, sector: 1, ship: {}, order: null });
     saveGame(); startMission(1); showStart();
   };
 }
@@ -328,13 +328,18 @@ function orderHtml() {
 /* Super Destroyer modules: permanent upgrades bought with samples */
 function bindShip() {
   const box = $('ship'); if (!box) return;
-  if (!Array.isArray(SAVE.ship)) SAVE.ship = [];
-  box.innerHTML = '<div class="lo-head"><h3>Ship modules</h3><span class="lo-samples"><i class="smp"></i>' + SAVE.samples.c + ' <i class="smp r"></i>' + SAVE.samples.r + '</span></div><div class="ship-grid">' +
-    SHIP_MODULES.map(m => { const own = hasModule(m.id); return '<button class="ship-card' + (own ? ' own' : '') + '" data-mod="' + m.id + '"><b>' + m.name + '</b><small>' + m.desc + '</small><em>' + (own ? 'INSTALLED' : m.cost.c + '<i class="smp"></i>' + (m.cost.r ? m.cost.r + '<i class="smp r"></i>' : '')) + '</em></button>'; }).join('') + '</div>';
+  const tiers = SHIP_MODULES.reduce((n, m) => n + moduleLvl(m.id), 0), all = SHIP_MODULES.length * 3;
+  box.innerHTML = '<div class="lo-head"><h3>Ship modules <small>' + tiers + '/' + all + '</small></h3><span class="lo-samples"><i class="smp"></i>' + SAVE.samples.c + ' <i class="smp r"></i>' + SAVE.samples.r + '</span></div><div class="ship-grid">' +
+    SHIP_MODULES.map(m => {
+      const L = moduleLvl(m.id), max = L >= 3, cost = SHIP_TIER_COST[L], afford = !max && SAVE.samples.c >= cost.c && SAVE.samples.r >= cost.r;
+      return '<button class="ship-card' + (max ? ' own' : '') + (afford ? ' can' : '') + '" data-mod="' + m.id + '"><b>' + m.name + '<span class="tp">' + [0, 1, 2].map(i => '<i' + (i < L ? ' class="on"' : '') + '></i>').join('') + '</span></b>' +
+        m.tiers.map((d, i) => '<small class="' + (i < L ? 'got' : i === L ? 'next' : '') + '">' + ['I', 'II', 'III'][i] + ' · ' + d + '</small>').join('') +
+        '<em>' + (max ? 'MAXED' : (L ? 'UPGRADE ' : 'INSTALL ') + cost.c + '<i class="smp"></i>' + (cost.r ? cost.r + '<i class="smp r"></i>' : '')) + '</em></button>';
+    }).join('') + '</div>';
   box.onclick = e => {
     const b = e.target.closest('[data-mod]'); if (!b) return; const m = SHIP_MODULES.find(x => x.id === b.dataset.mod); AU.init();
-    if (hasModule(m.id)) return;
-    if (SAVE.samples.c >= m.cost.c && SAVE.samples.r >= m.cost.r) { SAVE.samples.c -= m.cost.c; SAVE.samples.r -= m.cost.r; SAVE.ship.push(m.id); saveGame(); AU.play('done'); bindShip(); bindLoadout(); }
+    const L = moduleLvl(m.id); if (L >= 3) return; const cost = SHIP_TIER_COST[L];
+    if (SAVE.samples.c >= cost.c && SAVE.samples.r >= cost.r) { SAVE.samples.c -= cost.c; SAVE.samples.r -= cost.r; SAVE.ship[m.id] = L + 1; saveGame(); AU.play('done'); bindShip(); bindLoadout(); }
     else { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); AU.play('err'); }
   };
 }

@@ -17,13 +17,15 @@ function mulberry32(a) {
 /* ---------- save ---------- */
 const SAVE_KEY = 'hive_drop_v1'; // kept from the game's first name (Hive Drop) so existing saves still load
 const SAVE = (() => {
-  const def = { level: 1, best: 1, wins: 0, kills: 0, deaths: 0, sound: true, loadout: null, gfx: 'high', difficulty: 1, melee: 'knife', tutDone: false, samples: { c: 0, r: 0 }, unlocked: null, primary: 'rifle', booster: 'vitals', lib: 0, sector: 1, ship: [], order: null };
+  const def = { level: 1, best: 1, wins: 0, kills: 0, deaths: 0, sound: true, loadout: null, gfx: 'high', difficulty: 1, melee: 'knife', tutDone: false, samples: { c: 0, r: 0 }, unlocked: null, primary: 'rifle', booster: 'vitals', lib: 0, sector: 1, ship: {}, order: null };
   if (!def.samples || typeof def.samples !== 'object') def.samples = { c: 0, r: 0 };
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
     if (s && typeof s === 'object') Object.assign(def, s);
   } catch (e) { /* ignore */ }
   def.level = Math.max(1, def.level | 0);
+  if (Array.isArray(def.ship)) { const o = {}; for (const id of def.ship) o[id] = id === 'bridge' ? 2 : 1; def.ship = o; } // old saves: one-off modules become tier 1 (the old bridge already gave 90 s, tier 2)
+  if (!def.ship || typeof def.ship !== 'object') def.ship = {};
   return def;
 })();
 function saveGame() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch (e) { /* ignore */ } }

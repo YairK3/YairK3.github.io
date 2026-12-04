@@ -417,7 +417,7 @@ function drawPlayer(p) {
     ctx.fillStyle = pk.ammo > 0 ? '#9fe8ff' : '#ff5a3c'; ctx.beginPath(); ctx.arc(dx + 2, dy, 1.8, 0, TAU); ctx.fill();
   }
   if (p.reloadT > 0) {
-    const f = 1 - p.reloadT / w.def.reload;
+    const f = 1 - p.reloadT / (p.reloadMax || w.def.reload);
     ctx.strokeStyle = '#ffd23c'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(p.x, p.y, 22, -Math.PI / 2, -Math.PI / 2 + f * TAU); ctx.stroke();
   }
@@ -446,7 +446,7 @@ function drawBeacon(b) {
       ctx.strokeStyle = 'rgba(' + rgb + ',' + 0.3 * pulse + ')'; ctx.lineWidth = 2.5; ctx.stroke();
     }
     drawBeam(b.x, b.y, rgb, 1);
-    const prog = b.c.delay > 0 ? clamp(1 - b.timer / b.c.delay, 0, 1) : 1;
+    const prog = b.delay > 0 ? clamp(1 - b.timer / b.delay, 0, 1) : 1;
     ctx.strokeStyle = 'rgba(' + rgb + ',.9)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(b.x, b.y, 16, -Math.PI / 2, -Math.PI / 2 + prog * TAU); ctx.stroke();
   }
   const lt = b.landed ? b.t - b.flight : 0, bounce = b.landed && lt < 0.3 ? Math.sin(lt / 0.3 * Math.PI) * 8 : 0, hy = b.h + bounce;
