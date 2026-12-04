@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-10
+- Fixed: from about mission 7 skitters stopped appearing and spitters took over the swarm. The bug mix is now balanced on every mission (mission 8: about a third skitters, a quarter spitters, the rest hunters, brutes, spewers and chargers).
+
 ## 2026-12-09
 - Changed: bugs are easier to sneak past. They only see you up close (shorter range when you stand still, longer when you sprint), never through rocks or wrecks, and need a moment to notice you: a yellow ? shows a suspicious bug, a red ! one that spotted you. Gunfire draws nearby bugs over to look. Break line of sight for 6 s and bugs that spotted you lose track and search where they last saw you.
 - Changed: smaller swarms. Bug breaches are a third smaller, waves come less often, uplink and extraction waves are smaller, fewer bugs can be alive at once, and brutes and chargers show up less on later missions.

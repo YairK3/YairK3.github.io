@@ -400,14 +400,20 @@ function spawnAlien(type, x, y, aggro, force) {
   G.aliens.push(a);
   return a;
 }
+/* bug mix: relative weights that are normalised, so the odds always add up to 100% and skitters stay part of the swarm */
 function alienType() {
-  const r = Math.random(), L = G.level;
-  const pB = Math.min(0.12, 0.04 + L * 0.015), pC = L >= 2 ? Math.min(0.07, 0.02 + L * 0.006) : 0, pS = L >= 3 ? 0.03 + L * 0.008 : 0, pH = 0.1 + L * 0.015, pP = 0.22 + L * 0.04;
-  let acc = pB; if (r < acc) return 'brute';
-  acc += pC; if (r < acc) return 'charger';
-  acc += pS; if (r < acc) return 'spewer';
-  acc += pH; if (r < acc) return 'hunter';
-  acc += pP; if (r < acc) return 'spitter';
+  const L = G.level;
+  const w = [
+    ['skitter', Math.max(30, 60 - L * 3)],
+    ['spitter', Math.min(26, 18 + L)],
+    ['hunter', Math.min(20, 10 + L * 1.2)],
+    ['brute', Math.min(12, 4 + L * 1.2)],
+    ['charger', L >= 2 ? Math.min(8, 1 + L * 0.8) : 0],
+    ['spewer', L >= 3 ? Math.min(9, 1 + L * 0.9) : 0],
+  ];
+  let total = 0; for (const e of w) total += e[1];
+  let r = Math.random() * total;
+  for (const e of w) { r -= e[1]; if (r < 0) return e[0]; }
   return 'skitter';
 }
 /* line of sight: blocked by rocks (sampled every 40 units) */
