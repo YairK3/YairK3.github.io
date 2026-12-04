@@ -200,6 +200,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   for (const s of G.shields) L(s.x, s.y, s.r * 1.4, '120,200,255', 0.35);
   for (const b of G.breachEv) { const f = Math.min(1, b.t / 1.5); L(b.x, b.y, 220 * f, '255,120,30', 0.8); E(b.x, b.y, 40 * f, '255,150,50', 0.9); }
   for (const sm of w.samples) if (!sm.taken) E(sm.x, sm.y, 12, sm.rare ? '255,150,50' : '120,255,140', 0.8);
+  for (const c of w.caches) if (!c.open) E(c.x + 6, c.y - 4, 10, '224,200,74', 0.7);
   if (w.tower && !w.tower.dead) { L(w.tower.x + 12, w.tower.y - 44, 160, '255,130,40', 0.6); E(w.tower.x + 12, w.tower.y - 44, 22, '255,150,60', 1); }
   for (const a of G.aliens) if (a.calling > 0) L(a.x, a.y, 120, '255,130,40', 0.6);
   for (const pu of G.puddles) L(pu.x, pu.y, pu.r * 2.2, '255,160,30', 0.4 * Math.min(1, pu.life));
@@ -380,7 +381,7 @@ function drawIntro(dt) {
     ctx.font = '700 ' + Math.round(clamp(VW / 15, 30, 72)) + 'px "Barlow Condensed", sans-serif'; ctx.fillStyle = '#fff';
     ctx.fillText(G.world.name.toUpperCase(), VW / 2, VH * 0.28 + clamp(VW / 15, 30, 72));
     ctx.font = '600 ' + Math.round(clamp(VW / 60, 11, 15)) + 'px "Barlow Condensed", sans-serif'; ctx.fillStyle = '#aab4c0';
-    ctx.fillText('MISSION ' + G.level + ' · LIBERTY COMMAND', VW / 2, VH * 0.28 + clamp(VW / 15, 30, 72) + 26);
+    ctx.fillText('MISSION ' + G.level + ' · LIBERTY COMMAND' + (G.world.hazard ? ' · HAZARD: ' + HAZARDS[G.world.hazard].name.toUpperCase() : ''), VW / 2, VH * 0.28 + clamp(VW / 15, 30, 72) + 26);
     ctx.globalAlpha = 1;
   }
   if (t > 3.2) G.intro = null;

@@ -59,6 +59,9 @@ const WSIL = {
   flame: '<path d="M1 6h40v6H1zM41 7.5h10v3H41zM8 12h6l-2 7H6zM18 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/><path d="M51 9c6-6 10-4 12-1-2-1-4 0-4 1.5 2 0 3.5 2 3 4-2-2-5-2-11-4.5z"/>',
   rail: '<path d="M1 7h50v4H1zM51 8h12v2H51zM8 11h6l-2 7H6zM16 4h20v3H16z"/>',
   gl: '<path d="M1 5h34v9H1zM35 7h16v5H35zM8 14h6l-2 6H6z"/><circle cx="57" cy="9.5" r="5"/>',
+  shotgun: '<path d="M1 7h30V5h4v2h27v3H35v2H22l-3 6h-5l2-6H10l-4 5H1l3-5H1z"/><path d="M38 11h12v2.5H38z"/>',
+  smg: '<path d="M8 6h36v4H8zM44 7h12v2H44zM14 10h6l-1.5 8h-5zM26 10h4v7h-4zM1 7h7v2H1z"/>',
+  dmr: '<path d="M1 7h44V5h4v2h13v2H44v3H30l-2.5 6h-5l1.5-6H14l-3.5 5H4l3.5-5H1zM22 2h14v3H22z"/>',
   rifle: '<path d="M1 7h40V5h6v2h15v3H48v2H31l-2.5 6h-5l1.5-6H15l-3.5 5H5l3.5-5H1z"/>',
   mg: '<path d="M1 6h44V4.5h17v3H46V11H33l-1.5 7.5h-6L27 11H19l-2 3h-4.5v-3H1zM20 11.5h8v4h-8z"/>',
   rocket: '<path d="M1 5.5h55l6 3.5-6 3.5H1zM17 12.5h5.5v6H17zM29 12.5h4.5v4H29z"/>',
@@ -103,7 +106,9 @@ function updateHUD(dt) {
   HUD.set('tut', 'cls', !G.tut ? 'hidden' : TUT_STEPS[G.tut.i].big ? 'big' : '');
 
   // mission info (top right, under the minimap) and objective cards
-  HUD.set('mission', 'html', '<b>' + w.name.toUpperCase() + '</b> · M' + G.level + ' · ' + w.pal.name.toUpperCase() + '<span>' + fmtTime(G.time) + '</span>');
+  const left = Math.max(0, MISSION_LIMIT - (G.clock || 0)); // destroyer countdown
+  HUD.set('mission', 'html', '<b>' + w.name.toUpperCase() + '</b> · M' + G.level + ' · ' + w.pal.name.toUpperCase() +
+    '<span class="' + (G.departed || left < 180 ? 'late' : '') + '">' + (G.departed ? 'LEFT ORBIT' : fmtTime(Math.ceil(left))) + '</span>');
   const done = doneCount(), nl = nestsLeft();
   let obj = '';
   const card = (cls, text, cnt, sub) => '<div class="oc ' + cls + '"><i></i><span>' + text + '</span>' + (cnt ? '<b>' + cnt + '</b>' : '') + (sub ? '<small>' + sub + '</small>' : '') + '</div>';
@@ -118,6 +123,7 @@ function updateHUD(dt) {
   else if (G.shuttle) obj += card('y', 'HOLD THE PAD', '', 'The Heron is landing');
   else if (G.extractT >= 0) obj += card('y', 'HOLD THE PAD', fmtTime(G.extractT + 0.99));
   else obj += card('y', 'EXTRACT', '', 'Pad terminal · <span class="code">' + arrowsHtml('ULDRU') + '</span>');
+  if (G.hz) { const hz = HAZARDS[G.hz.k], hn = G.hz.on > 0 ? 'Storm: ' + Math.ceil(G.hz.on) + ' s' : G.hz.quake > 0 ? 'Quake!' : hz.desc; obj += card('hz' + (G.hz.on > 0 || G.hz.quake > 0 ? ' act' : ''), hz.name.toUpperCase(), '', hn); }
   if (G.carried.c + G.carried.r > 0 || G.sampleDrops.length) obj += card('g', 'SAMPLES', G.carried.c + (G.carried.r ? ' · ' + G.carried.r + ' rare' : ''), G.sampleDrops.length ? 'Dropped samples to recover' : '');
   if ((G.breachBanner || 0) > 0) obj = card('o', 'BUG BREACH', '') + obj;
   HUD.set('objectives', 'html', obj);
@@ -260,7 +266,7 @@ function bindLoadout() {
 }
 function controlsHtml() {
   return '<div class="ctrls"><div><kbd>WASD</kbd> move</div><div><kbd>Mouse</kbd> aim · <kbd>Click</kbd> shoot</div><div><kbd>Shift</kbd> sprint</div><div><kbd>R</kbd> reload</div>' +
-    '<div><kbd>G</kbd> grenade</div><div><kbd>F</kbd> stim (heal)</div><div><kbd>1</kbd><kbd>2</kbd> / <kbd>Q</kbd> switch weapon</div><div><kbd>E</kbd> swap weapon on ground</div>' +
+    '<div><kbd>G</kbd> grenade</div><div><kbd>F</kbd> stim (heal)</div><div><kbd>1</kbd><kbd>2</kbd> / <kbd>Q</kbd> switch weapon</div><div><kbd>E</kbd> use: uplinks, caches, weapons</div>' +
     '<div><kbd>V</kbd> / middle mouse: melee</div><div><kbd>Space</kbd> hold + arrows: stratagem</div><div><kbd>Tab</kbd> hold: map</div><div><kbd>Esc</kbd> pause</div></div>';
 }
 function showStart() {
@@ -272,19 +278,34 @@ function showStart() {
       '<div class="war-r">' +
         '<div class="ship">' + SHIP_NAME.toUpperCase() + ' · LIBERTY COMMAND</div>' +
         '<h1>LIBERTY <span>SOLDIER</span></h1>' +
-        '<p class="sub">Mission ' + SAVE.level + ' · Planet <b>' + w.name + '</b> · ' + w.pal.name + (SAVE.wins ? ' · ' + SAVE.wins + ' won' : '') + '</p>' +
-        '<p class="obj-line"><b class="b">Upload 3 uplinks</b> · <b class="o">Destroy ' + w.nests.length + ' nests</b> · <b class="y">Extract</b></p>' +
+        '<p class="sub"><button class="msel" id="mPrev" title="Previous mission"' + (SAVE.level > 1 ? '' : ' disabled') + '>◀</button>Mission ' + SAVE.level +
+          '<button class="msel" id="mNext" title="Next mission"' + (SAVE.level < SAVE.best ? '' : ' disabled') + '>▶</button> · Planet <b>' + w.name + '</b> · ' + w.pal.name + (SAVE.wins ? ' · ' + SAVE.wins + ' won' : '') + '</p>' +
+        '<p class="obj-line"><b class="b">Upload 3 uplinks</b> · <b class="o">Destroy ' + w.nests.length + ' nests</b> · <b class="y">Extract</b> · <span class="tl">' + (MISSION_LIMIT / 60) + ' min</span></p>' +
+        (w.hazard ? '<p class="hz-line" style="--hz:' + HAZARDS[w.hazard].col + '"><b>⚠ ' + HAZARDS[w.hazard].name + '</b> ' + HAZARDS[w.hazard].desc + '</p>' : '') +
+        '<div class="lib"><span>Sector ' + (SAVE.sector || 1) + ' liberation</span><div class="lib-bar"><i style="width:' + (SAVE.lib || 0) + '%"></i></div><b>' + (SAVE.lib || 0) + '%</b></div>' +
         setupHtml() +
       '</div>' +
     '</div>' +
     '<div id="loadout"></div>' +
     '<button class="deploy" id="playBtn"><span class="fill"></span><b>HOLD TO DEPLOY</b></button>' +
-    controlsHtml()
+    controlsHtml() +
+    '<button class="restart" id="restartBtn">Restart campaign</button>'
   , 'wide', 'war-bg');
   bindLoadout();
   bindSetup();
   bindHoldDeploy();
   startPlanet();
+  const goMission = n => { SAVE.level = clamp(n, 1, SAVE.best); saveGame(); AU.init(); AU.play('beep', 1); startMission(SAVE.level); showStart(); };
+  $('mPrev').onclick = () => goMission(SAVE.level - 1);
+  $('mNext').onclick = () => goMission(SAVE.level + 1);
+  let armed = 0; // restart needs a second click within 4 s
+  $('restartBtn').onclick = e => {
+    const b = e.currentTarget;
+    if (!armed) { armed = setTimeout(() => { armed = 0; b.textContent = 'Restart campaign'; b.classList.remove('armed'); }, 4000); b.textContent = 'Click again: wipes missions, samples and unlocks'; b.classList.add('armed'); AU.init(); AU.play('err'); return; }
+    clearTimeout(armed);
+    Object.assign(SAVE, { level: 1, best: 1, wins: 0, kills: 0, deaths: 0, samples: { c: 0, r: 0 }, unlocked: null, loadout: DEFAULT_LOADOUT.slice(), primary: 'rifle', lib: 0, sector: 1 });
+    saveGame(); startMission(1); showStart();
+  };
 }
 /* hold the button (or Enter) for 1 s to deploy */
 function bindHoldDeploy() {
@@ -339,6 +360,11 @@ function setupHtml() {
     '<div class="ticks">' + DIFFS.map(d => '<span>' + d.name + '</span>').join('') + '</div><small id="diffDesc"></small></div>' +
     '<div class="set"><div class="set-h">Melee <kbd>V</kbd></div><span class="seg" id="meleeSeg">' +
     Object.keys(MELEE).map(k => '<button data-melee="' + k + '">' + MELEE[k].name + '</button>').join('') + '</span><small id="meleeDesc"></small></div>' +
+    '<div class="set"><div class="set-h">Primary weapon</div><span class="seg" id="primSeg">' +
+    PRIMARIES.map(k => { const c = UNLOCK_COST[k], lk = !isUnlocked(k); return '<button data-prim="' + k + '"' + (lk ? ' class="locked"' : '') + '>' + WEAPONS[k].short + (lk ? ' <small>🔒 ' + c.c + '<i class="smp"></i>' + (c.r ? c.r + '<i class="smp r"></i>' : '') + '</small>' : '') + '</button>'; }).join('') +
+    '</span><small id="primDesc"></small></div>' +
+    '<div class="set"><div class="set-h">Booster</div><span class="seg" id="boostSeg">' +
+    Object.keys(BOOSTERS).map(k => '<button data-boost="' + k + '">' + BOOSTERS[k].name + '</button>').join('') + '</span><small id="boostDesc"></small></div>' +
     '<div class="set"><label class="chk"><input type="checkbox" id="tutChk"' + (G.wantTut ? ' checked' : '') + '> Play the tutorial</label></div>' +
     '</div>';
 }
@@ -348,7 +374,24 @@ function bindSetup() {
     $('diffName').textContent = d.name; $('diffDesc').textContent = d.desc;
     for (const b of $('meleeSeg').children) b.classList.toggle('on', b.dataset.melee === SAVE.melee);
     $('meleeDesc').textContent = (MELEE[SAVE.melee] || MELEE.knife).desc;
+    const pid = primaryId();
+    for (const b of $('primSeg').children) b.classList.toggle('on', b.dataset.prim === pid);
+    $('primDesc').textContent = WEAPONS[pid].name + ': ' + PRIMARY_DESC[pid];
+    if (!BOOSTERS[SAVE.booster]) SAVE.booster = 'vitals';
+    for (const b of $('boostSeg').children) b.classList.toggle('on', b.dataset.boost === SAVE.booster);
+    $('boostDesc').textContent = BOOSTERS[SAVE.booster].desc;
   };
+  $('primSeg').onclick = e => {
+    const b = e.target.closest('[data-prim]'); if (!b) return; const id = b.dataset.prim; AU.init();
+    if (!isUnlocked(id)) { // requisition with samples, like stratagems
+      const c = UNLOCK_COST[id];
+      if (SAVE.samples.c >= c.c && SAVE.samples.r >= c.r) { SAVE.samples.c -= c.c; SAVE.samples.r -= c.r; SAVE.unlocked.push(id); AU.play('pickup'); }
+      else { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); AU.play('err'); $('primDesc').textContent = 'Not enough samples. ' + WEAPONS[id].name + ': ' + PRIMARY_DESC[id]; return; }
+      b.classList.remove('locked'); b.textContent = WEAPONS[id].short; bindLoadout();
+    } else AU.play('reload');
+    SAVE.primary = id; saveGame(); show();
+  };
+  $('boostSeg').onclick = e => { const b = e.target.closest('[data-boost]'); if (!b) return; SAVE.booster = b.dataset.boost; saveGame(); AU.init(); AU.play('beep', 3); show(); };
   $('diff').oninput = e => { SAVE.difficulty = +e.target.value; saveGame(); show(); };
   $('meleeSeg').onclick = e => { const b = e.target.closest('[data-melee]'); if (!b) return; SAVE.melee = b.dataset.melee; saveGame(); AU.init(); AU.play('swing'); show(); };
   $('tutChk').onchange = e => { G.wantTut = e.target.checked; };
@@ -391,12 +434,14 @@ function resumeGame() { hideScreen(); G.state = 'play'; input.active = true; AU.
 function showResult(win) {
   G.state = 'over'; input.active = false; clearKeys();
   const acc = G.shots ? Math.round(G.hits / G.shots * 100) : 0;
+  const libTxt = (G.libGain >= 0 ? '+' : '') + (G.libGain || 0) + '% sector liberation' + (G.libDone ? ' · SECTOR LIBERATED!' : ' (' + SAVE.lib + '%)');
   const rows = [['Bugs killed', G.kills, ''], ['Accuracy', acc, '%'], ['Stratagems used', G.stratUsed, ''], ['Reinforcements used', G.deaths, ''], ['Samples', G.samples || 0, ''], ['Time', Math.round(G.time), 'time']];
   const medal = !win ? '' : G.deaths === 0 && G.time < 720 ? 'gold' : G.deaths <= 2 && G.time < 1080 ? 'silver' : 'bronze';
   showScreen(
     '<h2 class="big-res ' + (win ? 'win' : 'lose') + '">' + (win ? 'MISSION COMPLETE' : 'MISSION FAILED') + '</h2>' +
     '<div class="rrows">' + rows.map((r, i) => '<div class="rrow" id="rr' + i + '"><span>' + r[0] + '</span><b>–</b></div>').join('') + '</div>' +
     '<div id="medal"></div>' +
+    '<p class="lib-res' + (G.libGain > 0 ? ' up' : '') + '">' + libTxt + '</p>' +
     '<button class="big" id="againBtn">' + (win ? 'Next mission (' + SAVE.level + ')' : 'Retry mission') + '</button>' +
     '<p class="note">\u201C' + SLOGANS[(Math.random() * SLOGANS.length) | 0] + '\u201D · ' + SAVE.wins + ' missions won · ' + SAVE.kills + ' bugs killed</p>'
   , '', 'war-bg');

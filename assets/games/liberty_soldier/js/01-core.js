@@ -17,7 +17,7 @@ function mulberry32(a) {
 /* ---------- save ---------- */
 const SAVE_KEY = 'hive_drop_v1'; // kept from the game's first name (Hive Drop) so existing saves still load
 const SAVE = (() => {
-  const def = { level: 1, best: 1, wins: 0, kills: 0, deaths: 0, sound: true, loadout: null, gfx: 'high', difficulty: 1, melee: 'knife', tutDone: false, samples: { c: 0, r: 0 }, unlocked: null };
+  const def = { level: 1, best: 1, wins: 0, kills: 0, deaths: 0, sound: true, loadout: null, gfx: 'high', difficulty: 1, melee: 'knife', tutDone: false, samples: { c: 0, r: 0 }, unlocked: null, primary: 'rifle', booster: 'vitals', lib: 0, sector: 1 };
   if (!def.samples || typeof def.samples !== 'object') def.samples = { c: 0, r: 0 };
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
@@ -132,6 +132,9 @@ const AU = (() => {
     acid() { hiss(0.15, 0.15, 1800, 6, 0.5); },
     upload() { tone(880, 0.05, 'sine', 0.06); },
     flame() { hiss(0.14, 0.18, 1400, 1, 0.6); },
+    zap() { hiss(0.25, 0.35, 6000, 0.8, 0.3); tone(rand(900, 1400), 0.18, 'sawtooth', 0.08, 0.2); },
+    shotgun() { hiss(0.12, 0.7, 1800, 1, 1, 0, 'bandpass'); hiss(0.22, 0.3, 900, 1, 0.3); tone(60, 0.14, 'sine', 0.6, 0.5); },
+    dmr() { hiss(0.06, 0.6, 3000, 1.2, 1, 0, 'bandpass'); hiss(0.2, 0.22, 1400, 1, 0.3); tone(110, 0.1, 'sine', 0.5, 0.4); },
     rail() { tone(1800, 0.25, 'sawtooth', 0.15, 0.1); hiss(0.3, 0.35, 5000, 1, 0.2); },
     gl() { tone(220, 0.1, 'square', 0.15, 0.5); hiss(0.12, 0.3, 1500, 1, 0.3); },
     mortar() { tone(110, 0.25, 'sine', 0.35, 0.5); hiss(0.25, 0.3, 900, 1, 0.3); },

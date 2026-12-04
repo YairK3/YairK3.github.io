@@ -70,10 +70,12 @@ function msg(text, color) {
 }
 
 /* ---------- player ---------- */
+function primaryId() { const id = SAVE.primary; return PRIMARIES.includes(id) && isUnlocked(id) ? id : 'rifle'; }
+function hasBooster(id) { return SAVE.booster === id; }
 function makeWeapon(id) { const d = WEAPONS[id]; return { id, def: d, ammo: d.mag, mags: d.mags }; }
 function newPlayer(x, y) {
   return {
-    x, y, vx: 0, vy: 0, r: 13, hp: 100, ang: -Math.PI / 2, weapons: [makeWeapon('rifle'), null], cur: 0,
+    x, y, vx: 0, vy: 0, r: 13, hp: 100, ang: -Math.PI / 2, weapons: [makeWeapon(primaryId()), null], cur: 0,
     fireT: 0, reloadT: 0, stims: 4, nades: 3, stam: 1, dead: false, respawnT: 0, inv: 0, walk: 0, hurtT: 0,
     dropT: 1.1, healT: 0, sprint: false, meleeT: 0, swing: 0, swingSide: 1, diveT: 0, proneT: 0, ragT: 0, ragAng: 0, spin: 0, rvx: 0, rvy: 0, dvx: 0, dvy: 0, diveA: 0,
   };
@@ -165,6 +167,7 @@ function hurtPlayer(dmg, quiet, sx, sy) {
   const p = G.player;
   if (p.dead || p.inv > 0 || p.dropT > 0 || G.state !== 'play' || G.result) return;
   if (G.tut) dmg *= 0.25; // the tutorial is forgiving
+  if (hasBooster('vitals')) dmg *= 0.8;
   const hpBefore = p.hp;
   p.hp -= dmg * G.diff.dmg;
   if (hpBefore >= 35 && p.hp < 35 && p.hp > 0) bark('lowhp'); p.hurtT = Math.max(p.hurtT, quiet ? 0.12 : 0.3);
@@ -184,7 +187,8 @@ function killPlayer() {
   }
   if (G.carried.c + G.carried.r > 0) { G.sampleDrops.push({ x: p.x, y: p.y, c: G.carried.c, r: G.carried.r }); G.carried.c = G.carried.r = 0; msg('Samples dropped. Recover them!', '#7dff8a'); }
   if (G.world.blackbox && G.world.blackbox.carried) { const b = G.world.blackbox; b.carried = false; b.x = p.x; b.y = p.y; }
-  if (G.lives > 0) { G.lives--; p.respawnT = 4; msg('Reinforcing… (' + G.lives + ' left)', '#ff6b5a'); }
+  if (G.departed) { p.respawnT = 999; msg('No destroyer, no reinforcements.', '#ff6b5a'); G.overT = 2.5; G.result = 'lose'; }
+  else if (G.lives > 0) { G.lives--; p.respawnT = 4; msg('Reinforcing… (' + G.lives + ' left)', '#ff6b5a'); }
   else { p.respawnT = 999; msg('No reinforcements left.', '#ff6b5a'); G.overT = 2.5; G.result = 'lose'; }
 }
 function respawn() {
@@ -197,8 +201,9 @@ function respawn() {
   }
   p.x = x; p.y = y; p.vx = p.vy = 0; p.hp = 100; p.dead = false; p.dropT = 2.8; p.inv = 0; p.reinforce = true; // blue beam first, then the pod (steerable with WASD)
   msg('WASD: steer your pod onto bugs', '#5aaaff');
-  p.weapons[0] = makeWeapon('rifle'); p.cur = 0; p.reloadT = 0;
+  p.weapons[0] = makeWeapon(primaryId()); p.cur = 0; p.reloadT = 0;
   p.stims = Math.max(p.stims, 2); p.nades = Math.max(p.nades, 2);
+  if (hasBooster('packed')) { p.weapons[0].mags = p.weapons[0].def.maxMags; p.stims = Math.max(p.stims, 4); p.nades = Math.max(p.nades, 4); }
 }
 
 function updatePlayer(dt) {
@@ -258,9 +263,10 @@ function updatePlayer(dt) {
   if (len > 1) { mx /= len; my /= len; }
   const wantSprint = (keys.ShiftLeft || keys.ShiftRight) && len > 0.1;
   p.sprint = wantSprint && p.stam > 0.02;
-  if (p.sprint) p.stam = Math.max(0, p.stam - dt * 0.28); else p.stam = Math.min(1, p.stam + dt * (len > 0.1 ? 0.12 : 0.22));
+  const lungs = hasBooster('lungs'), heat = G.hz && G.hz.k === 'heat' ? 0.5 : 1;
+  if (p.sprint) p.stam = Math.max(0, p.stam - dt * (lungs ? 0.18 : 0.28)); else p.stam = Math.min(1, p.stam + dt * (len > 0.1 ? 0.12 : 0.22) * (lungs ? 1.4 : 1) * heat);
   const wcur = curWeapon(), bb = G.world.blackbox;
-  const sp = 165 * (p.sprint ? 1.55 : 1) * (p.reloadT > 0 ? 0.85 : 1) * (wcur.def.heavy ? 0.85 : 1) * (bb && bb.carried ? 0.65 : 1);
+  const sp = 165 * (p.sprint ? 1.55 : 1) * (p.reloadT > 0 ? 0.85 : 1) * (wcur.def.heavy ? 0.85 : 1) * (bb && bb.carried ? 0.65 : 1) * (G.hz && G.hz.quake > 0 ? 0.55 : 1);
   const k = 1 - Math.exp(-dt * 14);
   p.vx = lerp(p.vx, mx * sp, k); p.vy = lerp(p.vy, my * sp, k);
   p.x += p.vx * dt; p.y += p.vy * dt;
@@ -274,17 +280,20 @@ function updatePlayer(dt) {
     p.reloadT -= dt;
     if (p.reloadT <= 0) { w.ammo = d.mag; w.mags--; p.reloadT = 0; }
   } else {
-    const firing = mouse.down && !mouse.consumed && !(G.world.blackbox && G.world.blackbox.carried);
+    const firing = mouse.down && !mouse.consumed && !(G.world.blackbox && G.world.blackbox.carried && !d.oneHand);
     if (!firing && (p.heat || 0) > 4 && Math.random() < dt * 12) { const q = part(p.x + Math.cos(p.ang) * 24, p.y + Math.sin(p.ang) * 24, rand(-10, 10), -rand(10, 30), 0.9, 3, 'rgba(190,190,190,.35)', 0.95, 8); q.kind = 3; } // muzzle smoke after a burst
     if (!firing) p.heat = Math.max(0, (p.heat || 0) - dt * 6);
     if (firing && !G.menu.ready && !G.menu.open && !p.sprint && p.fireT <= 0) {
       if (w.ammo > 0) {
         w.ammo--; p.fireT = d.rate;
-        const a = p.ang + (Math.random() - 0.5) * d.spread;
         const mx2 = p.x + Math.cos(p.ang) * 20, my2 = p.y + Math.sin(p.ang) * 20;
-        const nb = fireBullet(mx2, my2, a, d.speed * (d.flame ? rand(0.8, 1.1) : 1), d.dmg, 0, d.range / d.speed, d.blast, d.color);
-        if (nb) { nb.flame = !!d.flame; nb.pierce = !!d.pierce; nb.pen = d.pen; if (d.pierce) nb.hits = []; }
-        if (!d.flame) G.shots++;
+        let a = p.ang;
+        for (let pi = 0; pi < (d.pellets || 1); pi++) { // the scattergun fires several pellets
+          a = p.ang + (Math.random() - 0.5) * d.spread;
+          const nb = fireBullet(mx2, my2, a, d.speed * (d.flame ? rand(0.8, 1.1) : d.pellets ? rand(0.85, 1.1) : 1), d.dmg, 0, d.range / d.speed, d.blast, d.color);
+          if (nb) { nb.flame = !!d.flame; nb.pierce = !!d.pierce; nb.pen = d.pen; if (d.pierce) nb.hits = []; }
+          if (!d.flame) G.shots++;
+        }
         part(mx2, my2, Math.cos(a) * 60, Math.sin(a) * 60, 0.06, d.blast ? 9 : 6, '#ffd27a', 0.8);
         addLight(mx2, my2, d.flame ? 110 : d.pierce ? 220 : 170, d.flame ? '255,140,60' : d.pierce ? '150,225,255' : '255,205,130', d.flame ? 0.08 : 0.07, 1);
         if (!d.flame && !d.blast) { // ejected shell casing

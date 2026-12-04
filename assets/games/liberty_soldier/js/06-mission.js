@@ -23,7 +23,9 @@ function startMission(level) {
   G.cam.x = w.start.x; G.cam.y = w.start.y;
   G.diff = DIFFS[clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1)];
   G.shots = 0; G.hits = 0; G.stratUsed = 0;
-  G.kills = 0; G.deaths = 0; G.lives = G.maxLives = G.diff.lives; G.time = 0;
+  G.kills = 0; G.deaths = 0; G.lives = G.maxLives = G.diff.lives + (hasBooster('budget') ? 2 : 0); G.time = 0;
+  G.clock = 0; G.departed = false; G.warned = 0; // mission timer: the destroyer leaves orbit at MISSION_LIMIT
+  G.hz = w.hazard ? { k: w.hazard, t: w.hazard === 'meteor' ? 20 : rand(45, 70), on: 0, quake: 0 } : null;
   G.phase = 'obj'; G.waveT = Math.max(28, 55 - level * 3) * G.diff.wave; G.extractT = -1; G.shuttle = null; G.overT = -1; G.result = null;
   G.cd = {}; CM.open = false; CM.ready = null; CM.input = ''; G.tut = null;
   G.maxAliens = Math.round((70 + level * 10) * G.diff.cap);
@@ -107,6 +109,7 @@ function updateMission(dt) {
   const alive = !p.dead && p.dropT <= 0;
   G.time += dt;
   if (G.tut) updateTutorial(dt);
+  else if (!G.intro && G.result == null) { updateClock(dt); if (G.hz) updateHazard(dt); }
   // terminals
   for (const t of w.terminals) {
     if (t.done) continue;
@@ -194,6 +197,45 @@ function updateMission(dt) {
   if (G.msgs) for (let i = G.msgs.length - 1; i >= 0; i--) { G.msgs[i].t -= dt; if (G.msgs[i].t <= 0) { G.msgs.splice(i, 1); G.msgDirty = true; } }
 }
 
+/* mission timer: warnings at 5 and 1 minutes, then the destroyer leaves: no stratagems (extraction still works) and no reinforcements */
+function updateClock(dt) {
+  G.clock += dt;
+  const left = MISSION_LIMIT - G.clock;
+  if (left <= 300 && G.warned < 1) { G.warned = 1; msg('5 minutes until the destroyer leaves orbit', '#ffd23c'); AU.play('alarm'); }
+  if (left <= 60 && G.warned < 2) { G.warned = 2; msg('1 minute until the destroyer leaves orbit!', '#ff6b5a'); AU.play('alarm'); }
+  if (left <= 0 && !G.departed) { G.departed = true; CM.ready = null; closeMenu(); msg('The destroyer has left orbit. No stratagems, no reinforcements!', '#ff6b5a'); AU.play('lose'); }
+}
+/* planet hazards (G.hz.k): ion storms, meteor showers, tremors. Heat only changes stamina (updatePlayer). */
+function updateHazard(dt) {
+  const h = G.hz, p = G.player, alive = !p.dead && p.dropT <= 0;
+  if (h.k === 'heat') return;
+  h.t -= dt;
+  if (h.k === 'ion') {
+    if (h.on > 0) {
+      h.on -= dt;
+      if (Math.random() < dt * 1.2) { G.flash = Math.max(G.flash || 0, 0.12); AU.play('zap'); } // lightning
+      if (Math.random() < dt * 20) part(p.x + rand(-300, 300), p.y + rand(-220, 220), 0, 0, 0.2, 2, '#9fd0ff', 0.9);
+      if (h.on <= 0) { h.t = rand(60, 90); msg('Ion storm passed. Stratagems online.', '#7ab8ff'); }
+    } else if (h.t <= 0) { h.on = 15; CM.ready = null; closeMenu(); msg('Ion storm! Stratagems offline for 15 s', '#7ab8ff'); AU.play('alarm'); }
+  } else if (h.k === 'meteor') {
+    if (h.t <= 0 && alive) {
+      h.t = rand(2.5, 5);
+      for (let k = 0; k < 10; k++) {
+        const a = Math.random() * TAU, d = rand(120, 650), x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d;
+        if (!freeSpot(x, y, 20)) continue;
+        G.strikes.push({ x, y, r: 55, dmg: 260, t: 1.6, warn: true, meteor: true });
+        break;
+      }
+    }
+  } else if (h.k === 'tremor') {
+    if (h.quake > 0) { h.quake -= dt; G.shake = Math.max(G.shake, 6); }
+    else if (h.t <= 0 && alive) {
+      h.t = rand(45, 70); h.quake = 2.5;
+      msg('Tremor!', '#c8a070'); AU.play('bigboom'); AU.muffle(0.8);
+      spawnGroup(p.x, p.y, (2 + G.level) * hiveFactor(), 420, 620, true); // the ground shakes bugs loose
+    }
+  }
+}
 /* the Heron: shadow sweeps in from T-10, lands over the last 3 s, drops its ramp; board by standing on the ramp */
 function updateHeron(dt) {
   const s = G.shuttle, e = G.world.extract, p = G.player;
@@ -220,6 +262,11 @@ function endMission() {
   if (win) { SAVE.samples.c += G.carried.c; SAVE.samples.r += G.carried.r; } // samples only count if you extract with them
   SAVE.kills += G.kills; SAVE.deaths += G.deaths;
   if (win) { SAVE.wins++; SAVE.level = G.level + 1; SAVE.best = Math.max(SAVE.best, SAVE.level); }
+  // sector liberation: wins push it up (more on higher difficulty), losses push it back a little
+  const di = clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1);
+  G.libGain = win ? 6 + di * 3 + (G.optDone ? 2 : 0) : -Math.min(3, SAVE.lib || 0);
+  SAVE.lib = (SAVE.lib || 0) + G.libGain; G.libDone = false;
+  if (SAVE.lib >= 100) { SAVE.lib = 0; SAVE.sector = (SAVE.sector || 1) + 1; G.libDone = true; }
   saveGame();
   if (!win) AU.play('lose');
   showResult(win);

@@ -252,3 +252,27 @@ button.deploy:disabled { opacity: .4; cursor: not-allowed; }
 .lo-card.on .lo-n { top: -8px; right: -8px; width: 18px; height: 18px; line-height: 18px; text-align: center; border-radius: 50%; background: #ffd23c; color: #14171c; font-size: 12px; }
 .lo-card.on.locked .ib { filter: grayscale(1) brightness(.5); }
 .lo-slot:not(.empty) { outline: 2px solid #ffd23c; box-shadow: 0 0 10px rgba(255,210,60,.5); }
+
+/* destroyer countdown and hazard card */
+#mission span.late { color: #ff6b5a; animation: blink .6s infinite alternate; }
+#objectives .oc.hz { --oc: #c8a070; opacity: .85; }
+#objectives .oc.hz.act { --oc: #ff8a3a; opacity: 1; }
+
+/* briefing: mission picker, hazard, liberation, restart */
+.msel { background: none; border: 1px solid #3c4450; color: #ffd23c; font: inherit; font-size: 12px; padding: 0 6px; margin: 0 5px; cursor: pointer; line-height: 18px; }
+.msel:hover:not(:disabled) { background: rgba(255,210,60,.15); }
+.msel:disabled { opacity: .25; cursor: default; }
+.obj-line .tl { color: #aab4c0; }
+.hz-line { margin: 4px 0 0; font-size: 13px; color: #c8d0da; border-left: 3px solid var(--hz); padding-left: 8px; }
+.hz-line b { color: var(--hz); text-transform: uppercase; letter-spacing: .5px; margin-right: 4px; }
+.lib { display: flex; align-items: center; gap: 8px; margin: 8px 0 2px; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: #8a96a4; }
+.lib-bar { flex: 1; height: 8px; background: rgba(255,255,255,.08); border: 1px solid #2c333d; }
+.lib-bar i { display: block; height: 100%; background: linear-gradient(90deg, #4fc3ff, #7dff8a); }
+.lib b { color: #7dff8a; font-size: 14px; }
+.lib-res { margin: 6px 0 0; color: #aab4c0; font-weight: 700; letter-spacing: .5px; } .lib-res.up { color: #7dff8a; }
+.seg button.locked { opacity: .6; } .seg button small { font-size: 11px; } .seg button .smp { margin: 0 3px 1px 4px; width: 6px; height: 6px; }
+.restart { display: block; margin: 14px auto 0; background: none; border: 1px solid #3c4450; color: #8a96a4; font: inherit; font-size: 13px; padding: 4px 12px; cursor: pointer; }
+.restart:hover { color: #e8ecf1; border-color: #5a6472; }
+.restart.armed { color: #ff6b5a; border-color: #ff6b5a; }
+#primSeg, #boostSeg { display: flex; flex-wrap: wrap; row-gap: 4px; }
+#primSeg button, #boostSeg button { padding: 4px 10px; }

@@ -38,8 +38,15 @@ function callinReady(c) {
   if (c.falcon) return G.falcon.rearm <= 0 && (G.falcon.uses[c.id] || 0) > 0 && (G.cd[c.id] || 0) <= 0;
   return (G.cd[c.id] || 0) <= 0;
 }
-/* a living spore tower blocks stratagems within 500 units */
-function jammed() { const t = G.world.tower, p = G.player; return !!t && !t.dead && d2(p.x, p.y, t.x, t.y) < 500 * 500; }
+/* stratagems are blocked within 500 of a living spore tower, during an ion storm, and once the destroyer has left orbit */
+function jamReason() {
+  const t = G.world.tower, p = G.player;
+  if (G.departed) return 'The destroyer has left orbit';
+  if (G.hz && G.hz.on > 0 && G.hz.k === 'ion') return 'Ion storm: stratagems offline';
+  if (t && !t.dead && d2(p.x, p.y, t.x, t.y) < 500 * 500) return 'Stratagems jammed: destroy the spore tower';
+  return '';
+}
+function jammed() { return !!jamReason(); }
 /* Falcon-1: jet strikes share charges; when every equipped one is used up, all rearm together */
 function falconReset() { G.falcon.rearm = 0; for (const c of CALLINS) if (c.falcon) G.falcon.uses[c.id] = c.falcon; }
 function openMenu() {
@@ -61,7 +68,7 @@ function menuArrow(dir) {
   if (!any) {
     CM.input = ''; CM.err = 0.35; AU.play('err');
     if (G.phase === 'exfil' && CALLIN_BY_ID.extract.code.startsWith(inp) && !inExtractZone()) msg('Call extraction at the pad terminal', '#ffd23c');
-    else if (jammed()) msg('Stratagems jammed: destroy the spore tower', '#ff9a3a');
+    else if (jammed()) msg(jamReason(), '#ff9a3a');
     return;
   }
   CM.input = inp; AU.play('beep', inp.length);
@@ -245,7 +252,7 @@ function updatePods(dt) {
     if (!near) continue;
     if (pod.kind === 'supply') {
       pod.used = true; pod.life = 0;
-      p.weapons[0].mags = WEAPONS.rifle.maxMags;
+      p.weapons[0].mags = p.weapons[0].def.maxMags;
       if (p.weapons[1]) p.weapons[1].mags = p.weapons[1].def.maxMags;
       p.nades = 4; p.stims = 4;
       msg('Resupplied', '#7dff8a');
@@ -269,6 +276,7 @@ function interact() {
   const p = G.player;
   if (p.dead) return;
   const bb = G.world.blackbox; if (bb && bb.carried) { bb.carried = false; bb.cool = 1; msg('Black box dropped'); return; }
+  for (const c of G.world.caches) if (!c.open && d2(p.x, p.y, c.x, c.y) < 40 * 40) { openCache(c); return; }
   for (const t of G.world.terminals) if (t.inside && !t.unlocked && !t.done) { G.termPanel = { t, input: '', err: 0 }; AU.play('beep', 0); return; } // uplink code panel
   for (let i = 0; i < G.pods.length; i++) {
     const pod = G.pods[i];
@@ -276,6 +284,15 @@ function interact() {
   }
 }
 
+/* supply cache: one random reward */
+function openCache(c) {
+  const p = G.player, r = Math.random();
+  c.open = true; AU.play('pickup'); burst(c.x, c.y, 10, '#e0c84a', 90, 0.5, 3);
+  if (r < 0.35) { for (const w of p.weapons) if (w) w.mags = Math.min(w.def.maxMags, w.mags + Math.ceil(w.def.maxMags / 3)); msg('Cache: ammo', '#e0c84a'); }
+  else if (r < 0.6) { p.nades = Math.min(6, p.nades + 2); msg('Cache: +2 grenades', '#e0c84a'); }
+  else if (r < 0.85) { p.stims = Math.min(6, p.stims + 2); msg('Cache: +2 stims', '#e0c84a'); }
+  else { G.carried.c += 2; msg('Cache: +2 samples', '#7dff8a'); }
+}
 /* nearest live alien to (x,y) between minR and maxR */
 function nearestAlien(x, y, minR, maxR) {
   queryAliens(x, y, maxR);

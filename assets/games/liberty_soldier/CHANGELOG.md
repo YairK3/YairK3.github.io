@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-08
+- New: planet hazards from mission 2: ion storms (stratagems offline for 15 s), meteor showers, scorching heat (slow stamina) or tremors (quakes that slow you and shake bugs loose). The briefing shows which one you'll face.
+- New: a 25-minute mission timer. When it runs out the destroyer leaves orbit: no more stratagems or reinforcements, but you can still extract.
+- New: choose your primary weapon (AR-7 Rifle, SG-8 Scattergun, SMG-9 Ranger, MR-3 Marksman) and a booster (Hardened Vitals, Marathon Lungs, Packed Pod, Extra Reinforcements) on the briefing screen. The SMG and Marksman cost samples. The SMG fires one-handed, even while you carry the black box.
+- New: supply caches hidden around each planet. Press E to open one for ammo, grenades, stims or samples.
+- New: sector liberation. Every win pushes it up (more on harder difficulties); at 100% the sector is liberated and the next one starts.
+- New: go back to any mission you've reached with the arrows next to the mission number, or restart the whole campaign (button under the controls, click twice).
+
 ## 2026-12-07
 - Changed: brutes and chargers turn slowly, so you can circle round to their weak back. They're winded for a moment after every charge, and a charger that slams into a rock is stunned for 3.5 s.
 - Changed: your chosen stratagems stand out on the briefing screen (gold frame and glow; the rest are dimmed).

@@ -190,6 +190,11 @@ function draw(dt) {
     const f = clamp(1 - s.t / 1.2, 0, 1);
     ctx.strokeStyle = 'rgba(255,60,40,' + (0.3 + f * 0.6) + ')'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(s.x, s.y, s.r * (1.4 - f * 0.4), 0, TAU); ctx.stroke();
+    if (s.meteor && s.t < 0.9) { // a burning rock streaks in from the upper left
+      const k = s.t / 0.9, hx = s.x - 260 * k, hy = s.y - 420 * k;
+      ctx.strokeStyle = 'rgba(255,150,60,.55)'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(hx - 70, hy - 110); ctx.lineTo(hx, hy); ctx.stroke();
+      ctx.fillStyle = '#ffe0a0'; ctx.beginPath(); ctx.arc(hx, hy, 7, 0, TAU); ctx.fill(); ctx.lineCap = 'butt';
+    }
   }
   // particles
   for (let pass = 0; pass < 2; pass++) { // pass 0: smoke, dust, casings; pass 1: additive sparks and fire
@@ -435,6 +440,7 @@ function drawTacticalMap() {
   ctx.fillStyle = 'rgba(255,70,50,.85)';
   for (const a of G.aliens) if (a.aggro) ctx.fillRect(ox + a.x * k - 1.5, oy + a.y * k - 1.5, 3, 3);
   for (const n of w.nests) { if (n.dead) continue; const x = ox + n.x * k, y = oy + n.y * k; ctx.fillStyle = '#ff9a3a'; ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.lineTo(x + 8, y); ctx.lineTo(x, y + 8); ctx.lineTo(x - 8, y); ctx.closePath(); ctx.fill(); ctx.fillText('NEST ' + n.holes.filter(h => !h.dead).length, x, y - 12); }
+  ctx.fillStyle = '#e0c84a'; for (const c of w.caches) if (!c.open) ctx.fillRect(ox + c.x * k - 3, oy + c.y * k - 3, 6, 6);
   for (const t of w.terminals) { const x = ox + t.x * k, y = oy + t.y * k; ctx.fillStyle = t.done ? '#50dc8c' : '#4fc3ff'; ctx.fillRect(x - 6, y - 6, 12, 12); ctx.fillText('UPLINK ' + t.label, x, y - 10); }
   { const x = ox + w.extract.x * k, y = oy + w.extract.y * k; ctx.strokeStyle = '#ffd23c'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, 9, 0, TAU); ctx.stroke(); ctx.fillStyle = '#ffd23c'; ctx.fillText('EXTRACTION', x, y - 14); }
   for (const b of G.beacons) { ctx.fillStyle = 'rgb(' + catRgb(b.c) + ')'; ctx.beginPath(); ctx.arc(ox + b.x * k, oy + b.y * k, 4, 0, TAU); ctx.fill(); }

@@ -655,6 +655,19 @@ function drawSamples(w, vis) {
     ctx.strokeStyle = 'rgba(125,255,138,' + (0.4 + 0.5 * pu) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sd.x, sd.y, 18 + pu * 4, 0, TAU); ctx.stroke();
     ctx.fillStyle = '#7dff8a'; ctx.font = '700 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('SAMPLES', sd.x, sd.y - 26);
   }
+  const p = G.player;
+  for (const c of w.caches) { // supply caches: olive crate with a yellow stripe; E opens it
+    if (!vis(c.x, c.y, 30)) continue;
+    ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.rot);
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(-12, -6, 28, 18);
+    ctx.fillStyle = c.open ? '#3a3f2e' : '#5c6440'; ctx.fillRect(-14, -9, 28, 18);
+    ctx.fillStyle = c.open ? '#1a1c16' : '#e0c84a'; ctx.fillRect(-14, -2, 28, 3);
+    if (c.open) { ctx.fillStyle = '#4a5034'; ctx.fillRect(-14, -16, 28, 6); }
+    else { ctx.fillStyle = Math.sin(G.t * 4 + c.x) > 0 ? '#9dff6a' : '#2e4a1e'; ctx.fillRect(7, -7, 4, 3); }
+    ctx.strokeStyle = 'rgba(20,22,16,.8)'; ctx.lineWidth = 1.5; ctx.strokeRect(-14, -9, 28, 18);
+    ctx.restore();
+    if (!c.open && d2(p.x, p.y, c.x, c.y) < 90 * 90) { ctx.fillStyle = '#e0c84a'; ctx.font = '700 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(d2(p.x, p.y, c.x, c.y) < 40 * 40 ? '[E] OPEN CACHE' : 'SUPPLY CACHE', c.x, c.y - 18); }
+  }
   const bb = w.blackbox;
   if (bb && !bb.delivered && !bb.carried && vis(bb.x, bb.y, 20)) {
     ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(bb.x - 8, bb.y - 4, 20, 14);

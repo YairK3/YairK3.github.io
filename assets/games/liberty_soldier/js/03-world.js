@@ -145,6 +145,18 @@ function genWorld(level) {
   if (w.optional === 'tower') { const n = w.nests[0], a = rnd() * TAU; w.tower = { x: n.x + Math.cos(a) * 190, y: n.y + Math.sin(a) * 190, r: 26, hp: 1400, max: 1400, dead: false, ph: rnd() * TAU }; }
   else { for (let tries = 0; tries < 200; tries++) { const x = 300 + rnd() * (W - 600), y = 300 + rnd() * (H - 600); if (d2(x, y, w.start.x, w.start.y) < 1200 * 1200 || d2(x, y, w.extract.x, w.extract.y) < 1000 * 1000 || w.rocks.some(r => d2(x, y, r.x, r.y) < (r.r + 40) ** 2)) continue; w.blackbox = { x, y, carried: false, delivered: false }; break; } }
 
+  // supply caches (seeded): crates to find and open with E (ammo, grenades, stims or samples)
+  w.caches = [];
+  for (let k = 0, tries = 0; k < 6 && tries < 300; tries++) {
+    const x = 250 + rnd() * (W - 500), y = 250 + rnd() * (H - 500);
+    if (d2(x, y, w.start.x, w.start.y) < 700 * 700 || w.rocks.some(r => d2(x, y, r.x, r.y) < (r.r + 40) ** 2) || w.caches.some(c => d2(x, y, c.x, c.y) < 900 * 900)) continue;
+    if (w.nests.some(n => d2(x, y, n.x, n.y) < 300 * 300) || w.terminals.some(t => d2(x, y, t.x, t.y) < 200 * 200)) continue;
+    w.caches.push({ x, y, open: false, rot: (rnd() - 0.5) * 0.6 }); k++;
+  }
+  // planet hazard: none on mission 1; frost worlds never get heat
+  const hzKeys = Object.keys(HAZARDS).filter(k => k !== 'heat' || w.pal.weather !== 'snow');
+  w.hazard = level >= 2 ? hzKeys[(rnd() * hzKeys.length) | 0] : null;
+
   // rock grid
   w.gw = Math.ceil(W / ROCK_CELL); w.gh = Math.ceil(H / ROCK_CELL);
   w.grid = [];

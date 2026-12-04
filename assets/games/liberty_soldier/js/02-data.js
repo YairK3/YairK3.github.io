@@ -7,6 +7,10 @@ const WEAPONS = {
   rocket: { name: 'RL-4 Rocket Launcher', short: 'ROCKET', recoil: 12, heavy: true, mag: 1, mags: 6, maxMags: 6, rate: 0.6, dmg: 0, blast: { r: 85, dmg: 320 }, spread: 0, speed: 560, reload: 2.0, range: 900, sound: 'rocket', color: '#ff8a3a', backblast: true, pen: 4 },
   flame: { name: 'F-12 Flamethrower', short: 'FLAME', recoil: 0, mag: 150, mags: 2, maxMags: 3, rate: 0.035, dmg: 7, spread: 0.3, speed: 430, reload: 2.6, range: 230, sound: 'flame', color: '#ff9a3a', flame: true, pen: null }, // fire ignores armour
   rail: { name: 'RG-2 Railgun', short: 'RAIL', recoil: 8, heavy: true, mag: 1, mags: 14, maxMags: 20, rate: 0.8, dmg: 420, spread: 0, speed: 3200, reload: 1.0, range: 1000, sound: 'rail', color: '#9fe8ff', pierce: true, pen: 4 },
+  /* other primaries, picked on the briefing screen */
+  shotgun: { name: 'SG-8 Scattergun', short: 'SCATTER', mag: 8, mags: 6, maxMags: 8, recoil: 6, rate: 0.6, dmg: 16, pellets: 8, spread: 0.34, speed: 900, reload: 2.2, range: 320, sound: 'shotgun', color: '#ffd27a', pen: 1 },
+  smg: { name: 'SMG-9 Ranger', short: 'SMG', mag: 40, mags: 7, maxMags: 9, recoil: 1.2, rate: 0.07, dmg: 14, spread: 0.1, speed: 900, reload: 1.3, range: 520, sound: 'shot', color: '#ffe27a', pen: 1, oneHand: true }, // one-handed: fires while carrying the black box
+  dmr: { name: 'MR-3 Marksman', short: 'MARKSMAN', mag: 15, mags: 6, maxMags: 8, recoil: 5, rate: 0.32, dmg: 75, spread: 0.008, speed: 1500, reload: 2.0, range: 950, sound: 'dmr', color: '#fff0a0', pen: 2 },
   gl: { name: 'GL-6 Grenade Launcher', short: 'GL', recoil: 5, mag: 8, mags: 3, maxMags: 4, rate: 0.45, dmg: 0, blast: { r: 65, dmg: 180 }, spread: 0.03, speed: 520, reload: 2.8, range: 480, sound: 'gl', color: '#ffb347', pen: 2 },
 };
 
@@ -47,7 +51,27 @@ const FALCON_REARM = 45; // seconds, once every equipped jet strike is used up
 /* requisition: 8 stratagems start unlocked; the rest cost samples (c = common, r = rare) */
 const START_UNLOCKED = ['strafe', 'barrage', 'sentry', 'mg', 'resupply', 'precision', 'cluster', 'mines'];
 const UNLOCK_COST = { napalm: { c: 6, r: 0 }, heavy: { c: 8, r: 1 }, laser: { c: 10, r: 2 }, stun: { c: 6, r: 0 }, mortar: { c: 8, r: 0 }, shield: { c: 8, r: 1 },
-  rocket: { c: 6, r: 0 }, flame: { c: 6, r: 0 }, rail: { c: 8, r: 1 }, gl: { c: 6, r: 0 } };
+  rocket: { c: 6, r: 0 }, flame: { c: 6, r: 0 }, rail: { c: 8, r: 1 }, gl: { c: 6, r: 0 },
+  smg: { c: 4, r: 0 }, dmr: { c: 6, r: 1 } }; // primaries too (rifle and scattergun are free)
+const PRIMARIES = ['rifle', 'shotgun', 'smg', 'dmr'];
+const PRIMARY_DESC = { rifle: 'All-rounder. 30 rounds.', shotgun: 'Eight pellets. Deadly up close.', smg: 'Fast and one-handed: shoots while carrying the black box.', dmr: 'Slow, accurate, hard-hitting. Pierces light armour.' };
+
+/* boosters: one passive perk per mission, picked on the briefing screen */
+const BOOSTERS = {
+  vitals: { name: 'Hardened Vitals', desc: 'Take 20% less damage.' },
+  lungs: { name: 'Marathon Lungs', desc: 'Sprint longer and get your breath back faster.' },
+  packed: { name: 'Packed Pod', desc: 'Reinforce with full ammo, grenades and stims.' },
+  budget: { name: 'Extra Reinforcements', desc: '+2 reinforcements every mission.' },
+};
+
+/* planet hazards: one per mission from mission 2 (frost worlds never get heat) */
+const HAZARDS = {
+  ion: { name: 'Ion Storms', desc: 'Storms knock stratagems offline for 15 s at a time.', col: '#7ab8ff' },
+  meteor: { name: 'Meteor Showers', desc: 'Burning rocks fall around you. They crush bugs too.', col: '#ff8a3a' },
+  heat: { name: 'Scorching Heat', desc: 'Stamina recovers half as fast.', col: '#ff5a3c' },
+  tremor: { name: 'Tremors', desc: 'Quakes slow you down and shake bugs out of the ground.', col: '#c8a070' },
+};
+const MISSION_LIMIT = 25 * 60; // seconds until the destroyer leaves orbit
 
 /* Difficulty multipliers. "Hard" is the original balance; "Normal" is the default. */
 const DIFFS = [
