@@ -24,7 +24,7 @@ function startMission(level) {
   G.diff = DIFFS[clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1)];
   G.shots = 0; G.hits = 0; G.stratUsed = 0;
   G.kills = 0; G.deaths = 0; G.lives = G.maxLives = G.diff.lives + (hasBooster('budget') ? 2 : 0); G.time = 0;
-  G.clock = 0; G.departed = false; G.warned = 0; // mission timer: the destroyer leaves orbit at MISSION_LIMIT
+  G.clock = 0; G.departed = false; G.warned = 0; G.reinfT = 0; G.ord = 0; ensureOrder(); // mission timer: the destroyer leaves orbit at MISSION_LIMIT
   G.hz = w.hazard ? { k: w.hazard, t: w.hazard === 'meteor' ? 20 : rand(45, 70), on: 0, quake: 0 } : null;
   G.phase = 'obj'; G.waveT = Math.max(28, 55 - level * 3) * G.diff.wave; G.extractT = -1; G.shuttle = null; G.overT = -1; G.result = null;
   G.cd = {}; CM.open = false; CM.ready = null; CM.input = ''; G.tut = null;
@@ -109,7 +109,7 @@ function updateMission(dt) {
   const alive = !p.dead && p.dropT <= 0;
   G.time += dt;
   if (G.tut) updateTutorial(dt);
-  else if (!G.intro && G.result == null) { updateClock(dt); if (G.hz) updateHazard(dt); }
+  else if (!G.intro && G.result == null) { updateClock(dt); if (G.hz) updateHazard(dt); updateReinforce(dt); }
   // terminals
   for (const t of w.terminals) {
     if (t.done) continue;
@@ -197,6 +197,27 @@ function updateMission(dt) {
   if (G.msgs) for (let i = G.msgs.length - 1; i >= 0; i--) { G.msgs[i].t -= dt; if (G.msgs[i].t <= 0) { G.msgs.splice(i, 1); G.msgDirty = true; } }
 }
 
+/* the reinforcement budget recharges one at a time while you're below the maximum (not after the destroyer leaves) */
+function reinforceTime() { return hasModule('bridge') ? 90 : 150; }
+function updateReinforce(dt) {
+  if (G.departed || G.lives >= G.maxLives || G.player.dead) { G.reinfT = 0; return; }
+  G.reinfT += dt;
+  if (G.reinfT >= reinforceTime()) { G.reinfT = 0; G.lives++; msg('Reinforcement budget +1', '#4fc3ff'); AU.play('ready'); }
+}
+/* Major Orders: one campaign goal at a time; progress counts in G.ord during a mission and is banked when it ends */
+function newOrder(prev) {
+  const pool = ORDER_TYPES.filter(o => !prev || o.k !== prev.k), o = pool[(Math.random() * pool.length) | 0];
+  return { k: o.k, goal: o.goal, prog: 0, n: (prev ? prev.n : 0) + 1, reward: { c: 8, r: 2 } };
+}
+function ensureOrder() { if (!SAVE.order || !ORDER_TYPES.some(o => o.k === SAVE.order.k)) SAVE.order = newOrder(null); }
+function orderText(o) { return ORDER_TYPES.find(t => t.k === o.k).text(o.goal); }
+function orderTick(k, n) { if (!G.tut && SAVE.order && SAVE.order.k === k && n > 0) G.ord = (G.ord || 0) + n; }
+function bankOrder() {
+  const o = SAVE.order; G.orderDone = null;
+  if (!o || !G.ord) return;
+  o.prog = Math.min(o.goal, o.prog + G.ord);
+  if (o.prog >= o.goal) { SAVE.samples.c += o.reward.c; SAVE.samples.r += o.reward.r; G.orderDone = { text: orderText(o), reward: o.reward }; SAVE.order = newOrder(o); }
+}
 /* mission timer: warnings at 5 and 1 minutes, then the destroyer leaves: no stratagems (extraction still works) and no reinforcements */
 function updateClock(dt) {
   G.clock += dt;
@@ -248,7 +269,21 @@ function updateHeron(dt) {
   } else if (s.state === 'land') {
     s.x = e.x; s.y = e.y; s.h = 200 * clamp(G.extractT / 3, 0, 1);
     if (Math.random() < 0.6) { const a = Math.random() * TAU; const q = part(e.x + Math.cos(a) * 30, e.y + Math.sin(a) * 30, Math.cos(a) * 220, Math.sin(a) * 220, 1.2, 9, 'rgba(160,140,120,.4)', 0.93, 20); q.kind = 3; } // rotor dust
-  } else if (s.state === 'wait') {
+  }
+  if (s.state !== 'leave' && G.extractT < 7) { // the Heron's door gunner covers the pad while it comes in and waits
+    s.gunT = (s.gunT || 0) - dt;
+    if (s.gunT <= 0) {
+      s.gunT = 0.11;
+      const t = nearestAlien(e.x, e.y, 0, 420);
+      if (t) {
+        const gx = s.x + 20, gy = s.y - s.h * 0.4, a = Math.atan2(t.y - gy, t.x - gx) + rand(-0.04, 0.04);
+        const b = fireBullet(gx, gy, a, 1300, 32, 2, 0.6, null, '#ffcf5a'); if (b) b.pen = 2;
+        addLight(gx, gy, 120, '255,200,120', 0.06, 1);
+        s.shots = (s.shots || 0) + 1; if (s.shots % 3 === 0) AU.play('mg');
+      }
+    }
+  }
+  if (s.state === 'wait') {
     s.h = 0; s.ramp = Math.min(1, s.ramp + dt / 0.6);
     const rx = e.x - 62 - 17, ry = e.y; // ramp centre
     const on = !p.dead && Math.abs(p.x - rx) < 24 && Math.abs(p.y - ry) < 20;
@@ -261,6 +296,8 @@ function endMission() {
   G.samples = G.carried.c + G.carried.r;
   if (win) { SAVE.samples.c += G.carried.c; SAVE.samples.r += G.carried.r; } // samples only count if you extract with them
   SAVE.kills += G.kills; SAVE.deaths += G.deaths;
+  if (win) { orderTick('extract', 1); orderTick('samples', G.carried.c + G.carried.r); }
+  bankOrder();
   if (win) { SAVE.wins++; SAVE.level = G.level + 1; SAVE.best = Math.max(SAVE.best, SAVE.level); }
   // sector liberation: wins push it up (more on higher difficulty), losses push it back a little
   const di = clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1);
@@ -306,7 +343,7 @@ const TUT_STEPS = [
   { text: () => 'Supply cache: walk to the crate and press <kbd>E</kbd>', start: t => { const p = G.player; for (let k = 0; k < 12; k++) { const a = p.ang + k * 0.5, x = p.x + Math.cos(a) * 150, y = p.y + Math.sin(a) * 150; if (freeSpot(x, y, 24)) { t.cache = { x, y, open: false, rot: 0.2 }; G.world.caches.push(t.cache); break; } } },
     done: t => !t.cache || t.cache.open },
   { info: true, text: () => 'Stealth: bugs only see you up close and not through rocks. A yellow <b>?</b> means one is getting suspicious; a red <b>!</b> means it saw you. Sprinting and gunfire give you away.' },
-  { text: () => 'Heal: <kbd>F</kbd> &nbsp;·&nbsp; Switch weapon: <kbd>Q</kbd> &nbsp;·&nbsp; Pause: <kbd>Esc</kbd>', info: true },
+  { text: () => 'Heal: <kbd>F</kbd> &nbsp;·&nbsp; Switch weapon: <kbd>Q</kbd> &nbsp;·&nbsp; Backpack: <kbd>X</kbd> &nbsp;·&nbsp; Pause: <kbd>Esc</kbd><br><small>Backpacks (jump pack, guard dog, supply, shield) are stratagems too. Spend samples on ship modules between missions.</small>', info: true },
   { big: true, info: true, text: () => '<div class="tut-obj">' +
       '<div class="o b"><i>1</i><b>UPLOAD DATA</b><span>At each of the 3 uplinks press E, type the code, then defend it. Each gives a bonus stratagem.</span></div>' +
       '<div class="o p"><i>2</i><b>DESTROY THE BUG NESTS</b><span>Seal every bug hole with explosives. Grenades fall right in.</span></div>' +

@@ -36,6 +36,11 @@ const CALLINS = [
   { id: 'rail', name: 'Railgun', code: 'DRDULR', cd: 110, delay: 1.5, kind: 'pod', pod: 'rail', icon: 'rail', cat: 'weapon', tint: '#4fc3ff', desc: 'Pierces every alien in a line.' },
   { id: 'gl', name: 'Grenade Launcher', code: 'DLULD', cd: 110, delay: 1.5, kind: 'pod', pod: 'gl', icon: 'gl', cat: 'weapon', tint: '#4fc3ff', desc: 'Explosive rounds, 8 per magazine.' },
   { id: 'arc', name: 'Arc Thrower', code: 'DRULR', cd: 110, delay: 1.5, kind: 'pod', pod: 'arc', icon: 'arc', cat: 'weapon', tint: '#4fc3ff', desc: 'Lightning that chains through up to 5 bugs. Great against swarms.' },
+  /* backpacks: one on your back at a time (X uses it); dropped where you die */
+  { id: 'jump', name: 'Jump Pack', code: 'DUUDU', cd: 90, delay: 1.5, kind: 'pod', pod: 'jump', icon: 'jump', cat: 'pack', tint: '#4fc3ff', desc: 'X: leap over bugs and rocks. Recharges in 6 s.' },
+  { id: 'dog', name: 'Guard Dog', code: 'DUULR', cd: 120, delay: 1.5, kind: 'pod', pod: 'dog', icon: 'dog', cat: 'pack', tint: '#4fc3ff', desc: 'A drone circles you and shoots nearby bugs.' },
+  { id: 'supplypack', name: 'Supply Pack', code: 'DLDDR', cd: 120, delay: 1.5, kind: 'pod', pod: 'supplypack', icon: 'supplypack', cat: 'pack', tint: '#4fc3ff', desc: 'X: refill ammo, a grenade and a stim. 4 uses.' },
+  { id: 'shieldpack', name: 'Shield Pack', code: 'DULRL', cd: 120, delay: 1.5, kind: 'pod', pod: 'shieldpack', icon: 'shieldpack', cat: 'pack', tint: '#4fc3ff', desc: 'A bubble soaks up 150 damage and recharges when you stop getting hit.' },
   { id: 'resupply', name: 'Resupply', code: 'DDRU', cd: 80, delay: 1.5, kind: 'pod', pod: 'supply', icon: 'supply', cat: 'supply', tint: '#e0c84a', desc: 'Refills ammo, grenades and stims.' },
   /* uplink rewards: not in the loadout picker, limited uses (G.bonus[id]) */
   { id: 'napalm2', name: 'Napalm Barrage', code: 'LRLRD', cd: 4, delay: 0.4, kind: 'napalm2', icon: 'napalm', cat: 'bonus', tint: '#ff9a1e', bonus: true, desc: 'Uplink reward. Carpets a wide area in fire.' },
@@ -55,7 +60,8 @@ const FALCON_REARM = 45; // seconds, once every equipped jet strike is used up
 const START_UNLOCKED = ['strafe', 'barrage', 'sentry', 'mg', 'resupply', 'precision', 'cluster', 'mines'];
 const UNLOCK_COST = { napalm: { c: 6, r: 0 }, heavy: { c: 8, r: 1 }, laser: { c: 10, r: 2 }, stun: { c: 6, r: 0 }, mortar: { c: 8, r: 0 }, shield: { c: 8, r: 1 },
   rocket: { c: 6, r: 0 }, flame: { c: 6, r: 0 }, rail: { c: 8, r: 1 }, gl: { c: 6, r: 0 },
-  smg: { c: 4, r: 0 }, dmr: { c: 6, r: 1 } }; // primaries too (rifle and scattergun are free)
+  smg: { c: 4, r: 0 }, dmr: { c: 6, r: 1 }, // primaries too (rifle and scattergun are free)
+  jump: { c: 5, r: 0 }, dog: { c: 8, r: 1 }, shieldpack: { c: 6, r: 1 } }; // backpacks (the supply pack is free)
 const PRIMARIES = ['rifle', 'shotgun', 'smg', 'dmr'];
 const PRIMARY_DESC = { rifle: 'All-rounder. 30 rounds.', shotgun: 'Eight incendiary pellets. Deadly up close; bugs keep burning.', smg: 'Fast and one-handed: shoots while carrying the black box.', dmr: 'Slow, accurate, hard-hitting. Pierces light armour.' };
 
@@ -74,6 +80,32 @@ const HAZARDS = {
   heat: { name: 'Scorching Heat', desc: 'Stamina recovers half as fast.', col: '#ff5a3c' },
   tremor: { name: 'Tremors', desc: 'Quakes slow you down and shake bugs out of the ground.', col: '#c8a070' },
 };
+const PACKS = { // backpack stats (Engineering Bay adds the bonus in brackets)
+  jump: { name: 'Jump Pack', short: 'JUMP', cd: 6, dist: 270 },
+  dog: { name: 'Guard Dog', short: 'DOG', ammo: 300, range: 280, rate: 0.12, dmg: 20 }, // (+100 ammo)
+  supplypack: { name: 'Supply Pack', short: 'SUPPLY', charges: 4 }, // (+1)
+  shieldpack: { name: 'Shield Pack', short: 'SHIELD', hp: 150, delay: 4, regen: 60 }, // (+50 hp)
+};
+/* Super Destroyer modules: permanent upgrades bought with samples on the briefing screen */
+const SHIP_MODULES = [
+  { id: 'cannons', name: 'Orbital Cannons', desc: 'Stratagem cooldowns −15%.', cost: { c: 8, r: 1 } },
+  { id: 'hangar', name: 'Expanded Hangar', desc: 'Falcon-1 jet strikes get +1 use.', cost: { c: 8, r: 1 } },
+  { id: 'armory', name: 'Armory', desc: 'Carry 1 more grenade and 1 more stim.', cost: { c: 6, r: 0 } },
+  { id: 'engineering', name: 'Engineering Bay', desc: 'Support weapons drop with +1 magazine; backpacks get more charges, ammo and shield.', cost: { c: 6, r: 0 } },
+  { id: 'robotics', name: 'Robotics Workshop', desc: 'Sentries last 50% longer.', cost: { c: 6, r: 0 } },
+  { id: 'bridge', name: 'Command Bridge', desc: 'Reinforcements recharge every 90 s instead of 150 s.', cost: { c: 10, r: 2 } },
+];
+/* Major Orders: a campaign goal across missions, paid out in samples */
+const ORDER_TYPES = [
+  { k: 'hunter', text: n => 'Kill ' + n + ' hunters', goal: 60 },
+  { k: 'brute', text: n => 'Kill ' + n + ' brutes', goal: 15 },
+  { k: 'charger', text: n => 'Kill ' + n + ' chargers', goal: 10 },
+  { k: 'spitter', text: n => 'Kill ' + n + ' spitters', goal: 70 },
+  { k: 'holes', text: n => 'Seal ' + n + ' bug holes', goal: 25 },
+  { k: 'caches', text: n => 'Open ' + n + ' supply caches', goal: 10 },
+  { k: 'extract', text: n => 'Extract ' + n + ' times', goal: 3 },
+  { k: 'samples', text: n => 'Extract with ' + n + ' samples', goal: 20 },
+];
 const MISSION_LIMIT = 25 * 60; // seconds until the destroyer leaves orbit
 
 /* Difficulty multipliers. "Hard" is the original balance; "Normal" is the default. */

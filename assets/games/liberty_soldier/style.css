@@ -295,3 +295,20 @@ button.deploy:disabled { opacity: .4; cursor: not-allowed; }
 .wp-tag { display: block; margin-top: 4px; color: #ff8a3a; font-size: 12px; }
 #lo-tip { width: 270px; } #lo-tip .wp-stats div { grid-template-columns: 64px 1fr 96px; }
 .tut-obj .o.r { --oc: #ff6b5a; }
+
+/* major order card, ship modules, backpack HUD */
+.mo-card { margin: 8px 0 2px; padding: 6px 10px; border-left: 3px solid #ffd23c; background: rgba(255,210,60,.07); }
+.mo-h { font-size: 11px; letter-spacing: 2px; color: #ffd23c; }
+.mo-t { font-size: 16px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; margin: 1px 0 4px; }
+.mo-card small { display: block; margin-top: 3px; font-size: 12px; color: #9aa4b0; }
+.mo-card .smp { margin: 0 3px 1px 4px; width: 6px; height: 6px; }
+#ship { margin-top: 16px; text-align: left; }
+.ship-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; margin-top: 6px; }
+.ship-card { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border: 1px solid #2c333d; background: rgba(255,255,255,.03); color: #e8ecf1; font-family: inherit; text-align: left; cursor: pointer; }
+.ship-card:hover { border-color: #4a5462; background: rgba(255,255,255,.07); }
+.ship-card b { font-size: 14px; text-transform: uppercase; letter-spacing: .5px; } .ship-card small { font-size: 12px; color: #9aa4b0; line-height: 1.2; }
+.ship-card em { font-style: normal; font-weight: 700; font-size: 12px; color: #ffd23c; margin-top: 2px; } .ship-card .smp { margin: 0 3px 1px 4px; width: 6px; height: 6px; }
+.ship-card.own { border-color: #7dff8a; background: rgba(125,255,138,.08); cursor: default; } .ship-card.own em { color: #7dff8a; }
+.ship-card.shake { animation: shake .3s; }
+#objectives .oc.mo { --oc: #ffd23c; opacity: .85; }
+#wName .pk { color: #9fe8ff; }

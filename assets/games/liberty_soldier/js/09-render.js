@@ -140,6 +140,13 @@ function draw(dt) {
       ctx.beginPath(); ctx.arc(pod.x, pod.y, 24, 0, TAU); ctx.stroke();
       ctx.fillStyle = '#bfe8ff'; ctx.font = 'bold 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center';
       ctx.fillText(pod.weap.def.short + (pod.near && p.weapons[1] ? ' [E]' : ''), pod.x, pod.y - 30);
+    } else if (pod.kind === 'pack') { // a backpack waiting to be picked up
+      ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(pod.x - 8, pod.y - 6, 20, 18);
+      ctx.fillStyle = '#3a5a7a'; ctx.fillRect(pod.x - 10, pod.y - 9, 20, 18); ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 1; ctx.strokeRect(pod.x - 10, pod.y - 9, 20, 18);
+      ctx.fillStyle = '#9fe8ff'; ctx.fillRect(pod.x - 4, pod.y - 3, 8, 3);
+      ctx.strokeStyle = 'rgba(79,195,255,' + (0.5 + 0.4 * Math.sin(G.t * 5)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(pod.x, pod.y, 22, 0, TAU); ctx.stroke();
+      ctx.fillStyle = '#bfe8ff'; ctx.font = 'bold 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(pod.pack.def.short + (pod.near && p.pack ? ' [E]' : ''), pod.x, pod.y - 28);
     } else if (pod.kind === 'supply') {
       ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(pod.x - 14, pod.y - 10, 32, 28);
       ctx.fillStyle = pod.used ? '#3a4a3c' : '#4c6a4e'; ctx.fillRect(pod.x - 16, pod.y - 14, 32, 28);
@@ -322,7 +329,9 @@ function drawPlayer(p) {
     ctx.strokeStyle = gr; ctx.lineWidth = 1 / SCALE * 1.2; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(t.x, t.y); ctx.stroke();
     ctx.fillStyle = 'rgba(255,70,50,.85)'; ctx.beginPath(); ctx.arc(t.x, t.y, 3 / SCALE * 1.2, 0, TAU); ctx.fill(); }
   const climb = p.climbT > 0 ? 0.6 + 0.4 * (1 - p.climbT / 0.4) : 1; // pops out of the pod
-  ctx.save(); ctx.translate(p.x, p.y); ctx.scale(1.2 * climb, 1.2 * climb); // drawn bigger than the hitbox so you can find yourself
+  const jh = p.jumpT > 0 ? Math.sin((1 - p.jumpT / p.jumpMax) * Math.PI) : 0; // jump pack arc
+  if (jh > 0) { ctx.fillStyle = 'rgba(0,0,0,' + (0.35 - jh * 0.15) + ')'; ctx.beginPath(); ctx.ellipse(p.x + 4, p.y + 6, 17 * (1 - jh * 0.3), 13 * (1 - jh * 0.3), 0, 0, TAU); ctx.fill(); }
+  ctx.save(); ctx.translate(p.x, p.y - jh * 34); ctx.scale(1.2 * climb * (1 + jh * 0.3), 1.2 * climb * (1 + jh * 0.3)); // drawn bigger than the hitbox so you can find yourself
   ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(4, 6, 17, 13, 0, 0, TAU); ctx.fill();
   ctx.strokeStyle = 'rgba(255,210,60,.35)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(0, 2, 22, 17, 0, 0, TAU); ctx.stroke(); // ground ring
   if (p.inv > 0 && Math.sin(G.t * 30) > 0) ctx.globalAlpha = 0.5;
@@ -340,7 +349,11 @@ function drawPlayer(p) {
   ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(-8, -3); ctx.lineTo(-len + 2, -2 + fl); ctx.stroke();
   { const ex = -len * 0.55, ey = fl * 0.4; ctx.fillStyle = '#f2c230'; // emblem: three stacked chevrons
     for (let k = 0; k < 3; k++) { const o = ex + k * 2.6; ctx.beginPath(); ctx.moveTo(o + 2, ey); ctx.lineTo(o - 1, ey - 3.2 + k * 0.6); ctx.lineTo(o, ey); ctx.lineTo(o - 1, ey + 3.2 - k * 0.6); ctx.closePath(); ctx.fill(); } }
-  // backpack with a swaying antenna whip
+  // backpack with a swaying antenna whip (a bigger, coloured one when a stratagem backpack is equipped)
+  if (p.pack) { const pc = { jump: '#5a6470', dog: '#3a5a7a', supplypack: '#4c6a4e', shieldpack: '#2e5f86' }[p.pack.id]; ctx.fillStyle = pc; ctx.fillRect(-17, -9, 12, 18); ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 1; ctx.strokeRect(-17, -9, 12, 18);
+    if (p.pack.id === 'jump') { ctx.fillStyle = '#2a2d33'; ctx.fillRect(-20, -9, 4, 6); ctx.fillRect(-20, 3, 4, 6); }
+    if (p.pack.id === 'supplypack') { ctx.fillStyle = '#7dff8a'; ctx.fillRect(-12, -4, 2, 8); ctx.fillRect(-15, -1, 8, 2); }
+    if (p.pack.id === 'shieldpack') { ctx.fillStyle = '#9fe8ff'; ctx.fillRect(-14, -2, 6, 4); } }
   ctx.fillStyle = '#2c3036'; ctx.fillRect(-13, -7, 8, 14); ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 1; ctx.strokeRect(-13, -7, 8, 14);
   ctx.fillStyle = '#f2c230'; ctx.fillRect(-12, -1, 2, 2);
   { const sw = Math.sin(p.walk * 4) * 3 - p.vx * 0.01; ctx.strokeStyle = '#15171a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-12, -6); ctx.quadraticCurveTo(-18, -10 + sw, -26 + sw, -15); ctx.stroke(); }
@@ -389,6 +402,20 @@ function drawPlayer(p) {
     }
   }
   ctx.restore(); ctx.globalAlpha = 1;
+  const pk = p.pack;
+  if (pk && pk.id === 'shieldpack' && pk.sh > 0) { // shield bubble
+    const f = pk.sh / pk.maxSh, hit = pk.hitT > 0;
+    ctx.strokeStyle = hit ? 'rgba(220,245,255,.9)' : 'rgba(110,200,255,' + (0.25 + 0.35 * f) + ')'; ctx.lineWidth = hit ? 3 : 1.6;
+    ctx.beginPath(); ctx.arc(p.x, p.y - jh * 34, 27, 0, TAU); ctx.stroke();
+    ctx.fillStyle = 'rgba(110,200,255,' + (0.05 + 0.06 * f + (hit ? 0.15 : 0)) + ')'; ctx.fill();
+  }
+  if (pk && pk.id === 'dog') { // guard dog drone circling
+    const dx = p.x + Math.cos(pk.dogA) * 34, dy = p.y + Math.sin(pk.dogA) * 34 - 10;
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(dx + 3, dy + 16, 7, 4, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#3a4048'; ctx.beginPath(); ctx.arc(dx, dy, 6, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.strokeStyle = 'rgba(200,210,220,.55)'; ctx.lineWidth = 1.2; const ra = G.t * 40; ctx.beginPath(); ctx.moveTo(dx + Math.cos(ra) * 9, dy + Math.sin(ra) * 9); ctx.lineTo(dx - Math.cos(ra) * 9, dy - Math.sin(ra) * 9); ctx.stroke();
+    ctx.fillStyle = pk.ammo > 0 ? '#9fe8ff' : '#ff5a3c'; ctx.beginPath(); ctx.arc(dx + 2, dy, 1.8, 0, TAU); ctx.fill();
+  }
   if (p.reloadT > 0) {
     const f = 1 - p.reloadT / w.def.reload;
     ctx.strokeStyle = '#ffd23c'; ctx.lineWidth = 3;

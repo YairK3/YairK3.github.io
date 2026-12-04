@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-11
+- New: backpack stratagems (one on your back at a time, X to use, dropped where you die): Jump Pack (leap over bugs and rocks, 6 s recharge), Guard Dog (a drone circles you and shoots bugs), Supply Pack (4 self-resupplies) and Shield Pack (a bubble that soaks 150 damage and recharges).
+- New: Super Destroyer ship modules, permanent upgrades bought with samples on the briefing screen: Orbital Cannons, Expanded Hangar, Armory, Engineering Bay, Robotics Workshop and Command Bridge.
+- New: the reinforcement budget recharges one at a time (every 150 s, 90 s with the Command Bridge) while you're below the maximum.
+- New: Major Orders: a campaign goal across missions (kill a bug type, seal holes, open caches, extract...) that pays out samples. Shown on the briefing screen, in the objectives and on the result screen.
+- New: the Heron's door gunner shoots bugs around the landing pad while it comes in and waits for you.
+
 ## 2026-12-10
 - Fixed: from about mission 7 skitters stopped appearing and spitters took over the swarm. The bug mix is now balanced on every mission (mission 8: about a third skitters, a quarter spitters, the rest hunters, brutes, spewers and chargers).
 

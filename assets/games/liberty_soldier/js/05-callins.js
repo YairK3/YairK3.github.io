@@ -48,7 +48,7 @@ function jamReason() {
 }
 function jammed() { return !!jamReason(); }
 /* Falcon-1: jet strikes share charges; when every equipped one is used up, all rearm together */
-function falconReset() { G.falcon.rearm = 0; for (const c of CALLINS) if (c.falcon) G.falcon.uses[c.id] = c.falcon; }
+function falconReset() { G.falcon.rearm = 0; for (const c of CALLINS) if (c.falcon) G.falcon.uses[c.id] = c.falcon + (hasModule('hangar') ? 1 : 0); }
 function openMenu() {
   const p = G.player;
   if (p.dead || p.dropT > 0 || CM.ready) return;
@@ -89,7 +89,7 @@ function throwBeacon() {
   if (c.falcon) { // jet strike: use a charge; rearm all jets when the equipped ones are empty
     G.falcon.uses[c.id]--; G.cd[c.id] = 2;
     if (G.active.filter(x => x.falcon).every(x => (G.falcon.uses[x.id] || 0) <= 0)) { G.falcon.rearm = FALCON_REARM * G.diff.cd; msg('Falcon-1 rearming', '#ff9a6a'); }
-  } else G.cd[c.id] = c.cd * G.diff.cd;
+  } else G.cd[c.id] = c.cd * G.diff.cd * (hasModule('cannons') ? 0.85 : 1);
   CM.ready = null; G.stratUsed++; bark('throw');
   if (c.bonus) { G.bonus[c.id]--; buildActive(); }
   if (c.kind === 'nuke') { msg('NUKE INBOUND. Get clear!', '#ff5a3c'); AU.play('alarm'); }
@@ -232,10 +232,10 @@ function updatePods(dt) {
       podSparks(pod.x, pod.y, Math.max(0, pod.fall));
       if (pod.fall <= 0) {
         pod.landed = true;
-        landImpact(pod.x, pod.y, true, pod.kind === 'supply' || WEAPONS[pod.kind] ? 'petal' : null);
+        landImpact(pod.x, pod.y, true, pod.kind === 'supply' || WEAPONS[pod.kind] || PACKS[pod.kind] ? 'petal' : null);
         if (pod.kind === 'sentry' || pod.kind === 'mortar') {
           const mortar = pod.kind === 'mortar';
-          G.turrets.push({ type: pod.kind, x: pod.x, y: pod.y, ang: 0, ammo: mortar ? 24 : 280, maxAmmo: mortar ? 24 : 280, life: mortar ? 60 : 45, maxLife: mortar ? 60 : 45, fireT: mortar ? 1 : 0, target: null, retarget: 0 });
+          G.turrets.push({ type: pod.kind, x: pod.x, y: pod.y, ang: 0, ammo: mortar ? 24 : 280, maxAmmo: mortar ? 24 : 280, life: (mortar ? 60 : 45) * (hasModule('robotics') ? 1.5 : 1), maxLife: (mortar ? 60 : 45) * (hasModule('robotics') ? 1.5 : 1), fireT: mortar ? 1 : 0, target: null, retarget: 0 });
           G.pods.splice(i, 1);
         } else if (pod.kind === 'shield') {
           G.shields.push({ x: pod.x, y: pod.y, r: 115, life: 20, max: 20 });
@@ -243,6 +243,9 @@ function updatePods(dt) {
           AU.play('stim');
         } else if (WEAPONS[pod.kind]) {
           pod.weap = makeWeapon(pod.kind); pod.kind = 'weapon';
+          if (hasModule('engineering')) pod.weap.mags = Math.min(pod.weap.def.maxMags, pod.weap.mags + 1);
+        } else if (PACKS[pod.kind]) {
+          pod.pack = makePack(pod.kind); pod.kind = 'pack';
         }
       }
       continue;
@@ -257,11 +260,14 @@ function updatePods(dt) {
       pod.used = true; pod.life = 0;
       p.weapons[0].mags = p.weapons[0].def.maxMags;
       if (p.weapons[1]) p.weapons[1].mags = p.weapons[1].def.maxMags;
-      p.nades = 4; p.stims = 4;
+      p.nades = maxNades(); p.stims = maxStims();
+      if (p.pack) { p.pack.ammo = p.pack.maxAmmo; if (p.pack.def.charges) p.pack.charges = Math.max(p.pack.charges, p.pack.def.charges + (hasModule('engineering') ? 1 : 0)); }
       msg('Resupplied', '#7dff8a');
       AU.play('pickup');
     } else if (pod.kind === 'weapon' && !p.weapons[1]) {
       pickUpWeapon(pod, i);
+    } else if (pod.kind === 'pack' && !p.pack) {
+      pickUpPack(pod, i);
     }
   }
 }
@@ -274,6 +280,13 @@ function pickUpWeapon(pod, i) {
   msg('Picked up ' + pod.weap.def.name, '#4fc3ff');
   AU.play('pickup');
 }
+function pickUpPack(pod, i) {
+  const p = G.player, old = p.pack;
+  p.pack = pod.pack; G.pods.splice(i, 1);
+  if (old) G.pods.push({ kind: 'pack', pack: old, x: p.x + rand(-10, 10), y: p.y + rand(-10, 10), fall: 0, landed: true, used: false, life: 0 });
+  msg('Equipped ' + p.pack.def.name + (p.pack.id === 'jump' || p.pack.id === 'supplypack' ? ' (X to use)' : ''), '#4fc3ff');
+  AU.play('pickup');
+}
 /* E: swap support weapon with one on the ground */
 function interact() {
   const p = G.player;
@@ -284,6 +297,7 @@ function interact() {
   for (let i = 0; i < G.pods.length; i++) {
     const pod = G.pods[i];
     if (pod.landed && pod.kind === 'weapon' && d2(p.x, p.y, pod.x, pod.y) < 42 * 42) { pickUpWeapon(pod, i); return; }
+    if (pod.landed && pod.kind === 'pack' && d2(p.x, p.y, pod.x, pod.y) < 42 * 42) { pickUpPack(pod, i); return; }
   }
 }
 
@@ -291,7 +305,8 @@ function interact() {
 function openCache(c) {
   const p = G.player, r = Math.random();
   c.open = true; AU.play('pickup'); burst(c.x, c.y, 10, '#e0c84a', 90, 0.5, 3);
-  if (r < 0.35) { for (const w of p.weapons) if (w) w.mags = Math.min(w.def.maxMags, w.mags + Math.ceil(w.def.maxMags / 3)); msg('Cache: ammo', '#e0c84a'); }
+  orderTick('caches', 1);
+  if (r < 0.35) { for (const w of p.weapons) if (w) w.mags = Math.min(w.def.maxMags, w.mags + Math.ceil(w.def.maxMags / 3)); if (p.pack && p.pack.maxAmmo) p.pack.ammo = Math.min(p.pack.maxAmmo, p.pack.ammo + 100); msg('Cache: ammo', '#e0c84a'); }
   else if (r < 0.6) { p.nades = Math.min(6, p.nades + 2); msg('Cache: +2 grenades', '#e0c84a'); }
   else if (r < 0.85) { p.stims = Math.min(6, p.stims + 2); msg('Cache: +2 stims', '#e0c84a'); }
   else { G.carried.c += 2; msg('Cache: +2 samples', '#7dff8a'); }

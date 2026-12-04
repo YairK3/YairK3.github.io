@@ -72,11 +72,41 @@ function msg(text, color) {
 /* ---------- player ---------- */
 function primaryId() { const id = SAVE.primary; return PRIMARIES.includes(id) && isUnlocked(id) ? id : 'rifle'; }
 function hasBooster(id) { return SAVE.booster === id; }
+function hasModule(id) { return (SAVE.ship || []).includes(id); }
+function maxNades() { return 4 + (hasModule('armory') ? 1 : 0); }
+function maxStims() { return 4 + (hasModule('armory') ? 1 : 0); }
+function makePack(id) {
+  const d = PACKS[id], eng = hasModule('engineering');
+  return { id, def: d, cd: 0, charges: d.charges ? d.charges + (eng ? 1 : 0) : 0, ammo: d.ammo ? d.ammo + (eng ? 100 : 0) : 0, maxAmmo: d.ammo ? d.ammo + (eng ? 100 : 0) : 0,
+    sh: d.hp ? d.hp + (eng ? 50 : 0) : 0, maxSh: d.hp ? d.hp + (eng ? 50 : 0) : 0, shT: 0, hitT: 0, dogA: 0, fireT: 0, target: null, retarget: 0 };
+}
+/* X: use the backpack (jump or supply); the guard dog and the shield work on their own */
+function usePack() {
+  const p = G.player, k = p.pack;
+  if (!k || p.dead || p.dropT > 0 || p.ragT > 0 || p.jumpT > 0 || G.menu.open || G.termPanel) return;
+  if (k.id === 'jump') {
+    if (k.cd > 0) { AU.play('err'); return; }
+    let mx = 0, my = 0;
+    if (keys.KeyW || keys.ArrowUp) my -= 1; if (keys.KeyS || keys.ArrowDown) my += 1; if (keys.KeyA || keys.ArrowLeft) mx -= 1; if (keys.KeyD || keys.ArrowRight) mx += 1;
+    const l = Math.hypot(mx, my), a = l > 0 ? Math.atan2(my, mx) : p.ang;
+    p.jumpT = p.jumpMax = 0.55; p.jvx = Math.cos(a) * k.def.dist / 0.55; p.jvy = Math.sin(a) * k.def.dist / 0.55; k.cd = k.def.cd; p.diveT = 0; p.proneT = 0; p.reloadT = 0;
+    for (let i = 0; i < 10; i++) { const q = part(p.x, p.y, rand(-80, 80), rand(-80, 80), 0.8, 9, 'rgba(160,150,140,.4)', 0.92, 16); q.kind = 3; }
+    AU.play('rocket'); addLight(p.x, p.y, 200, '255,170,90', 0.2, 1);
+  } else if (k.id === 'supplypack') {
+    if (k.charges <= 0) { msg('Supply pack empty', '#ff9a3a'); AU.play('err'); return; }
+    const need = p.weapons.some(w => w && w.mags < w.def.maxMags) || p.nades < maxNades() || p.stims < maxStims();
+    if (!need) { msg('Already full'); return; }
+    k.charges--;
+    for (const w of p.weapons) if (w) w.mags = Math.min(w.def.maxMags, w.mags + Math.ceil(w.def.maxMags / 2));
+    p.nades = Math.min(maxNades(), p.nades + 1); p.stims = Math.min(maxStims(), p.stims + 1);
+    msg('Supply pack: resupplied (' + k.charges + ' left)', '#7dff8a'); AU.play('pickup');
+  }
+}
 function makeWeapon(id) { const d = WEAPONS[id]; return { id, def: d, ammo: d.mag, mags: d.mags }; }
 function newPlayer(x, y) {
   return {
-    x, y, vx: 0, vy: 0, r: 13, hp: 100, ang: -Math.PI / 2, weapons: [makeWeapon(primaryId()), null], cur: 0,
-    fireT: 0, reloadT: 0, stims: 4, nades: 3, stam: 1, dead: false, respawnT: 0, inv: 0, walk: 0, hurtT: 0,
+    x, y, vx: 0, vy: 0, r: 13, hp: 100, ang: -Math.PI / 2, weapons: [makeWeapon(primaryId()), null], cur: 0, pack: null, jumpT: 0,
+    fireT: 0, reloadT: 0, stims: maxStims(), nades: maxNades() - 1, stam: 1, dead: false, respawnT: 0, inv: 0, walk: 0, hurtT: 0,
     dropT: 1.1, healT: 0, sprint: false, meleeT: 0, swing: 0, swingSide: 1, diveT: 0, proneT: 0, ragT: 0, ragAng: 0, spin: 0, rvx: 0, rvy: 0, dvx: 0, dvy: 0, diveA: 0,
   };
 }
@@ -168,8 +198,15 @@ function hurtPlayer(dmg, quiet, sx, sy) {
   if (p.dead || p.inv > 0 || p.dropT > 0 || G.state !== 'play' || G.result) return;
   if (G.tut) dmg *= 0.25; // the tutorial is forgiving
   if (hasBooster('vitals')) dmg *= 0.8;
+  dmg *= G.diff.dmg;
+  const k = p.pack;
+  if (k && k.id === 'shieldpack' && k.sh > 0) { // the shield bubble soaks damage first
+    const ab = Math.min(k.sh, dmg); k.sh -= ab; dmg -= ab; k.shT = k.def.delay; k.hitT = 0.15;
+    if (k.sh <= 0) { msg('Shield down!', '#4fc3ff'); AU.play('zap'); }
+    if (dmg <= 0) { if (!quiet) AU.play('ping'); return; }
+  }
   const hpBefore = p.hp;
-  p.hp -= dmg * G.diff.dmg;
+  p.hp -= dmg;
   if (hpBefore >= 35 && p.hp < 35 && p.hp > 0) bark('lowhp'); p.hurtT = Math.max(p.hurtT, quiet ? 0.12 : 0.3);
   if (!quiet) { G.shake = Math.max(G.shake, 6); AU.play('hurt'); burst(p.x, p.y, 6, '#d33', 90, 0.4, 3); }
   if (sx != null) { const h = HITDIR[hitIdx]; hitIdx = (hitIdx + 1) % HITDIR.length; h.ang = Math.atan2(sy - p.y, sx - p.x); h.t = 0.8; }
@@ -181,6 +218,7 @@ function killPlayer() {
   burst(p.x, p.y, 30, '#b22', 160, 0.8, 4);
   decal(p.x, p.y, 26, 'rgba(120,10,10,.55)', 1);
   G.menu.open = false; G.menu.ready = null; G.menu.input = '';
+  if (p.pack) { G.pods.push({ kind: 'pack', pack: p.pack, x: p.x + rand(-12, 12), y: p.y + rand(-12, 12), fall: 0, landed: true, used: false, life: 0 }); p.pack = null; p.jumpT = 0; } // the backpack drops too
   if (p.weapons[1]) { // drop the support weapon where you fell; you can pick it back up
     G.pods.push({ kind: 'weapon', weap: p.weapons[1], x: p.x, y: p.y, fall: 0, landed: true, used: false, life: 0 });
     p.weapons[1] = null; p.cur = 0;
@@ -203,7 +241,7 @@ function respawn() {
   msg('WASD: steer your pod onto bugs', '#5aaaff');
   p.weapons[0] = makeWeapon(primaryId()); p.cur = 0; p.reloadT = 0;
   p.stims = Math.max(p.stims, 2); p.nades = Math.max(p.nades, 2);
-  if (hasBooster('packed')) { p.weapons[0].mags = p.weapons[0].def.maxMags; p.stims = Math.max(p.stims, 4); p.nades = Math.max(p.nades, 4); }
+  if (hasBooster('packed')) { p.weapons[0].mags = p.weapons[0].def.maxMags; p.stims = Math.max(p.stims, maxStims()); p.nades = Math.max(p.nades, maxNades()); }
 }
 
 function updatePlayer(dt) {
@@ -229,6 +267,7 @@ function updatePlayer(dt) {
     return;
   }
   p.inv = Math.max(0, p.inv - dt);
+  if (p.pack) updatePack(p, dt);
   p.hurtT = Math.max(0, p.hurtT - dt);
   p.meleeT = Math.max(0, p.meleeT - dt); p.swing = Math.max(0, p.swing - dt); p.climbT = Math.max(0, (p.climbT || 0) - dt);
   if (p.hp < 35) { p.heartT = (p.heartT || 0) - dt; if (p.heartT <= 0) { p.heartT = 0.9; AU.play('heart'); } }
@@ -250,6 +289,12 @@ function updatePlayer(dt) {
     return;
   }
   if (p.proneT > 0) { p.proneT -= dt; p.vx *= 0.8; p.vy *= 0.8; return; }
+  if (p.jumpT > 0) { // jump pack: flies over bugs and rocks, lands where it can
+    p.jumpT -= dt; p.x += p.jvx * dt; p.y += p.jvy * dt; p.vx = p.jvx * 0.2; p.vy = p.jvy * 0.2;
+    if (Math.random() < dt * 40) part(p.x - p.jvx * 0.02, p.y - p.jvy * 0.02 + 6, rand(-30, 30), rand(10, 60), 0.3, rand(3, 5), Math.random() < 0.5 ? '#ffb04a' : '#ffe08a', 0.9);
+    if (p.jumpT <= 0) { pushOut(p, p.r, 380); for (let i = 0; i < 8; i++) { const q = part(p.x, p.y, rand(-90, 90), rand(-90, 90), 0.9, 8, 'rgba(150,130,110,.4)', 0.92, 14); q.kind = 3; } AU.play('podland'); }
+    return;
+  }
 
   // move
   let mx = 0, my = 0;
@@ -343,6 +388,26 @@ function fireArc(p, d, x0, y0) {
   }
   if (ARC_HITS.length) { G.hits++; G.hitMark.t = 0.18; G.hitMark.kill = ARC_HITS.some(a => a.hp <= 0); }
   G.arcs.push({ pts, t: 0.14 });
+}
+
+/* backpack upkeep: jump recharge, shield regen, guard dog orbit and fire */
+function updatePack(p, dt) {
+  const k = p.pack;
+  k.cd = Math.max(0, k.cd - dt); k.hitT = Math.max(0, k.hitT - dt);
+  if (k.id === 'shieldpack') { k.shT -= dt; if (k.shT <= 0 && k.sh < k.maxSh) k.sh = Math.min(k.maxSh, k.sh + k.def.regen * dt); }
+  if (k.id !== 'dog' || k.ammo <= 0) return;
+  k.dogA += dt * 1.6; k.fireT -= dt; k.retarget -= dt;
+  const dx = p.x + Math.cos(k.dogA) * 34, dy = p.y + Math.sin(k.dogA) * 34;
+  if (k.target && (k.target.hp <= 0 || d2(dx, dy, k.target.x, k.target.y) > (k.def.range + 30) ** 2)) k.target = null;
+  if (!k.target && k.retarget <= 0) { k.retarget = 0.25; const t = nearestAlien(dx, dy, 0, k.def.range); k.target = t && lineOfSight(dx, dy, t.x, t.y) ? t : null; }
+  if (k.target && k.fireT <= 0) {
+    k.fireT = k.def.rate; k.ammo--;
+    const a = Math.atan2(k.target.y + k.target.vy * 0.15 - dy, k.target.x + k.target.vx * 0.15 - dx) + rand(-0.02, 0.02); // leads the target a little
+    const b = fireBullet(dx, dy, a, 1000, k.def.dmg, 2, k.def.range / 1000 + 0.05, null, '#9fe8ff'); if (b) b.pen = 1;
+    addLight(dx, dy, 90, '160,220,255', 0.05, 1);
+    if (k.ammo % 3 === 0) AU.play('shot');
+    if (k.ammo <= 0) msg('Guard Dog out of ammo: resupply', '#ff9a3a');
+  }
 }
 
 /* drop-pod / respawn landing */
@@ -471,7 +536,7 @@ function updateBreaches(dt) {
 /* brutes and chargers turn slowly (rad/s), so you can get round to their unarmoured back */
 const HEAVY_TURN = 1.1;
 function heavyTurn(a, dx, dy, dt, rate) { const d = angDiff(a.ang, Math.atan2(dy, dx)); a.ang += clamp(d, -rate * dt, rate * dt); }
-function bugHit(dmg, a) { if (G.player.diveT > 0.2) return; hurtPlayer(dmg, false, a.x, a.y); }
+function bugHit(dmg, a) { if (G.player.diveT > 0.2 || G.player.jumpT > 0) return; hurtPlayer(dmg, false, a.x, a.y); }
 /* bile spewer artillery: an arcing glob with a ground marker, splash damage and a lingering puddle */
 function lobBile(x, y, tx, ty) { G.lobs.push({ sx: x, sy: y, tx, ty, t: 0, flight: 1.1 }); AU.play('acid'); }
 /* armour: pen below armour bounces off with sparks, equal pen does half damage, higher pen full. pen undefined = ignores armour (fire, lasers, crushing). */
@@ -497,7 +562,7 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
   a.vx += kx * kb; a.vy += ky * kb;
   if (!quiet) { const kl = Math.hypot(kx, ky) || 1; for (let i = 0; i < 2; i++) part(a.x, a.y, kx / kl * rand(80, 160) + rand(-30, 30), ky / kl * rand(80, 160) + rand(-30, 30), 0.35, 2.4, '#c8861a', 0.88); } // bile spray
   if (a.hp <= 0) {
-    G.kills++;
+    G.kills++; if (!a.tut) orderTick(a.type, 1);
     if (a.type === 'titan') { G.booms.push({ x: a.x, y: a.y, r: 160, t: 0, max: 1 }); burst(a.x, a.y, 60, '#ffb21e', 260, 1.2, 5); G.shake = Math.max(G.shake, 18); AU.play('bigboom'); msg('Bile Titan down!', '#ffb21e'); }
     G.streak = G.t - (G.lastKillT || 0) < 3 ? (G.streak || 0) + 1 : 1; G.lastKillT = G.t;
     if (G.streak >= 5) { bark('kills'); G.streak = 0; }
@@ -749,7 +814,7 @@ function damageHole(n, h, dmg, quiet) {
 }
 function killHole(n, h) {
   if (h.dead) return;
-  h.dead = true; h.hp = 0;
+  h.dead = true; h.hp = 0; orderTick('holes', 1);
   for (let i = 0; i < 18; i++) { const q = part(h.x + rand(-8, 8), h.y + rand(-8, 8), rand(-45, 45), rand(-45, 45), rand(1, 1.6), rand(2, 3.5), '#5a4028', 0.97); q.kind = 1; q.h = 2; q.vh = rand(300, 540); } // dirt geyser
   for (let i = 0; i < 6; i++) { const q = part(h.x, h.y, rand(-30, 30), rand(-30, 30), rand(1.5, 2.5), 12, 'rgba(110,84,56,.45)', 0.95, 18); q.kind = 3; }
   decal(h.x, h.y, 32, '', 4);

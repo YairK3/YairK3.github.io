@@ -212,7 +212,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   for (const m of G.mines) if (m.arm <= 0 && Math.sin(m.blink * 4) > 0.3) E(m.x, m.y, 8, '255,60,40', 0.9);
   for (const tu of G.turrets) { L(tu.x, tu.y, 80, tu.type === 'mortar' ? '120,255,90' : '255,70,60', 0.35); E(tu.x, tu.y, 10, tu.type === 'mortar' ? '120,255,90' : '255,70,60', 0.9); }
   for (const pod of G.pods) if (!pod.landed) { const h = pod.fall * POD_H, px = pod.x - Math.sin(POD_TILT) * h; L(px, pod.y - h, 80 + (1 - pod.fall) * 160, '255,170,80', 0.9); E(px, pod.y - h, 40, '255,190,110', 0.9); }
-  else if (pod.kind === 'weapon') L(pod.x, pod.y, 70, '90,190,255', 0.35);
+  else if (pod.kind === 'weapon' || pod.kind === 'pack') L(pod.x, pod.y, 70, '90,190,255', 0.35);
   for (const n of G.nades) if (n.fuse < 0.5 && Math.sin(t * 40) > 0) E(n.x, n.y, 10, '255,255,90', 1);
   for (const j of G.jets) {
     const f = j.t / j.max, dist = -1400 + f * 2800, x = j.x + Math.cos(j.ang) * dist, y = j.y + Math.sin(j.ang) * dist;
@@ -267,7 +267,7 @@ function postProcess(dt) {
 /* ===================== call-in drama: beacon beams, drop pods, crater stamps, mission intro ===================== */
 const POD_TILT = 0.31, POD_H = 650; // pods come in from the upper left (~18°) from 650 units up
 function catRgb(c) {
-  return c.cat === 'strike' ? '255,80,60' : c.cat === 'defense' ? '120,255,110' : c.cat === 'weapon' ? '90,190,255'
+  return c.cat === 'strike' ? '255,80,60' : c.cat === 'defense' ? '120,255,110' : c.cat === 'weapon' || c.cat === 'pack' ? '90,190,255'
     : c.cat === 'bonus' ? '255,150,40' : '255,210,80';
 }
 function buildCraterStamps() { // dark centre + radial scorch streaks, 3 sizes
