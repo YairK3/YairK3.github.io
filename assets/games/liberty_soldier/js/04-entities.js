@@ -3,7 +3,7 @@ const G = {
   state: 'menu', // menu | play | pause | over
   t: 0, time: 0, level: 1, world: null, player: null,
   aliens: [], beacons: [], pods: [], turrets: [], strikes: [], booms: [], nades: [], jets: [], breaches: [],
-  fires: [], beams: [], lasers: [], mines: [], shields: [], active: [],
+  fires: [], gas: [], arcs: [], beams: [], lasers: [], mines: [], shields: [], active: [],
   shake: 0, cam: { x: 0, y: 0 }, kills: 0, deaths: 0, lives: 5, maxLives: 5,
   phase: 'obj', waveT: 45, extractT: -1, extractSpawnT: 0, shuttle: null, overT: -1, result: null,
   cd: {}, menu: { open: false, input: '', ready: null, err: 0 }, maxAliens: 80, diff: DIFFS[1], tut: null, bonus: {}, wind: { x: 10, y: -4 }, windA: 0, lobs: [], puddles: [], patrols: [], breachEv: [], kick: { x: 0, y: 0 }, bloom: 0, falcon: { uses: {}, rearm: 0 }, carried: { c: 0, r: 0 }, sampleDrops: [], optDone: false, intro: null, zoom: 1, shots: 0, hits: 0, stratUsed: 0, hitMark: { t: 0, kill: false },
@@ -288,10 +288,11 @@ function updatePlayer(dt) {
         w.ammo--; p.fireT = d.rate;
         const mx2 = p.x + Math.cos(p.ang) * 20, my2 = p.y + Math.sin(p.ang) * 20;
         let a = p.ang;
-        for (let pi = 0; pi < (d.pellets || 1); pi++) { // the scattergun fires several pellets
+        if (d.arc) fireArc(p, d, mx2, my2);
+        else for (let pi = 0; pi < (d.pellets || 1); pi++) { // the scattergun fires several pellets
           a = p.ang + (Math.random() - 0.5) * d.spread;
           const nb = fireBullet(mx2, my2, a, d.speed * (d.flame ? rand(0.8, 1.1) : d.pellets ? rand(0.85, 1.1) : 1), d.dmg, 0, d.range / d.speed, d.blast, d.color);
-          if (nb) { nb.flame = !!d.flame; nb.pierce = !!d.pierce; nb.pen = d.pen; if (d.pierce) nb.hits = []; }
+          if (nb) { nb.flame = !!d.flame; nb.inc = !!d.incendiary; nb.pierce = !!d.pierce; nb.pen = d.pen; if (d.pierce) nb.hits = []; }
           if (!d.flame) G.shots++;
         }
         part(mx2, my2, Math.cos(a) * 60, Math.sin(a) * 60, 0.06, d.blast ? 9 : 6, '#ffd27a', 0.8);
@@ -305,11 +306,43 @@ function updatePlayer(dt) {
         G.kick.x -= Math.cos(p.ang) * (d.recoil || 0); G.kick.y -= Math.sin(p.ang) * (d.recoil || 0); G.bloom = Math.min(14, G.bloom + (d.recoil || 0) * 0.9); p.heat = (p.heat || 0) + 1; // recoil
         const kick = d.backblast || d.pierce ? 120 : d.flame ? 1 : 8; p.vx -= Math.cos(p.ang) * kick; p.vy -= Math.sin(p.ang) * kick;
         AU.play(d.sound);
+        G.noise = Math.max(G.noise || 0, d.flame ? 220 : d.blast || d.backblast ? 520 : d.pierce ? 480 : d.oneHand ? 300 : 380); // bugs hear gunfire
         if (w.ammo === 0 && w.mags > 0) startReload();
       } else if (w.mags > 0) startReload();
       else { AU.play('empty'); p.fireT = 0.3; if (p.cur === 1 && p.weapons[0]) { msg('Out of ammo'); swapWeapon(0); } }
     }
   }
+}
+
+/* arc thrower: a bolt to the nearest bug in front, then hops to the nearest unhit bug up to chain times. Small bugs are stunned briefly. */
+const ARC_HITS = [];
+function fireArc(p, d, x0, y0) {
+  ARC_HITS.length = 0;
+  let cx = x0, cy = y0, first = true;
+  for (let k = 0; k < d.arc.chain; k++) {
+    const R = first ? d.range : d.arc.hop;
+    queryAliens(cx, cy, R);
+    let best = null, bd = R * R;
+    for (let n = 0; n < nearN; n++) {
+      const a = G.aliens[NEAR[n]]; if (a.hp <= 0 || a.emerge > 0 || ARC_HITS.includes(a)) continue;
+      const dd = d2(cx, cy, a.x, a.y); if (dd >= bd) continue;
+      if (first && Math.abs(angDiff(p.ang, Math.atan2(a.y - y0, a.x - x0))) > 0.45) continue; // must be roughly where you aim
+      best = a; bd = dd;
+    }
+    if (!best || !lineOfSight(cx, cy, best.x, best.y)) break;
+    ARC_HITS.push(best); cx = best.x; cy = best.y; first = false;
+  }
+  const pts = [x0, y0];
+  if (!ARC_HITS.length) pts.push(x0 + Math.cos(p.ang) * d.range * 0.7, y0 + Math.sin(p.ang) * d.range * 0.7); // a miss fizzles out
+  let px = x0, py = y0;
+  for (const a of ARC_HITS) { // act after the queries
+    damageAlien(a, d.dmg, (a.x - px) * 2, (a.y - py) * 2, false, d.pen);
+    if (a.r <= 15 && a.hp > 0) a.stun = Math.max(a.stun || 0, 0.5);
+    pts.push(a.x, a.y); px = a.x; py = a.y;
+    addLight(a.x, a.y, 120, '150,225,255', 0.15, 1);
+  }
+  if (ARC_HITS.length) { G.hits++; G.hitMark.t = 0.18; G.hitMark.kill = ARC_HITS.some(a => a.hp <= 0); }
+  G.arcs.push({ pts, t: 0.14 });
 }
 
 /* drop-pod / respawn landing */
@@ -369,7 +402,7 @@ function spawnAlien(type, x, y, aggro, force) {
 }
 function alienType() {
   const r = Math.random(), L = G.level;
-  const pB = 0.04 + L * 0.02, pC = L >= 2 ? 0.02 + L * 0.008 : 0, pS = L >= 3 ? 0.03 + L * 0.008 : 0, pH = 0.1 + L * 0.015, pP = 0.22 + L * 0.04;
+  const pB = Math.min(0.12, 0.04 + L * 0.015), pC = L >= 2 ? Math.min(0.07, 0.02 + L * 0.006) : 0, pS = L >= 3 ? 0.03 + L * 0.008 : 0, pH = 0.1 + L * 0.015, pP = 0.22 + L * 0.04;
   let acc = pB; if (r < acc) return 'brute';
   acc += pC; if (r < acc) return 'charger';
   acc += pS; if (r < acc) return 'spewer';
@@ -378,10 +411,23 @@ function alienType() {
   return 'skitter';
 }
 /* line of sight: blocked by rocks (sampled every 40 units) */
+/* rocks and battle props (wrecks, bunkers...) block a bug's view */
 function lineOfSight(x0, y0, x1, y1) {
-  const d = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, (d / 40) | 0);
-  for (let i = 1; i < n; i++) { const f = i / n; if (rockHit(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, 0)) return false; }
+  const d = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, (d / 30) | 0), props = G.world.props;
+  for (let i = 1; i < n; i++) {
+    const f = i / n, x = x0 + (x1 - x0) * f, y = y0 + (y1 - y0) * f;
+    if (rockHit(x, y, 0)) return false;
+    for (let k = 0; k < props.length; k++) if (d2(x, y, props[k].x, props[k].y) < 30 * 30) return false;
+  }
   return true;
+}
+/* how far bugs can see you: crouched behind cover helps, sprinting gives you away. Shots make noise. */
+const SIGHT = { still: 170, walk: 280, sprint: 380 };
+function sightRange() {
+  const p = G.player;
+  if (p.proneT > 0 || p.diveT > 0) return SIGHT.still;
+  const sp = Math.hypot(p.vx, p.vy);
+  return p.sprint ? SIGHT.sprint : sp > 30 ? SIGHT.walk : SIGHT.still;
 }
 /* a patrol that spots you turns on you, and one bug calls for help: kill it within 3 s or the bugs breach */
 function alertPatrol(pt, spotter) {
@@ -395,7 +441,7 @@ function alertPatrol(pt, spotter) {
 /* bug breach: the ground cracks open with an orange glow, then 10-20 bugs climb out one after another */
 function startBreach(x, y, n) {
   for (let k = 0; k < 10 && !freeSpot(x, y, 40); k++) { x += rand(-40, 40); y += rand(-40, 40); }
-  G.breachEv.push({ x, y, t: 0, n: Math.max(6, n), spawned: 0, next: 0 });
+  G.breachEv.push({ x, y, t: 0, n: Math.max(4, Math.round(n * 0.65)), spawned: 0, next: 0 }); // breaches were too big: 65%, at least 4
   msg('BUG BREACH', '#ff9a3a'); AU.play('alarm'); G.breachBanner = 2.5;
 }
 function updateBreaches(dt) {
@@ -460,11 +506,17 @@ function updateAliens(dt) {
   const p = G.player, A = G.aliens;
   const pAlive = !p.dead && p.dropT <= 0;
   let nearN2 = 0, aggroN = 0;
+  const sight = sightRange(), noise = G.noise || 0; G.noise = 0;
   for (let i = 0; i < A.length; i++) {
     const a = A[i];
     if (a.hp <= 0) continue;
     a.flash = Math.max(0, a.flash - dt);
     if (a.emerge > 0) { a.emerge -= dt; continue; }
+    if (a.burn > 0) { // burning: damage over time, ignores armour
+      a.burn -= dt; damageAlien(a, 18 * dt, 0, 0, true);
+      if (Math.random() < dt * 18) part(a.x + rand(-a.r, a.r) * 0.6, a.y + rand(-a.r, a.r) * 0.6, rand(-10, 10), rand(-50, -20), rand(0.25, 0.5), rand(3, 6), Math.random() < 0.5 ? '#ff8a2a' : '#ffd25a', 0.92);
+      if (a.hp <= 0) continue;
+    }
     if (a.stun > 0) { // stunned: drift to a stop, no attacks
       a.stun -= dt; a.vx *= 0.85; a.vy *= 0.85; a.x += a.vx * dt; a.y += a.vy * dt; pushOut(a, a.r);
       if (Math.random() < dt * 6) part(a.x + rand(-a.r, a.r), a.y + rand(-a.r, a.r), 0, -20, 0.3, 2, '#9fe8ff', 0.9);
@@ -474,8 +526,20 @@ function updateAliens(dt) {
     let tx = p.x, ty = p.y;
     const dx = tx - a.x, dy = ty - a.y, dist = Math.hypot(dx, dy) || 1;
     let wantX = 0, wantY = 0, spd = a.d.speed;
-    if (a.patrol) { if (!a.aggro && pAlive && !G.tut && dist < 380 && lineOfSight(a.x, a.y, p.x, p.y)) alertPatrol(a.patrol, a); }
-    else if (!a.aggro && pAlive && dist < 430 && !G.tut) a.aggro = true;
+    a.losT = (a.losT || 0) - dt; a.alertT = Math.max(0, (a.alertT || 0) - dt);
+    if (!a.aggro && pAlive && !G.tut) { // suspicion builds while a bug can see you; it turns on you when it fills
+      let seen = false;
+      if (dist < sight) { if (a.losT <= 0) { a.losT = 0.25; a.los = lineOfSight(a.x, a.y, p.x, p.y); } seen = a.los; }
+      if (seen) a.sus = (a.sus || 0) + dt * (0.8 + 2.2 * (1 - dist / sight));
+      else a.sus = Math.max(0, (a.sus || 0) - dt * 0.4);
+      if (noise > 0 && dist < noise) { a.sus = Math.max(a.sus || 0, dist < noise * 0.55 ? 1 : 0.7); if (!a.patrol) { a.wx = p.x; a.wy = p.y; a.wanderT = 5; } } // gunfire: close bugs turn on you, others come to look
+      if (a.sus >= 1) { a.sus = 0; a.spotted = true; a.alertT = 0.8; a.unseen = 0; if (a.patrol) alertPatrol(a.patrol, a); else { a.aggro = true; queryAliens(a.x, a.y, 160); for (let n = 0; n < nearN; n++) { const b = A[NEAR[n]]; if (b.hp > 0 && !b.aggro && !b.patrol && !b.tut) { b.aggro = true; b.spotted = true; b.alertT = 0.8; b.unseen = 0; } } } } // its group joins in
+    }
+    if (a.aggro && a.spotted && pAlive) { // bugs that only spotted you lose you if you break line of sight for long enough
+      if (a.losT <= 0) { a.losT = 0.3; a.los = dist < 900 && lineOfSight(a.x, a.y, p.x, p.y); }
+      a.unseen = a.los ? 0 : (a.unseen || 0) + dt;
+      if (a.unseen > 6 && dist > 320 && !a.calling) { a.aggro = false; a.spotted = false; a.sus = 0.3; a.wx = p.x; a.wy = p.y; a.wanderT = 6; } // goes to look where it last saw you
+    }
     if (a.aggro && (!pAlive || dist > 1600)) a.aggro = false;
     if (a.aggro) aggroN++;
     if (dist < 400) nearN2++;
@@ -580,6 +644,7 @@ function updateAliens(dt) {
         if (a.stT <= 0) { a.state = 0; a.stT = 2.2; a.stun = 1.1; } // winded after a charge
       }
     }
+    if (a.slow > 0) { a.slow -= dt; spd *= 0.4; } // choking in gas
     const k = 1 - Math.exp(-dt * (a.type === 'hunter' && a.state === 2 ? 60 : a.state === 2 ? 3 : 8));
     a.vx = lerp(a.vx, wantX * spd, k); a.vy = lerp(a.vy, wantY * spd, k);
     // separation
@@ -658,7 +723,7 @@ function updateBullets(dt) {
     if (dead) {
       b.on = false;
       if (b.blast) explode(b.x, b.y, b.blast.r, b.blast.dmg, true);
-      else if (hitA) { damageAlien(hitA, b.dmg, b.vx, b.vy, false, b.pen); if (b.from === 0) { if (!b.flame) G.hits++; G.hitMark.t = 0.18; G.hitMark.kill = hitA.hp <= 0; } }
+      else if (hitA) { damageAlien(hitA, b.dmg, b.vx, b.vy, false, b.pen); if ((b.inc || b.flame) && b.from === 0 && hitA.hp > 0) hitA.burn = Math.max(hitA.burn || 0, b.inc ? 3 : 2); /* set on fire */ if (b.from === 0) { if (!b.flame) G.hits++; G.hitMark.t = 0.18; G.hitMark.kill = hitA.hp <= 0; } }
       else if (b.from === 1) burst(b.x, b.y, 5, '#ffb21e', 50, 0.3, 2.5);
     }
   }
@@ -780,7 +845,7 @@ function updateEffects(dt) {
       if (!n.landed) { n.landed = true; const hit = holeNear(n.x, n.y, 30); if (hit) { n.x = hit.h.x; n.y = hit.h.y; n.hole = hit; n.fuse = Math.min(n.fuse, 0.3); } } // it rolls into the hole
     }
     n.fuse -= dt;
-    if (n.fuse <= 0) { explode(n.x, n.y, 95, 240, true); if (n.hole) killHole(n.hole.n, n.hole.h); G.nades.splice(i, 1); }
+    if (n.fuse <= 0) { explode(n.x, n.y, 110, 260, true); if (n.hole) killHole(n.hole.n, n.hole.h); G.nades.splice(i, 1); }
   }
   // bile globs and puddles
   const pl = G.player;

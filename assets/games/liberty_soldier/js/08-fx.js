@@ -186,6 +186,7 @@ function renderLighting(w, sx, sy, vis, dt) {
     else E(b.x, b.y, 9, '255,220,140', 0.7);
   }
   // stratagem effects
+  for (const g of G.gas) E(g.x, g.y, g.r * 0.9, '140,230,90', 0.18 * Math.min(1, g.life / 1.5));
   for (const f of G.fires) { const fl = 0.8 + 0.2 * Math.sin(t * 13 + f.x); L(f.x, f.y, f.r * 3.5, '255,120,40', 0.55 * fl * Math.min(1, f.life / 1.5)); E(f.x, f.y, f.r * 0.9, '255,150,60', 0.3 * fl); }
   for (const bm of G.booms) { const f = 1 - bm.t / bm.max; L(bm.x, bm.y, bm.r * 4, bm.color || '255,170,90', f * f * 1.2); E(bm.x, bm.y, bm.r * 1.5, bm.color || '255,190,110', f * f); }
   for (const s of G.strikes) if (s.warn) { const f = clamp(1 - s.t / 1.2, 0, 1); L(s.x, s.y, s.r * 1.6, '255,60,40', 0.25 + 0.35 * f); }
@@ -203,6 +204,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   for (const c of w.caches) if (!c.open) E(c.x + 6, c.y - 4, 10, '224,200,74', 0.7);
   if (w.tower && !w.tower.dead) { L(w.tower.x + 12, w.tower.y - 44, 160, '255,130,40', 0.6); E(w.tower.x + 12, w.tower.y - 44, 22, '255,150,60', 1); }
   for (const a of G.aliens) if (a.calling > 0) L(a.x, a.y, 120, '255,130,40', 0.6);
+  for (const a of G.aliens) if (a.burn > 0) L(a.x, a.y, 90, '255,140,50', 0.45);
   for (const pu of G.puddles) L(pu.x, pu.y, pu.r * 2.2, '255,160,30', 0.4 * Math.min(1, pu.life));
   for (const l of G.lobs) { const f = l.t / l.flight; E(lerp(l.sx, l.tx, f), lerp(l.sy, l.ty, f) - Math.sin(f * Math.PI) * 140, 16, '255,180,40', 1); }
   for (const a of G.aliens) if (a.type === 'titan' && a.state >= 1) { const ca = Math.cos(a.beamA), sa = Math.sin(a.beamA);

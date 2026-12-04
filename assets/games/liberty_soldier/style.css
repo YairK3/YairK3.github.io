@@ -276,3 +276,22 @@ button.deploy:disabled { opacity: .4; cursor: not-allowed; }
 .restart.armed { color: #ff6b5a; border-color: #ff6b5a; }
 #primSeg, #boostSeg { display: flex; flex-wrap: wrap; row-gap: 4px; }
 #primSeg button, #boostSeg button { padding: 4px 10px; }
+
+/* weapon previews */
+#primPrev { margin-top: 8px; }
+#primPrev .wp-name { display: block; font-size: 16px; text-transform: uppercase; letter-spacing: .5px; color: #ffd23c; }
+#primPrev .wp-name .lk { color: #ff9a3a; font-size: 13px; text-transform: none; }
+#primPrev > small { display: block; color: #9aa4b0; font-size: 12px; margin: 1px 0 4px; }
+.wp-top { display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,.25); border: 1px solid #2c333d; padding: 4px 6px; }
+.wp-sil { width: 120px; height: 38px; fill: #e8ecf1; color: #9fe8ff; flex: none; }
+.wp-sil.sm { width: 96px; height: 30px; margin: 4px 0 2px; }
+.wp-cv { flex: 1; min-width: 0; width: 100%; height: 40px; }
+.wp-stats { display: grid; gap: 3px; margin-top: 6px; }
+.wp-stats div { display: grid; grid-template-columns: 74px 1fr 104px; align-items: center; gap: 6px; font-size: 12px; }
+.wp-stats span { color: #8a96a4; text-transform: uppercase; letter-spacing: .5px; font-size: 11px; }
+.wp-stats i { height: 6px; background: rgba(255,255,255,.08); }
+.wp-stats u { display: block; height: 100%; background: #ffd23c; }
+.wp-stats em { font-style: normal; color: #e8ecf1; font-weight: 600; text-align: right; }
+.wp-tag { display: block; margin-top: 4px; color: #ff8a3a; font-size: 12px; }
+#lo-tip { width: 270px; } #lo-tip .wp-stats div { grid-template-columns: 64px 1fr 96px; }
+.tut-obj .o.r { --oc: #ff6b5a; }

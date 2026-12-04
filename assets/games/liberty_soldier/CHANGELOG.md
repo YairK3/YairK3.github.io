@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-09
+- Changed: bugs are easier to sneak past. They only see you up close (shorter range when you stand still, longer when you sprint), never through rocks or wrecks, and need a moment to notice you: a yellow ? shows a suspicious bug, a red ! one that spotted you. Gunfire draws nearby bugs over to look. Break line of sight for 6 s and bugs that spotted you lose track and search where they last saw you.
+- Changed: smaller swarms. Bug breaches are a third smaller, waves come less often, uplink and extraction waves are smaller, fewer bugs can be alive at once, and brutes and chargers show up less on later missions.
+- New: Arc Thrower support weapon (lightning that chains through up to 5 bugs and stuns small ones) and Gas Strike stratagem (a toxic cloud that hurts and slows bugs for 10 s).
+- Changed: crowd control buffs. Cluster bomb drops more bomblets, grenades have a bigger blast, the flamethrower reaches further, hits harder and sets bugs on fire, the Stun Field recharges faster.
+- Changed: the Scattergun hits harder (8 × 24) and fires incendiary pellets that leave bugs burning for 3 s.
+- New: weapon previews on the briefing screen: a firing demo and stat bars for each primary (hover to compare), and stats in the support weapon tooltips.
+- Changed: the tutorial covers diving, supply caches, stealth and the mission timer.
+
 ## 2026-12-08
 - New: planet hazards from mission 2: ion storms (stratagems offline for 15 s), meteor showers, scorching heat (slow stamina) or tremors (quakes that slow you and shake bugs loose). The briefing shows which one you'll face.
 - New: a 25-minute mission timer. When it runs out the destroyer leaves orbit: no more stratagems or reinforcements, but you can still extract.

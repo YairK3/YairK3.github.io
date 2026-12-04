@@ -5,11 +5,12 @@ const WEAPONS = {
   rifle: { name: 'AR-7 Rifle', short: 'RIFLE', mag: 30, mags: 8, maxMags: 10, recoil: 2, rate: 0.1, dmg: 22, spread: 0.05, speed: 950, reload: 1.5, range: 700, sound: 'shot', color: '#ffe27a', pen: 1 },
   mg: { name: 'M-90 Machine Gun', short: 'MG', recoil: 3, heavy: true, mag: 100, mags: 2, maxMags: 3, rate: 0.065, dmg: 30, spread: 0.09, speed: 1000, reload: 3.2, range: 800, sound: 'mg', color: '#ffcf5a', pen: 2 },
   rocket: { name: 'RL-4 Rocket Launcher', short: 'ROCKET', recoil: 12, heavy: true, mag: 1, mags: 6, maxMags: 6, rate: 0.6, dmg: 0, blast: { r: 85, dmg: 320 }, spread: 0, speed: 560, reload: 2.0, range: 900, sound: 'rocket', color: '#ff8a3a', backblast: true, pen: 4 },
-  flame: { name: 'F-12 Flamethrower', short: 'FLAME', recoil: 0, mag: 150, mags: 2, maxMags: 3, rate: 0.035, dmg: 7, spread: 0.3, speed: 430, reload: 2.6, range: 230, sound: 'flame', color: '#ff9a3a', flame: true, pen: null }, // fire ignores armour
-  rail: { name: 'RG-2 Railgun', short: 'RAIL', recoil: 8, heavy: true, mag: 1, mags: 14, maxMags: 20, rate: 0.8, dmg: 420, spread: 0, speed: 3200, reload: 1.0, range: 1000, sound: 'rail', color: '#9fe8ff', pierce: true, pen: 4 },
+  flame: { name: 'F-12 Flamethrower', short: 'FLAME', recoil: 0, mag: 150, mags: 2, maxMags: 3, rate: 0.035, dmg: 9, spread: 0.3, speed: 430, reload: 2.6, range: 270, sound: 'flame', color: '#ff9a3a', flame: true, pen: null, flags: 'Ignores armour and sets bugs on fire' }, // fire ignores armour
+  rail: { name: 'RG-2 Railgun', short: 'RAIL', recoil: 8, heavy: true, mag: 1, mags: 14, maxMags: 20, rate: 0.8, dmg: 420, spread: 0, speed: 3200, reload: 1.0, range: 1000, sound: 'rail', color: '#9fe8ff', pierce: true, pen: 4, flags: 'Pierces every bug in a line' },
+  arc: { name: 'AT-3 Arc Thrower', short: 'ARC', recoil: 3, mag: 24, mags: 4, maxMags: 6, rate: 0.5, dmg: 70, spread: 0, speed: 1, reload: 2.2, range: 300, sound: 'arc', color: '#9fe8ff', pen: 3, arc: { chain: 5, hop: 150 }, flags: 'Chains through up to 5 bugs, stuns small ones' }, // lightning chains from bug to bug
   /* other primaries, picked on the briefing screen */
-  shotgun: { name: 'SG-8 Scattergun', short: 'SCATTER', mag: 8, mags: 6, maxMags: 8, recoil: 6, rate: 0.6, dmg: 16, pellets: 8, spread: 0.34, speed: 900, reload: 2.2, range: 320, sound: 'shotgun', color: '#ffd27a', pen: 1 },
-  smg: { name: 'SMG-9 Ranger', short: 'SMG', mag: 40, mags: 7, maxMags: 9, recoil: 1.2, rate: 0.07, dmg: 14, spread: 0.1, speed: 900, reload: 1.3, range: 520, sound: 'shot', color: '#ffe27a', pen: 1, oneHand: true }, // one-handed: fires while carrying the black box
+  shotgun: { name: 'SG-8 Scattergun', short: 'SCATTER', mag: 8, mags: 6, maxMags: 8, recoil: 6, rate: 0.6, dmg: 24, pellets: 8, spread: 0.34, speed: 900, reload: 2.2, range: 320, sound: 'shotgun', color: '#ff9a3a', pen: 1, incendiary: true, flags: 'Incendiary pellets: bugs burn for 3 s' },
+  smg: { name: 'SMG-9 Ranger', short: 'SMG', flags: 'One-handed: fires while carrying the black box', mag: 40, mags: 7, maxMags: 9, recoil: 1.2, rate: 0.07, dmg: 14, spread: 0.1, speed: 900, reload: 1.3, range: 520, sound: 'shot', color: '#ffe27a', pen: 1, oneHand: true }, // one-handed: fires while carrying the black box
   dmr: { name: 'MR-3 Marksman', short: 'MARKSMAN', mag: 15, mags: 6, maxMags: 8, recoil: 5, rate: 0.32, dmg: 75, spread: 0.008, speed: 1500, reload: 2.0, range: 950, sound: 'dmr', color: '#fff0a0', pen: 2 },
   gl: { name: 'GL-6 Grenade Launcher', short: 'GL', recoil: 5, mag: 8, mags: 3, maxMags: 4, rate: 0.45, dmg: 0, blast: { r: 65, dmg: 180 }, spread: 0.03, speed: 520, reload: 2.8, range: 480, sound: 'gl', color: '#ffb347', pen: 2 },
 };
@@ -23,7 +24,8 @@ const CALLINS = [
   { id: 'heavy', name: 'Heavy Bomb', code: 'URDLD', cd: 45, delay: 0.5, kind: 'heavy', icon: 'heavy', cat: 'strike', falcon: 1, tint: '#ff5a3c', desc: 'One huge bomb. Stand well back.' },
   { id: 'barrage', name: 'Orbital Barrage', code: 'RDLUU', cd: 70, delay: 1.0, kind: 'barrage', icon: 'barrage', cat: 'strike', tint: '#ff5a3c', desc: 'Shells rain on a big area for 6 s.' },
   { id: 'laser', name: 'Orbital Laser', code: 'RDURD', cd: 110, delay: 0.8, kind: 'laser', icon: 'laser', cat: 'strike', tint: '#ff5a3c', desc: 'A beam that hunts nearby aliens for 8 s.' },
-  { id: 'stun', name: 'Stun Field', code: 'RUDLR', cd: 50, delay: 0.4, kind: 'stun', icon: 'stun', cat: 'strike', tint: '#9fe8ff', desc: 'Freezes every alien in the area for 6 s.' },
+  { id: 'gas', name: 'Gas Strike', code: 'RRDL', cd: 45, delay: 0.5, kind: 'gas', icon: 'gas', cat: 'strike', tint: '#9dff6a', desc: 'A toxic cloud for 10 s. Bugs inside choke and slow down. Don\'t stand in it.' },
+  { id: 'stun', name: 'Stun Field', code: 'RUDLR', cd: 40, delay: 0.4, kind: 'stun', icon: 'stun', cat: 'strike', tint: '#9fe8ff', desc: 'Freezes every alien in the area for 6 s.' },
   { id: 'sentry', name: 'Sentry Turret', code: 'DURRU', cd: 75, delay: 1.2, kind: 'pod', pod: 'sentry', icon: 'sentry', cat: 'defense', tint: '#7dd65a', desc: 'Automatic machine gun for 45 s.' },
   { id: 'mortar', name: 'Mortar Sentry', code: 'DURRR', cd: 90, delay: 1.2, kind: 'pod', pod: 'mortar', icon: 'mortar', cat: 'defense', tint: '#7dd65a', desc: 'Shells distant aliens for 60 s. Friendly fire!' },
   { id: 'mines', name: 'Minefield', code: 'DLUR', cd: 60, delay: 0.6, kind: 'mines', icon: 'mines', cat: 'defense', tint: '#7dd65a', desc: '14 mines. They go off under you too.' },
@@ -33,6 +35,7 @@ const CALLINS = [
   { id: 'flame', name: 'Flamethrower', code: 'DLUDU', cd: 110, delay: 1.5, kind: 'pod', pod: 'flame', icon: 'flame', cat: 'weapon', tint: '#4fc3ff', desc: 'Short-range fire stream that melts swarms.' },
   { id: 'rail', name: 'Railgun', code: 'DRDULR', cd: 110, delay: 1.5, kind: 'pod', pod: 'rail', icon: 'rail', cat: 'weapon', tint: '#4fc3ff', desc: 'Pierces every alien in a line.' },
   { id: 'gl', name: 'Grenade Launcher', code: 'DLULD', cd: 110, delay: 1.5, kind: 'pod', pod: 'gl', icon: 'gl', cat: 'weapon', tint: '#4fc3ff', desc: 'Explosive rounds, 8 per magazine.' },
+  { id: 'arc', name: 'Arc Thrower', code: 'DRULR', cd: 110, delay: 1.5, kind: 'pod', pod: 'arc', icon: 'arc', cat: 'weapon', tint: '#4fc3ff', desc: 'Lightning that chains through up to 5 bugs. Great against swarms.' },
   { id: 'resupply', name: 'Resupply', code: 'DDRU', cd: 80, delay: 1.5, kind: 'pod', pod: 'supply', icon: 'supply', cat: 'supply', tint: '#e0c84a', desc: 'Refills ammo, grenades and stims.' },
   /* uplink rewards: not in the loadout picker, limited uses (G.bonus[id]) */
   { id: 'napalm2', name: 'Napalm Barrage', code: 'LRLRD', cd: 4, delay: 0.4, kind: 'napalm2', icon: 'napalm', cat: 'bonus', tint: '#ff9a1e', bonus: true, desc: 'Uplink reward. Carpets a wide area in fire.' },
@@ -54,7 +57,7 @@ const UNLOCK_COST = { napalm: { c: 6, r: 0 }, heavy: { c: 8, r: 1 }, laser: { c:
   rocket: { c: 6, r: 0 }, flame: { c: 6, r: 0 }, rail: { c: 8, r: 1 }, gl: { c: 6, r: 0 },
   smg: { c: 4, r: 0 }, dmr: { c: 6, r: 1 } }; // primaries too (rifle and scattergun are free)
 const PRIMARIES = ['rifle', 'shotgun', 'smg', 'dmr'];
-const PRIMARY_DESC = { rifle: 'All-rounder. 30 rounds.', shotgun: 'Eight pellets. Deadly up close.', smg: 'Fast and one-handed: shoots while carrying the black box.', dmr: 'Slow, accurate, hard-hitting. Pierces light armour.' };
+const PRIMARY_DESC = { rifle: 'All-rounder. 30 rounds.', shotgun: 'Eight incendiary pellets. Deadly up close; bugs keep burning.', smg: 'Fast and one-handed: shoots while carrying the black box.', dmr: 'Slow, accurate, hard-hitting. Pierces light armour.' };
 
 /* boosters: one passive perk per mission, picked on the briefing screen */
 const BOOSTERS = {

@@ -446,7 +446,16 @@ function drawAreaUnder(vis) { // drawn under the aliens
     }
     for (let k = 0; k < 2; k++) { const wob = Math.sin(G.t * 7 + k * 2 + f.x) * 4; ctx.globalAlpha = 0.07 * fade; ctx.drawImage(softSprite('#ffb060'), f.x - f.r * 0.6 + wob, f.y - f.r * (1 + k * 0.4), f.r * 1.2, f.r * 0.9); } // heat shimmer
   }
-  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  for (const g of G.gas) { // toxic cloud: drifting green puffs
+    if (!vis(g.x, g.y, g.r * 1.5)) continue;
+    const fade = Math.min(1, g.life / 1.5, (g.max - g.life) / 0.4);
+    for (let k = 0; k < 9; k++) {
+      const a = k * 0.7 + G.t * 0.25 * (k % 2 ? 1 : -1), rr = g.r * (0.25 + 0.55 * ((k * 41) % 10) / 10), x = g.x + Math.cos(a) * rr, y = g.y + Math.sin(a) * rr * 0.85, s = g.r * (0.7 + 0.2 * Math.sin(G.t * 1.3 + k));
+      ctx.globalAlpha = 0.28 * fade; ctx.drawImage(softSprite('#8fdc5a'), x - s, y - s, s * 2, s * 2);
+    }
+  }
+  ctx.globalAlpha = 1;
   for (const m of G.mines) {
     if (!vis(m.x, m.y, 10)) continue;
     ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.arc(m.x + 1.5, m.y + 2, 7, 0, TAU); ctx.fill();

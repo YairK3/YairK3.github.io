@@ -26,6 +26,8 @@ function arrowsHtml(code, typed, dim) {
   return s;
 }
 const ICON = {
+  gas: '<path d="M7 9a4 4 0 0 1 7.5-2A3.5 3.5 0 0 1 20 10a3.5 3.5 0 0 1-1 6.8H5.5A3.8 3.8 0 0 1 7 9z"/><path d="M6 19h3v3H6zM11 19.5h2.5V22H11zM15.5 19h3v3h-3z"/>',
+  arc: '<path d="M13.5 1 5 13h5.5L8 23l11-13.5h-6L16 1z"/>',
   strafe: '<path d="M12 1.5 14 8.5 22.5 12.5V15L14 13 13.5 18.5 16.5 20.8V22.5L12 21.3 7.5 22.5V20.8L10.5 18.5 10 13 1.5 15V12.5L10 8.5Z"/>',
   cluster: '<circle cx="7" cy="7" r="3"/><circle cx="16.5" cy="5.5" r="2.6"/><circle cx="12" cy="13.5" r="3.2"/><circle cx="19" cy="15" r="2.4"/><circle cx="5.5" cy="17.5" r="2.4"/><circle cx="13" cy="21" r="1.8"/>',
   barrage: '<path d="M5 1h3v9.5L6.5 13 5 10.5zM10.5 1h3v12.5L12 16l-1.5-2.5zM16 1h3v9.5L17.5 13 16 10.5zM2 18.5h20V22H2z"/>',
@@ -62,6 +64,7 @@ const WSIL = {
   shotgun: '<path d="M1 7h30V5h4v2h27v3H35v2H22l-3 6h-5l2-6H10l-4 5H1l3-5H1z"/><path d="M38 11h12v2.5H38z"/>',
   smg: '<path d="M8 6h36v4H8zM44 7h12v2H44zM14 10h6l-1.5 8h-5zM26 10h4v7h-4zM1 7h7v2H1z"/>',
   dmr: '<path d="M1 7h44V5h4v2h13v2H44v3H30l-2.5 6h-5l1.5-6H14l-3.5 5H4l3.5-5H1zM22 2h14v3H22z"/>',
+  arc: '<path d="M1 6h34v7H1zM35 7.5h8v4h-8zM8 13h6l-2 6H6zM45 9.5l4-3 3 4 4-3 3 4 3-2" stroke="currentColor" stroke-width="1.4"/>',
   rifle: '<path d="M1 7h40V5h6v2h15v3H48v2H31l-2.5 6h-5l1.5-6H15l-3.5 5H5l3.5-5H1z"/>',
   mg: '<path d="M1 6h44V4.5h17v3H46V11H33l-1.5 7.5h-6L27 11H19l-2 3h-4.5v-3H1zM20 11.5h8v4h-8z"/>',
   rocket: '<path d="M1 5.5h55l6 3.5-6 3.5H1zM17 12.5h5.5v6H17zM29 12.5h4.5v4H29z"/>',
@@ -242,10 +245,10 @@ function bindLoadout() {
     const b = e.target.closest('.lo-card'), tip = $('lo-tip'); if (!b) { tip.classList.add('hidden'); return; }
     const c = CALLIN_BY_ID[b.dataset.id];
     const cost = UNLOCK_COST[c.id], locked = !isUnlocked(c.id);
-    tip.innerHTML = '<b>' + c.name + '</b><span class="code">' + arrowsHtml(c.code) + '</span><small>' + c.desc + '</small><small>' + (c.falcon ? 'Falcon-1: ' + c.falcon + ' uses, shared ' + FALCON_REARM + ' s rearm' : c.cd + ' s cooldown') + '</small>' + (locked ? '<small class="lk">Locked · click to unlock for ' + cost.c + ' samples' + (cost.r ? ' + ' + cost.r + ' rare' : '') + '</small>' : '');
+    tip.innerHTML = '<b>' + c.name + '</b><span class="code">' + arrowsHtml(c.code) + '</span><small>' + c.desc + '</small><small>' + (c.falcon ? 'Falcon-1: ' + c.falcon + ' uses, shared ' + FALCON_REARM + ' s rearm' : c.cd + ' s cooldown') + '</small>' + (locked ? '<small class="lk">Locked · click to unlock for ' + cost.c + ' samples' + (cost.r ? ' + ' + cost.r + ' rare' : '') + '</small>' : '') + (c.pod && WEAPONS[c.pod] ? weaponPreviewHtml(c.pod, false) : '');
     tip.classList.remove('hidden');
     const r = b.getBoundingClientRect(), br = box.getBoundingClientRect();
-    tip.style.left = Math.min(r.left - br.left, br.width - 230) + 'px'; tip.style.top = (r.bottom - br.top + 6) + 'px';
+    tip.style.left = Math.min(r.left - br.left, br.width - 270) + 'px'; tip.style.top = (r.bottom - br.top + 6) + 'px';
   };
   box.onmouseleave = () => $('lo-tip').classList.add('hidden');
   box.onclick = e => {
@@ -351,6 +354,75 @@ function startPlanet() {
   };
   requestAnimationFrame(loop);
 }
+/* weapon preview: silhouette, a small firing demo and stat bars (primary picker and support-weapon tooltips) */
+const PEN_NAME = ['None', 'Light', 'Medium', 'Heavy', 'Anti-tank'];
+function weaponStats(d) {
+  const shot = d.blast ? d.blast.dmg : d.dmg * (d.pellets || 1);
+  return [
+    ['Damage', shot + (d.pellets ? ' (' + d.pellets + '×' + d.dmg + ')' : d.arc ? ' ×' + d.arc.chain + ' bugs' : ''), Math.min(1, Math.sqrt(shot / 450))],
+    ['Fire rate', Math.round(60 / d.rate) + '/min', Math.min(1, 1 / d.rate / 15)],
+    ['Magazine', d.mag + ' · ' + d.mags + ' spare', Math.min(1, d.mag / 100)],
+    ['Range', Math.round(d.range / 10) + ' m', d.range / 1000],
+    ['Armour pen', d.pen == null ? 'Ignores armour' : PEN_NAME[d.pen], d.pen == null ? 1 : d.pen / 4],
+  ];
+}
+function weaponPreviewHtml(id, demo) {
+  const d = WEAPONS[id];
+  return '<div class="wp">' + (demo ? '<div class="wp-top"><svg class="wp-sil" viewBox="0 0 64 20">' + WSIL[id] + '</svg><canvas class="wp-cv" width="440" height="80"></canvas></div>' : '<svg class="wp-sil sm" viewBox="0 0 64 20">' + WSIL[id] + '</svg>') +
+    '<div class="wp-stats">' + weaponStats(d).map(s => '<div><span>' + s[0] + '</span><i><u style="width:' + Math.round(s[2] * 100) + '%"></u></i><em>' + s[1] + '</em></div>').join('') + '</div>' +
+    (d.flags ? '<small class="wp-tag">' + d.flags + '</small>' : '') + '</div>';
+}
+/* the demo: the weapon fires at three dummy bugs at its own rate, spread and effect */
+let WP_DEMO = 0;
+function startWeaponDemo(cv, id) {
+  const g = cv.getContext('2d'), d = WEAPONS[id], W = cv.width, H = cv.height, my = H / 2, tgt = [[W * 0.62, my - 14], [W * 0.78, my + 12], [W * 0.92, my - 4]];
+  const shots = [], fx = []; let fireT = 0.3, last = 0; const run = ++WP_DEMO;
+  const loop = now => {
+    if (!cv.isConnected || run !== WP_DEMO) return;
+    const dt = Math.min(0.05, last ? (now - last) / 1000 : 0); last = now;
+    fireT -= dt;
+    if (fireT <= 0) {
+      fireT = Math.max(d.rate, 0.06) * (d.mag <= 1 ? 1.6 : 1);
+      if (d.arc) fx.push({ arc: true, t: 0.16 });
+      else for (let i = 0; i < (d.pellets || 1); i++) { const a = (Math.random() - 0.5) * d.spread; shots.push({ x: 8, y: my, vx: Math.cos(a), vy: Math.sin(a), sp: d.flame ? 260 : d.pierce ? 2400 : d.blast ? 420 : 1100, life: (d.range / 1000) * W / (d.flame ? 260 : 1) * (d.flame ? 1 : 0.001), flame: d.flame, inc: d.incendiary, maxX: d.range / 1000 * W }); }
+      fx.push({ flash: true, t: 0.06 });
+    }
+    g.clearRect(0, 0, W, H);
+    g.fillStyle = 'rgba(255,255,255,.04)'; g.fillRect(0, my - 1, W, 2);
+    for (const [tx, ty] of tgt) { g.fillStyle = '#b8622c'; g.beginPath(); g.ellipse(tx, ty, 9, 7, 0, 0, TAU); g.fill(); g.fillStyle = '#6e3c12'; g.beginPath(); g.arc(tx - 7, ty, 4, 0, TAU); g.fill(); }
+    g.globalCompositeOperation = 'lighter';
+    for (let i = shots.length - 1; i >= 0; i--) {
+      const s = shots[i]; s.x += s.vx * s.sp * dt; s.y += s.vy * s.sp * dt;
+      const hit = tgt.find(([tx, ty]) => Math.abs(s.x - tx) < 9 && Math.abs(s.y - ty) < 8);
+      if ((hit && !d.pierce) || s.x > Math.min(W, s.maxX) || s.y < 0 || s.y > H) {
+        if (d.blast) fx.push({ boom: true, x: s.x, y: s.y, t: 0.35 });
+        else if (hit && (s.inc || s.flame)) fx.push({ burn: true, x: hit[0], y: hit[1], t: 0.8 });
+        shots.splice(i, 1); continue;
+      }
+      if (s.flame) { g.fillStyle = 'rgba(255,' + (120 + Math.random() * 80 | 0) + ',40,.5)'; g.beginPath(); g.arc(s.x, s.y, 3 + s.x / W * 9, 0, TAU); g.fill(); }
+      else { g.strokeStyle = d.color; g.lineWidth = d.pierce ? 3 : 2; g.beginPath(); g.moveTo(s.x, s.y); g.lineTo(s.x - s.vx * (d.pierce ? 60 : 14), s.y - s.vy * (d.pierce ? 60 : 14)); g.stroke(); }
+    }
+    for (let i = fx.length - 1; i >= 0; i--) {
+      const f = fx[i]; f.t -= dt; if (f.t <= 0) { fx.splice(i, 1); continue; }
+      if (f.flash) { g.fillStyle = 'rgba(255,220,140,.8)'; g.beginPath(); g.arc(10, my, 6, 0, TAU); g.fill(); }
+      else if (f.boom) { g.fillStyle = 'rgba(255,150,60,' + f.t * 2 + ')'; g.beginPath(); g.arc(f.x, f.y, 26 * (1 - f.t), 0, TAU); g.fill(); }
+      else if (f.burn) { for (let k = 0; k < 3; k++) { g.fillStyle = 'rgba(255,' + (110 + Math.random() * 90 | 0) + ',30,.6)'; g.beginPath(); g.arc(f.x + (Math.random() - 0.5) * 12, f.y - Math.random() * 12, 3, 0, TAU); g.fill(); } }
+      else if (f.arc) {
+        g.strokeStyle = 'rgba(160,225,255,' + f.t * 6 + ')'; g.lineWidth = 2; g.beginPath(); g.moveTo(10, my);
+        for (const [tx, ty] of tgt) { for (let k = 1; k < 5; k++) g.lineTo(tx - (5 - k) * 14 + (Math.random() - 0.5) * 6, ty + (Math.random() - 0.5) * 14); g.lineTo(tx, ty); }
+        g.stroke();
+      }
+    }
+    g.globalCompositeOperation = 'source-over';
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+function showPrimaryPreview(id) {
+  const box = $('primPrev'); if (!box) return;
+  box.innerHTML = '<b class="wp-name">' + WEAPONS[id].name + (isUnlocked(id) ? '' : ' <span class="lk">🔒 ' + UNLOCK_COST[id].c + ' samples' + (UNLOCK_COST[id].r ? ' + ' + UNLOCK_COST[id].r + ' rare' : '') + '</span>') + '</b><small>' + PRIMARY_DESC[id] + '</small>' + weaponPreviewHtml(id, true);
+  startWeaponDemo(box.querySelector('.wp-cv'), id);
+}
 /* briefing: difficulty slider, melee choice, tutorial toggle */
 function setupHtml() {
   if (G.wantTut == null) G.wantTut = !SAVE.tutDone;
@@ -362,7 +434,7 @@ function setupHtml() {
     Object.keys(MELEE).map(k => '<button data-melee="' + k + '">' + MELEE[k].name + '</button>').join('') + '</span><small id="meleeDesc"></small></div>' +
     '<div class="set"><div class="set-h">Primary weapon</div><span class="seg" id="primSeg">' +
     PRIMARIES.map(k => { const c = UNLOCK_COST[k], lk = !isUnlocked(k); return '<button data-prim="' + k + '"' + (lk ? ' class="locked"' : '') + '>' + WEAPONS[k].short + (lk ? ' <small>🔒 ' + c.c + '<i class="smp"></i>' + (c.r ? c.r + '<i class="smp r"></i>' : '') + '</small>' : '') + '</button>'; }).join('') +
-    '</span><small id="primDesc"></small></div>' +
+    '</span><small id="primDesc"></small><div id="primPrev"></div></div>' +
     '<div class="set"><div class="set-h">Booster</div><span class="seg" id="boostSeg">' +
     Object.keys(BOOSTERS).map(k => '<button data-boost="' + k + '">' + BOOSTERS[k].name + '</button>').join('') + '</span><small id="boostDesc"></small></div>' +
     '<div class="set"><label class="chk"><input type="checkbox" id="tutChk"' + (G.wantTut ? ' checked' : '') + '> Play the tutorial</label></div>' +
@@ -376,7 +448,8 @@ function bindSetup() {
     $('meleeDesc').textContent = (MELEE[SAVE.melee] || MELEE.knife).desc;
     const pid = primaryId();
     for (const b of $('primSeg').children) b.classList.toggle('on', b.dataset.prim === pid);
-    $('primDesc').textContent = WEAPONS[pid].name + ': ' + PRIMARY_DESC[pid];
+    $('primDesc').textContent = '';
+    showPrimaryPreview(pid);
     if (!BOOSTERS[SAVE.booster]) SAVE.booster = 'vitals';
     for (const b of $('boostSeg').children) b.classList.toggle('on', b.dataset.boost === SAVE.booster);
     $('boostDesc').textContent = BOOSTERS[SAVE.booster].desc;
@@ -391,6 +464,8 @@ function bindSetup() {
     } else AU.play('reload');
     SAVE.primary = id; saveGame(); show();
   };
+  $('primSeg').onmouseover = e => { const b = e.target.closest('[data-prim]'); if (b) showPrimaryPreview(b.dataset.prim); };
+  $('primSeg').onmouseleave = () => showPrimaryPreview(primaryId());
   $('boostSeg').onclick = e => { const b = e.target.closest('[data-boost]'); if (!b) return; SAVE.booster = b.dataset.boost; saveGame(); AU.init(); AU.play('beep', 3); show(); };
   $('diff').oninput = e => { SAVE.difficulty = +e.target.value; saveGame(); show(); };
   $('meleeSeg').onclick = e => { const b = e.target.closest('[data-melee]'); if (!b) return; SAVE.melee = b.dataset.melee; saveGame(); AU.init(); AU.play('swing'); show(); };

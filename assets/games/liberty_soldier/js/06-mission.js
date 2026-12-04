@@ -8,7 +8,7 @@ function startMission(level) {
   G.lobs.length = 0; G.puddles.length = 0; G.patrols.length = 0; G.breachEv.length = 0; G.sampleDrops.length = 0;
   G.carried = { c: 0, r: 0 }; G.optDone = false; G.kick.x = G.kick.y = 0; G.bloom = 0;
   falconReset();
-  G.fires.length = 0; G.beams.length = 0; G.lasers.length = 0; G.mines.length = 0; G.shields.length = 0;
+  G.fires.length = 0; G.gas.length = 0; G.arcs.length = 0; G.beams.length = 0; G.lasers.length = 0; G.mines.length = 0; G.shields.length = 0;
   if (!SAVE.loadout) SAVE.loadout = DEFAULT_LOADOUT.slice();
   G.bonus = {};
   for (const t of w.terminals) { t.code = ''; const n = 4 + ((Math.random() * 3) | 0); for (let k = 0; k < n; k++) t.code += 'UDLR'[(Math.random() * 4) | 0]; t.unlocked = false; } // uplink codes
@@ -28,7 +28,7 @@ function startMission(level) {
   G.hz = w.hazard ? { k: w.hazard, t: w.hazard === 'meteor' ? 20 : rand(45, 70), on: 0, quake: 0 } : null;
   G.phase = 'obj'; G.waveT = Math.max(28, 55 - level * 3) * G.diff.wave; G.extractT = -1; G.shuttle = null; G.overT = -1; G.result = null;
   G.cd = {}; CM.open = false; CM.ready = null; CM.input = ''; G.tut = null;
-  G.maxAliens = Math.round((70 + level * 10) * G.diff.cap);
+  G.maxAliens = Math.round((50 + level * 7) * G.diff.cap);
   G.msgs = []; G.msgDirty = true;
   // patrols: groups of 4-8 walking between points; when they spot you, one calls for help
   const npat = Math.max(2, Math.round((4 + level) * G.diff.group));
@@ -120,14 +120,14 @@ function updateMission(dt) {
     if (!t.active) {
       t.active = true;
       msg('Uplink ' + t.label + ': uploading…', '#4fc3ff');
-      spawnGroup(t.x, t.y, (4 + G.level * 2) * hiveFactor(), 500, 700, true);
+      spawnGroup(t.x, t.y, (3 + G.level * 1.5) * hiveFactor(), 500, 700, true);
       AU.play('alarm');
     }
     const before = t.progress;
     t.progress = Math.min(1, t.progress + dt / 16);
     if (((before * 20) | 0) !== ((t.progress * 20) | 0)) AU.play('upload');
     t.spawnT -= dt;
-    if (t.spawnT <= 0) { t.spawnT = Math.max(4, 8 - G.level * 0.5) * G.diff.wave / hiveFactor(); spawnGroup(t.x, t.y, (2 + G.level) * hiveFactor(), 480, 680, true); }
+    if (t.spawnT <= 0) { t.spawnT = Math.max(5, 9 - G.level * 0.4) * G.diff.wave / hiveFactor(); spawnGroup(t.x, t.y, (2 + G.level * 0.7) * hiveFactor(), 480, 680, true); }
     if (t.progress >= 1) {
       t.done = true;
       const left = w.terminals.length - doneCount();
@@ -155,8 +155,8 @@ function updateMission(dt) {
   if (alive && !G.tut) {
     G.waveT -= dt;
     if (G.waveT <= 0) {
-      G.waveT = Math.max(22, 50 - G.level * 3) * rand(0.8, 1.2) * G.diff.wave / hiveFactor();
-      const size = (5 + G.level * 2 + doneCount() * 2) * hiveFactor();
+      G.waveT = Math.max(30, 60 - G.level * 3) * rand(0.8, 1.2) * G.diff.wave / hiveFactor();
+      const size = (4 + G.level * 1.5 + doneCount()) * hiveFactor();
       for (let k = 0; k < 20; k++) { const a = Math.random() * TAU, d = rand(560, 760), bx = p.x + Math.cos(a) * d, by = p.y + Math.sin(a) * d; if (freeSpot(bx, by, 40)) { startBreach(bx, by, Math.round(size)); break; } } // breach waves crack open the ground
     }
   }
@@ -164,7 +164,7 @@ function updateMission(dt) {
   if (G.extractT >= 0) {
     G.extractT -= dt;
     G.extractSpawnT -= dt;
-    if (G.extractSpawnT <= 0) { G.extractSpawnT = Math.max(3.5, 7 - G.level * 0.4) * G.diff.wave / hiveFactor(); spawnGroup(w.extract.x, w.extract.y, (3 + G.level) * hiveFactor(), 520, 720, true); }
+    if (G.extractSpawnT <= 0) { G.extractSpawnT = Math.max(4.5, 8 - G.level * 0.4) * G.diff.wave / hiveFactor(); spawnGroup(w.extract.x, w.extract.y, (2 + G.level * 0.8) * hiveFactor(), 520, 720, true); }
     if (G.extractT <= 10 && !G.shuttle) { G.shuttle = { t: 0, state: 'approach', board: 0, ramp: 0, x: w.extract.x - 1500, y: w.extract.y - 500, h: 600 }; msg('Heron on approach', '#ffd23c'); AU.play('jet'); }
     if (G.extractT <= 0) { G.extractT = -1; G.shuttle.state = 'wait'; msg('Heron landed. Board the ramp!', '#ffd23c'); }
   }
@@ -293,6 +293,7 @@ function tutCallin() { // the stratagem the tutorial teaches: Resupply if picked
 const TUT_STEPS = [
   { text: () => 'Move: <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>', done: t => t.moved > 220 },
   { text: () => 'Sprint: hold <kbd>Shift</kbd>', done: t => t.sprint > 0.8 },
+  { text: () => 'Dive: <kbd>C</kbd> while moving. Dodges bites and blasts', done: () => G.player.diveT > 0 },
   { text: () => 'Aim with the mouse, <b>click</b> to shoot the 3 frozen aliens', start: t => { t.targets = [tutTarget(210, -1), tutTarget(240, 0), tutTarget(210, 1)].filter(Boolean); },
     done: t => t.targets.every(a => a.hp <= 0) },
   { text: () => 'Melee: <kbd>V</kbd> the alien next to you', start: t => { t.targets = [tutTarget(48, 0)].filter(Boolean); },
@@ -302,11 +303,15 @@ const TUT_STEPS = [
   { text: () => { const c = tutCallin(); return 'Stratagem: hold <kbd>Space</kbd>, type <span class="code">' + arrowsHtml(c.code) + '</span> (' + c.name + ')'; },
     done: () => !!G.menu.ready || G.beacons.length > 0 },
   { text: () => '<b>Click</b> to throw the beacon. Strikes hurt you too!', done: () => G.beacons.length > 0 || G.pods.length > 0 },
+  { text: () => 'Supply cache: walk to the crate and press <kbd>E</kbd>', start: t => { const p = G.player; for (let k = 0; k < 12; k++) { const a = p.ang + k * 0.5, x = p.x + Math.cos(a) * 150, y = p.y + Math.sin(a) * 150; if (freeSpot(x, y, 24)) { t.cache = { x, y, open: false, rot: 0.2 }; G.world.caches.push(t.cache); break; } } },
+    done: t => !t.cache || t.cache.open },
+  { info: true, text: () => 'Stealth: bugs only see you up close and not through rocks. A yellow <b>?</b> means one is getting suspicious; a red <b>!</b> means it saw you. Sprinting and gunfire give you away.' },
   { text: () => 'Heal: <kbd>F</kbd> &nbsp;·&nbsp; Switch weapon: <kbd>Q</kbd> &nbsp;·&nbsp; Pause: <kbd>Esc</kbd>', info: true },
   { big: true, info: true, text: () => '<div class="tut-obj">' +
       '<div class="o b"><i>1</i><b>UPLOAD DATA</b><span>At each of the 3 uplinks press E, type the code, then defend it. Each gives a bonus stratagem.</span></div>' +
       '<div class="o p"><i>2</i><b>DESTROY THE BUG NESTS</b><span>Seal every bug hole with explosives. Grenades fall right in.</span></div>' +
-      '<div class="o y"><i>3</i><b>EXTRACT</b><span>Call the Heron at the landing pad terminal, survive, board the ramp.</span></div></div>' },
+      '<div class="o y"><i>3</i><b>EXTRACT</b><span>Call the Heron at the landing pad terminal, survive, board the ramp.</span></div>' +
+      '<div class="o r"><i>!</i><b>WATCH THE CLOCK</b><span>After 25 minutes the destroyer leaves: no more stratagems or reinforcements. Some planets have a hazard; its card sits under the objectives.</span></div></div>' },
 ];
 function startTutorial() {
   const p = G.player;

@@ -160,9 +160,9 @@ function triggerCallin(b) {
     G.strikes.push({ x, y, r: 75, dmg: 1100, t: 0.05, warn: false });
     G.beams.push({ x, y, t: 0, max: 0.35, w: 22 });
   } else if (c.kind === 'cluster') {
-    for (let i = 0; i < 16; i++) {
-      const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * 140;
-      G.strikes.push({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, r: 46, dmg: 120, t: 0.2 + Math.random() * 0.35, warn: false });
+    for (let i = 0; i < 22; i++) {
+      const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * 150;
+      G.strikes.push({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, r: 50, dmg: 130, t: 0.2 + Math.random() * 0.35, warn: false });
     }
     G.jets.push({ x, y, ang: b.ang + Math.PI / 2, t: 0, max: 0.9 });
     AU.play('jet', Math.cos(b.ang + Math.PI / 2) >= 0 ? 1 : -1);
@@ -170,6 +170,9 @@ function triggerCallin(b) {
     const a = crossLine(b, 7, 320, (px, py, i) => G.strikes.push({ x: px, y: py, r: 45, dmg: 70, t: 0.12 + i * 0.04, warn: false, fire: 50 }));
     G.jets.push({ x, y, ang: a, t: 0, max: 0.9 });
     AU.play('jet', Math.cos(a) >= 0 ? 1 : -1);
+  } else if (c.kind === 'gas') { // a toxic cloud: damage over time (ignores armour) and slows bugs
+    G.gas.push({ x, y, r: 130, life: 10, max: 10 }); AU.play('acid'); AU.play('boom');
+    for (let i = 0; i < 20; i++) { const a = Math.random() * TAU, sp = rand(40, 140); const q = part(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rand(1, 2), rand(20, 36), 'rgba(150,230,90,.35)', 0.95, 40); q.kind = 3; }
   } else if (c.kind === 'heavy') {
     G.strikes.push({ x, y, r: 150, dmg: 950, t: 0.4, warn: true });
     G.jets.push({ x, y, ang: b.ang + Math.PI / 2, t: 0, max: 0.9 });
@@ -357,6 +360,15 @@ function updateAreaEffects(dt) {
     for (let n = 0; n < nearN; n++) { const a = A[NEAR[n]]; if (d2(f.x, f.y, a.x, a.y) < (f.r + a.r) ** 2) damageAlien(a, 70 * dt, 0, 0, true); }
     if (pAlive && d2(f.x, f.y, p.x, p.y) < (f.r + p.r) ** 2) hurtPlayer(22 * dt, true);
   }
+  for (let i = G.gas.length - 1; i >= 0; i--) {
+    const g = G.gas[i]; g.life -= dt;
+    if (g.life <= 0) { G.gas.splice(i, 1); continue; }
+    if (Math.random() < dt * 14) { const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * g.r; const q = part(g.x + Math.cos(a) * r, g.y + Math.sin(a) * r, rand(-15, 15), rand(-15, 15), rand(1.2, 2), rand(18, 30), 'rgba(150,230,90,.22)', 0.97, 30); q.kind = 3; }
+    queryAliens(g.x, g.y, g.r + 30);
+    for (let n = 0; n < nearN; n++) { const a = A[NEAR[n]]; if (d2(g.x, g.y, a.x, a.y) < (g.r + a.r) ** 2) { damageAlien(a, 32 * dt, 0, 0, true); a.slow = 0.3; } }
+    if (pAlive && d2(g.x, g.y, p.x, p.y) < (g.r + p.r) ** 2) hurtPlayer(7 * dt, true);
+  }
+  for (let i = G.arcs.length - 1; i >= 0; i--) { G.arcs[i].t -= dt; if (G.arcs[i].t <= 0) G.arcs.splice(i, 1); }
   for (let i = G.beams.length - 1; i >= 0; i--) { const b = G.beams[i]; b.t += dt; if (b.t > b.max) G.beams.splice(i, 1); }
   for (let i = G.lasers.length - 1; i >= 0; i--) {
     const L = G.lasers[i];

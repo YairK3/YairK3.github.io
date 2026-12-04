@@ -164,6 +164,23 @@ function draw(dt) {
   // player
   if (!p.dead && !(G.shuttle && G.shuttle.state === 'leave')) drawPlayer(p);
 
+  // arc thrower bolts: jagged, flickering lines
+  if (G.arcs.length) {
+    ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const ar of G.arcs) {
+      for (let pass = 0; pass < 2; pass++) {
+        ctx.strokeStyle = pass ? 'rgba(235,250,255,' + (ar.t / 0.14) + ')' : 'rgba(110,200,255,' + (0.6 * ar.t / 0.14) + ')'; ctx.lineWidth = pass ? 1.6 : 5;
+        ctx.beginPath(); ctx.moveTo(ar.pts[0], ar.pts[1]);
+        for (let i = 2; i < ar.pts.length; i += 2) {
+          const x0 = ar.pts[i - 2], y0 = ar.pts[i - 1], x1 = ar.pts[i], y1 = ar.pts[i + 1], nx = -(y1 - y0), ny = x1 - x0, l = Math.hypot(nx, ny) || 1;
+          for (let k = 1; k < 5; k++) { const f = k / 5, j = (Math.random() - 0.5) * 22; ctx.lineTo(x0 + (x1 - x0) * f + nx / l * j, y0 + (y1 - y0) * f + ny / l * j); }
+          ctx.lineTo(x1, y1);
+        }
+        ctx.stroke();
+      }
+    }
+    ctx.globalCompositeOperation = 'source-over'; ctx.lineCap = 'butt';
+  }
   // bullets
   ctx.lineCap = 'round';
   for (const b of BULLETS) {
@@ -259,7 +276,7 @@ function draw(dt) {
   if (hi) postProcess(dt);
   drawIntro(dt);
   G.hitMark.t = Math.max(0, G.hitMark.t - dt);
-  if (G.state === 'play') { drawMarkers(); drawCrosshair(); if (keys.Tab) drawTacticalMap(); }
+  if (G.state === 'play') { drawBugAlerts(); drawMarkers(); drawCrosshair(); if (keys.Tab) drawTacticalMap(); }
 }
 
 function jetShape() {
@@ -449,6 +466,22 @@ function drawTacticalMap() {
 }
 
 /* arrows at the screen edge pointing to objectives */
+/* stealth feedback over each bug, in screen space so the lighting doesn't dim it: yellow ? while suspicious, red ! when it spots you */
+function drawBugAlerts() {
+  ctx.textAlign = 'center';
+  for (const a of G.aliens) {
+    if (a.hp <= 0 || a.tut) continue;
+    const sus = !a.aggro && a.sus > 0.12, al = a.alertT > 0;
+    if (!sus && !al) continue;
+    const sx = (a.x - G.cam.x) * SCALE + VW / 2, sy = (a.y - a.r - 10 - G.cam.y) * SCALE + VH / 2 - (al ? (0.8 - a.alertT) * 14 : 0);
+    if (sx < -20 || sy < -20 || sx > VW + 20 || sy > VH + 20) continue;
+    ctx.font = '800 ' + Math.round(20 * Math.max(0.8, SCALE / 1.2)) + 'px "Barlow Condensed", sans-serif';
+    ctx.globalAlpha = sus ? clamp(0.35 + a.sus, 0.35, 1) : 1;
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.strokeText(sus ? '?' : '!', sx, sy);
+    ctx.fillStyle = sus ? '#ffd23c' : '#ff4a32'; ctx.fillText(sus ? '?' : '!', sx, sy);
+  }
+  ctx.globalAlpha = 1;
+}
 function drawMarkers() {
   const w = G.world;
   const pts = [];
