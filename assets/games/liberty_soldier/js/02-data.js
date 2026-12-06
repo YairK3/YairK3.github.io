@@ -97,7 +97,7 @@ const SHIP_MODULES = [
   { id: 'engineering', name: 'Engineering Bay', tiers: ['Support weapons drop with +1 magazine.', 'Backpacks get more charges, ammo and shield.', 'Support weapons reload 25% faster.'] },
   { id: 'robotics', name: 'Robotics Workshop', tiers: ['Sentries last 50% longer.', 'Sentries carry 50% more ammo.', 'Sentries fire 30% faster.'] },
   { id: 'hellpod', name: 'Hellpod Bay', tiers: ['Stratagem pods land 40% sooner.', 'Your reinforcement pod crushes a wider area.', 'Reinforce in 2 s instead of 4 s.'] },
-  { id: 'medical', name: 'Medical Bay', tiers: ['Stims also refill your stamina.', 'Slowly heal to 50 HP after 5 s without damage.', 'Carry 1 more stim.'] },
+  { id: 'medical', name: 'Medical Bay', tiers: ['Stims also refill your stamina, even at full health.', 'Slowly heal to 50 HP after 5 s without damage.', 'Carry 1 more stim.'] },
   { id: 'logistics', name: 'Logistics Deck', tiers: ['Resupply cooldown −25%.', 'Resupply pods also heal you to full.', 'Supply caches give double.'] },
   { id: 'scramblers', name: 'Signal Scramblers', tiers: ['Bugs take 25% longer to spot you.', 'Bugs see 15% less far.', 'Your gunfire is heard 30% less far.'] },
   { id: 'bridge', name: 'Command Bridge', tiers: ['Reinforcements recharge every 120 s.', 'Reinforcements recharge every 90 s.', 'Reinforcements recharge every 60 s.'] },

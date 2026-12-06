@@ -139,7 +139,7 @@ function throwGrenade() {
 }
 function useStim() {
   const p = G.player;
-  if (p.dead || p.stims <= 0 || p.hp >= 100) return;
+  if (p.dead || p.stims <= 0 || (p.hp >= 100 && !(hasModule('medical') && p.stam < 1))) return; // with the Medical Bay a stim at full health still refills stamina
   p.stims--; p.healT = 1; AU.play('stim'); if (hasModule('medical')) p.stam = 1;
   burst(p.x, p.y, 12, '#7dff8a', 80, 0.6, 3);
 }
