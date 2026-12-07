@@ -179,7 +179,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   // projectiles
   for (const b of BULLETS) {
     if (!b.on || !vis(b.x, b.y, 60)) continue;
-    if (b.from === 1) { L(b.x, b.y, 55, '255,180,40', 0.5); E(b.x, b.y, 16, '255,190,60', 0.9); }
+    if (b.from === 1) { L(b.x, b.y, 55, '190,255,60', 0.5); E(b.x, b.y, 16, '200,255,80', 0.9); }
     else if (b.flame) { L(b.x, b.y, 70, '255,130,40', 0.22); E(b.x, b.y, 22, '255,150,60', 0.3); }
     else if (b.blast) { L(b.x, b.y, 90, '255,160,70', 0.6); E(b.x, b.y, 24, '255,180,90', 1); }
     else if (b.pierce) { L(b.x, b.y, 110, '140,220,255', 0.7); E(b.x, b.y, 30, '180,240,255', 1); }

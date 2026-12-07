@@ -19,11 +19,12 @@ function startMission(level) {
   for (const b of BULLETS) b.on = false;
   for (const p of PARTS) p.life = 0;
   for (const d of DECALS) d.on = false;
+  for (const pr of POD_PROPS) pr.on = false;
   G.player = newPlayer(w.start.x, w.start.y);
   G.cam.x = w.start.x; G.cam.y = w.start.y;
   G.diff = DIFFS[clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1)];
   G.shots = 0; G.hits = 0; G.stratUsed = 0;
-  G.kills = 0; G.deaths = 0; G.lives = G.maxLives = G.diff.lives + (hasBooster('budget') ? 2 : 0); G.time = 0;
+  G.kills = 0; G.deaths = 0; G.ffDeaths = 0; G.lastHit = G.lastCause = G.failWhy = null; G.medal = ''; G.breachName = null; G.stop = 0; G.lives = G.maxLives = G.diff.lives + (hasBooster('budget') ? 2 : 0); G.time = 0;
   G.clock = 0; G.departed = false; G.warned = 0; G.reinfT = 0; G.ord = 0; ensureOrder(); // mission timer: the destroyer leaves orbit at MISSION_LIMIT
   G.hz = w.hazard ? { k: w.hazard, t: w.hazard === 'meteor' ? 20 : rand(45, 70), on: 0, quake: 0 } : null;
   G.phase = 'obj'; G.waveT = Math.max(28, 55 - level * 3) * G.diff.wave; G.extractT = -1; G.shuttle = null; G.overT = -1; G.result = null;
@@ -200,7 +201,8 @@ function updateMission(dt) {
 /* the reinforcement budget recharges one at a time while you're below the maximum (not after the destroyer leaves) */
 function reinforceTime() { return [150, 120, 90, 60][moduleLvl('bridge')]; }
 function updateReinforce(dt) {
-  if (G.departed || G.lives >= G.maxLives || G.player.dead) { G.reinfT = 0; return; }
+  if (G.departed || G.lives >= G.maxLives) { G.reinfT = 0; return; }
+  if (G.player.dead) return; // paused while you wait for the pod
   G.reinfT += dt;
   if (G.reinfT >= reinforceTime()) { G.reinfT = 0; G.lives++; msg('Reinforcement budget +1', '#4fc3ff'); AU.play('ready'); }
 }
@@ -237,7 +239,8 @@ function updateHazard(dt) {
       if (Math.random() < dt * 1.2) { G.flash = Math.max(G.flash || 0, 0.12); AU.play('zap'); } // lightning
       if (Math.random() < dt * 20) part(p.x + rand(-300, 300), p.y + rand(-220, 220), 0, 0, 0.2, 2, '#9fd0ff', 0.9);
       if (h.on <= 0) { h.t = rand(60, 90); msg('Ion storm passed. Stratagems online.', '#7ab8ff'); }
-    } else if (h.t <= 0) { h.on = 15; CM.ready = null; closeMenu(); msg('Ion storm! Stratagems offline for 15 s', '#7ab8ff'); AU.play('alarm'); }
+    } else if (h.t <= 0) { const lost = CM.ready || G.beacons.length; h.on = 15; h.warned = false; CM.ready = null; closeMenu(); msg('Ion storm! Stratagems offline for 15 s', '#7ab8ff'); if (lost) msg('Beacon lost to the storm', '#ff9a6a'); AU.play('alarm'); }
+    else if (h.t <= 6 && !h.warned) { h.warned = true; msg('Ion storm in 5 s: call stratagems now!', '#7ab8ff'); AU.play('beep'); }
   } else if (h.k === 'meteor') {
     if (h.t <= 0 && alive) {
       h.t = rand(2.5, 5);
@@ -294,7 +297,16 @@ function updateHeron(dt) {
 function endMission() {
   const win = G.result === 'win';
   G.samples = G.carried.c + G.carried.r;
-  if (win) { SAVE.samples.c += G.carried.c; SAVE.samples.r += G.carried.r; } // samples only count if you extract with them
+  const di0 = clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1), mult = [0.75, 1, 1.4, 1.8][di0] || 1;
+  G.earn = win ? { c: Math.round(G.carried.c * mult), r: Math.round(G.carried.r * mult), mult } : null; // harder difficulty pays more
+  if (win) { SAVE.samples.c += G.earn.c; SAVE.samples.r += G.earn.r; } // samples only count if you extract with them
+  if (win) { // medals: gold = no deaths and quick for the map size; the best one per mission is kept
+    const nests = (G.world.nests || []).length, gold = (8 + nests) * 60, silver = (12 + nests) * 60;
+    G.medal = G.deaths === 0 && G.time < gold ? 'gold' : G.deaths <= 2 && G.time < silver ? 'silver' : 'bronze';
+    if (!SAVE.medals || typeof SAVE.medals !== 'object') SAVE.medals = {};
+    const rank = { bronze: 1, silver: 2, gold: 3 }, old = SAVE.medals[G.level];
+    G.medalNew = !old || rank[G.medal] > rank[old]; if (G.medalNew) SAVE.medals[G.level] = G.medal;
+  } else G.medal = '';
   SAVE.kills += G.kills; SAVE.deaths += G.deaths;
   if (win) { orderTick('extract', 1); orderTick('samples', G.carried.c + G.carried.r); }
   bankOrder();

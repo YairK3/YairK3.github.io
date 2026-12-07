@@ -134,10 +134,10 @@ const MELEE = {
 const ALIENS = {
   skitter: { name: 'Skitter', r: 11, hp: 35, speed: 150, dmg: 9, atk: 0.75, color: '#c9822e', dark: '#6e3c12', armor: 0 },
   hunter: { name: 'Hunter', r: 9, hp: 40, speed: 175, dmg: 12, atk: 0.9, color: '#a8622a', dark: '#4e260c', armor: 0 },
-  spitter: { name: 'Spitter', r: 15, hp: 75, speed: 92, dmg: 13, atk: 2.4, color: '#e09a2a', dark: '#6e3c12', keep: 290, armor: 1 },
+  spitter: { name: 'Spitter', r: 15, hp: 75, speed: 92, dmg: 13, atk: 2.4, color: '#e09a2a', dark: '#6e3c12', keep: 290, armor: 0 },
   spewer: { name: 'Bile Spewer', r: 20, hp: 220, speed: 50, dmg: 28, atk: 3.5, color: '#e09a2a', dark: '#6e3c12', keep: 420, armor: 1, back: 0 },
-  brute: { name: 'Brute', r: 26, hp: 460, speed: 68, dmg: 30, atk: 1.3, color: '#b8622c', dark: '#5a2a10', armor: 1, front: 3 },
-  charger: { name: 'Charger', r: 28, hp: 650, speed: 62, dmg: 40, atk: 1.4, color: '#a85a24', dark: '#4a2210', armor: 1, front: 3 },
+  brute: { name: 'Brute', r: 26, hp: 460, speed: 68, dmg: 30, atk: 1.3, color: '#b8622c', dark: '#5a2a10', armor: 1, front: 3, rear: 1 },
+  charger: { name: 'Charger', r: 28, hp: 650, speed: 62, dmg: 40, atk: 1.4, color: '#a85a24', dark: '#4a2210', armor: 1, front: 3, rear: 1 },
   titan: { name: 'Bile Titan', r: 60, hp: 4000, speed: 40, dmg: 45, atk: 2, color: '#9a5a2a', dark: '#3e200c', armor: 4 },
 };
 

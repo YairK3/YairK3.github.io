@@ -50,7 +50,8 @@ function jammed() { return !!jamReason(); }
 /* Falcon-1: jet strikes share charges; when every equipped one is used up, all rearm together */
 function falconRearm() { return FALCON_REARM * G.diff.cd * (hasModule('hangar', 3) ? 0.7 : 1); }
 function callinCd(c) { return c.cd * G.diff.cd * cdFactor() * (c.id === 'resupply' && hasModule('logistics') ? 0.75 : 1); }
-function falconReset() { G.falcon.rearm = 0; for (const c of CALLINS) if (c.falcon) G.falcon.uses[c.id] = c.falcon + Math.min(2, moduleLvl('hangar')); }
+function falconMax(c) { return c.falcon + Math.min(2, moduleLvl('hangar')); }
+function falconReset() { G.falcon.rearm = 0; G.falcon.re = {}; for (const c of CALLINS) if (c.falcon) G.falcon.uses[c.id] = falconMax(c); }
 function openMenu() {
   const p = G.player;
   if (p.dead || p.dropT > 0 || CM.ready) return;
@@ -88,9 +89,9 @@ function throwBeacon() {
   const t = aimPoint(380);
   const dist = Math.hypot(t.x - p.x, t.y - p.y);
   G.beacons.push({ c, x: p.x, y: p.y, sx: p.x, sy: p.y, tx: t.x, ty: t.y, h: 0, t: 0, flight: 0.2 + dist / 1400, landed: false, timer: c.delay * (c.kind === 'pod' && hasModule('hellpod') ? 0.6 : 1), delay: c.delay * (c.kind === 'pod' && hasModule('hellpod') ? 0.6 : 1), ang: Math.atan2(t.y - p.y, t.x - p.x) });
-  if (c.falcon) { // jet strike: use a charge; rearm all jets when the equipped ones are empty
+  if (c.falcon) { // jet strike: use a charge; each strike rearms on its own once its charges are gone
     G.falcon.uses[c.id]--; G.cd[c.id] = 2;
-    if (G.active.filter(x => x.falcon).every(x => (G.falcon.uses[x.id] || 0) <= 0)) { G.falcon.rearm = falconRearm(); msg('Falcon-1 rearming', '#ff9a6a'); }
+    if (G.falcon.uses[c.id] <= 0) { G.cd[c.id] = falconRearm(); G.falcon.re[c.id] = 1; msg(c.name + ' rearming', '#ff9a6a'); }
   } else G.cd[c.id] = callinCd(c);
   CM.ready = null; G.stratUsed++; bark('throw');
   if (c.bonus) { G.bonus[c.id]--; buildActive(); }
@@ -99,8 +100,16 @@ function throwBeacon() {
   AU.play('throw');
 }
 
+const GAS_BOOMS = [];
 function updateCallins(dt) {
-  for (const id in G.cd) if (G.cd[id] > 0) G.cd[id] = Math.max(0, G.cd[id] - dt);
+  for (const id in G.cd) if (G.cd[id] > 0) {
+    G.cd[id] = Math.max(0, G.cd[id] - dt);
+    if (G.cd[id] <= 0) { // off cooldown: refill a rearming jet strike, then ping and flash the icon if it's equipped
+      const c = CALLIN_BY_ID[id];
+      const wasRe = G.falcon.re[id]; if (wasRe) { delete G.falcon.re[id]; G.falcon.uses[id] = falconMax(c); }
+      if (c && G.active.includes(c) && (!c.falcon || wasRe) && c.kind !== 'extract' && G.state === 'play') { AU.play('ready'); CM.flashId = id; CM.flashT = 0.6; if (c.cd >= 40 || wasRe) msg(c.name + ' ready', '#7dff8a'); }
+    }
+  }
   CM.err = Math.max(0, CM.err - dt);
   if (G.falcon.rearm > 0) { G.falcon.rearm -= dt; if (G.falcon.rearm <= 0) { falconReset(); msg('Falcon-1 rearmed', '#7dff8a'); } } CM.flashT = Math.max(0, (CM.flashT || 0) - dt);
 
@@ -134,7 +143,7 @@ function updateCallins(dt) {
     s.t -= dt;
     if (s.warn && !s.whistled && s.t <= 0.8) { s.whistled = true; AU.play('whistle'); }
     if (s.t <= 0) {
-      explode(s.x, s.y, s.r, s.dmg, true);
+      G.blastSrc = s.meteor ? 'a meteor' : 'your own stratagem'; explode(s.x, s.y, s.r, s.dmg, true); G.blastSrc = null;
       if (s.fire) G.fires.push({ x: s.x, y: s.y, r: s.fire, life: 8, max: 8 });
       G.strikes.splice(i, 1);
     }
@@ -213,7 +222,7 @@ function triggerCallinRaw(b) {
   } else if (c.kind === 'stun') {
     const R = 180;
     queryAliens(x, y, R + 30);
-    for (let n = 0; n < nearN; n++) { const a = G.aliens[NEAR[n]]; if (d2(x, y, a.x, a.y) < (R + a.r) ** 2) { a.stun = 6; a.state = a.type === 'brute' ? 0 : a.state; } }
+    for (let n = 0; n < nearN; n++) { const a = G.aliens[NEAR[n]]; if (d2(x, y, a.x, a.y) < (R + a.r) ** 2) { a.stun = a.type === 'titan' ? 1.5 : a.type === 'brute' || a.type === 'charger' || a.type === 'spewer' ? 3.5 : 6; a.state = a.type === 'brute' ? 0 : a.state; } }
     G.booms.push({ x, y, r: R, t: 0, max: 0.6, color: '120,200,255' });
     for (let i = 0; i < 40; i++) { const a = Math.random() * TAU, r = Math.random() * R; part(x + Math.cos(a) * r, y + Math.sin(a) * r, 0, 0, rand(0.3, 0.8), 3, '#9fe8ff', 0.9); }
     AU.play('rail');
@@ -251,7 +260,7 @@ function updatePods(dt) {
           AU.play('stim');
         } else if (WEAPONS[pod.kind]) {
           pod.weap = makeWeapon(pod.kind); pod.kind = 'weapon';
-          if (hasModule('engineering')) pod.weap.mags = Math.min(pod.weap.def.maxMags, pod.weap.mags + 1);
+          if (hasModule('engineering')) pod.weap.mags = Math.min(pod.weap.def.maxMags + 1, pod.weap.mags + 1);
         } else if (PACKS[pod.kind]) {
           pod.pack = makePack(pod.kind); pod.kind = 'pack';
         }
@@ -315,8 +324,8 @@ function openCache(c) {
   c.open = true; AU.play('pickup'); burst(c.x, c.y, 10, '#e0c84a', 90, 0.5, 3);
   orderTick('caches', 1);
   if (r < 0.35) { for (const w of p.weapons) if (w) w.mags = Math.min(w.def.maxMags, w.mags + Math.ceil(w.def.maxMags / 3) * k); if (p.pack && p.pack.maxAmmo) p.pack.ammo = Math.min(p.pack.maxAmmo, p.pack.ammo + 100 * k); msg('Cache: ammo', '#e0c84a'); }
-  else if (r < 0.6) { p.nades = Math.min(Math.max(6, maxNades()), p.nades + 2 * k); msg('Cache: +' + 2 * k + ' grenades', '#e0c84a'); }
-  else if (r < 0.85) { p.stims = Math.min(Math.max(6, maxStims()), p.stims + 2 * k); msg('Cache: +' + 2 * k + ' stims', '#e0c84a'); }
+  else if (r < 0.6) { p.nades = Math.min(maxNades(), p.nades + 2 * k); msg('Cache: +' + 2 * k + ' grenades', '#e0c84a'); }
+  else if (r < 0.85) { p.stims = Math.min(maxStims(), p.stims + 2 * k); msg('Cache: +' + 2 * k + ' stims', '#e0c84a'); }
   else { G.carried.c += 2 * k; msg('Cache: +' + 2 * k + ' samples', '#7dff8a'); }
 }
 /* nearest live alien to (x,y) between minR and maxR */
@@ -386,10 +395,17 @@ function updateAreaEffects(dt) {
   for (let i = G.gas.length - 1; i >= 0; i--) {
     const g = G.gas[i]; g.life -= dt;
     if (g.life <= 0) { G.gas.splice(i, 1); continue; }
+    if (!g.lit && (G.fires.some(f => d2(f.x, f.y, g.x, g.y) < (g.r * 0.8 + f.r) ** 2) || G.booms.some(b => b.t < 0.05 && b.r >= 60 && d2(b.x, b.y, g.x, g.y) < (g.r * 0.8) ** 2))) { g.lit = true; GAS_BOOMS.push(g); } // gas + fire = boom
     if (Math.random() < dt * 14) { const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * g.r; const q = part(g.x + Math.cos(a) * r, g.y + Math.sin(a) * r, rand(-15, 15), rand(-15, 15), rand(1.2, 2), rand(18, 30), 'rgba(150,230,90,.22)', 0.97, 30); q.kind = 3; }
     queryAliens(g.x, g.y, g.r + 30);
     for (let n = 0; n < nearN; n++) { const a = A[NEAR[n]]; if (d2(g.x, g.y, a.x, a.y) < (g.r + a.r) ** 2) { damageAlien(a, 32 * dt, 0, 0, true); a.slow = 0.3; } }
     if (pAlive && d2(g.x, g.y, p.x, p.y) < (g.r + p.r) ** 2) hurtPlayer(7 * dt, true);
+  }
+  while (GAS_BOOMS.length) { // ignite after the loop so explode() doesn't fight the shared NEAR list
+    const g = GAS_BOOMS.pop(), k = G.gas.indexOf(g); if (k >= 0) G.gas.splice(k, 1);
+    G.blastSrc = 'a gas explosion'; explode(g.x, g.y, g.r, 180, true); G.blastSrc = null;
+    G.booms.push({ x: g.x, y: g.y, r: g.r * 1.4, t: 0.05, max: 0.8, color: '190,255,90' }); G.fires.push({ x: g.x, y: g.y, r: 70, life: 6, max: 6 });
+    msg('Gas ignited!', '#c8ff3a'); AU.play('bigboom'); addLight(g.x, g.y, 600, '210,255,120', 0.8, 1);
   }
   for (let i = G.arcs.length - 1; i >= 0; i--) { G.arcs[i].t -= dt; if (G.arcs[i].t <= 0) G.arcs.splice(i, 1); }
   for (let i = G.beams.length - 1; i >= 0; i--) { const b = G.beams[i]; b.t += dt; if (b.t > b.max) G.beams.splice(i, 1); }

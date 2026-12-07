@@ -192,7 +192,7 @@ function draw(dt) {
   ctx.lineCap = 'round';
   for (const b of BULLETS) {
     if (!b.on || !vis(b.x, b.y, 20)) continue;
-    if (b.from === 1) { ctx.fillStyle = b.color; ctx.beginPath(); ctx.arc(b.x, b.y, 5, 0, TAU); ctx.fill(); continue; }
+    if (b.from === 1) { ctx.strokeStyle = 'rgba(200,255,58,.45)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(b.x - b.vx * 0.04, b.y - b.vy * 0.04); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.fillStyle = b.color; ctx.strokeStyle = 'rgba(20,30,0,.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(b.x, b.y, 6, 0, TAU); ctx.fill(); ctx.stroke(); continue; } // acid: green with a trail
     if (b.blast) { ctx.fillStyle = '#ffb347'; ctx.beginPath(); ctx.arc(b.x, b.y, 5, 0, TAU); ctx.fill(); continue; }
     if (b.flame) {
       const age = 1 - b.life / b.max;
@@ -283,7 +283,7 @@ function draw(dt) {
   if (hi) postProcess(dt);
   drawIntro(dt);
   G.hitMark.t = Math.max(0, G.hitMark.t - dt);
-  if (G.state === 'play') { drawBugAlerts(); drawMarkers(); drawCrosshair(); if (keys.Tab) drawTacticalMap(); }
+  if (G.state === 'play') { drawTelegraphs(); drawBugAlerts(); drawMarkers(); drawCrosshair(); if (keys.Tab) drawTacticalMap(); }
 }
 
 function jetShape() {
@@ -494,6 +494,27 @@ function drawTacticalMap() {
 
 /* arrows at the screen edge pointing to objectives */
 /* stealth feedback over each bug, in screen space so the lighting doesn't dim it: yellow ? while suspicious, red ! when it spots you */
+/* danger lanes: where a winding-up charger/brute will run and where the titan's beam will sweep (screen space, above the lighting) */
+function drawTelegraphs() {
+  const z = SCALE;
+  for (const a of G.aliens) {
+    if (a.hp <= 0 || a.state !== 1) continue;
+    let len, w, ang;
+    if (a.type === 'charger') { len = 380 * 1.4; w = a.r * 2; ang = Math.atan2(a.chy || 0, a.chx || 1); }
+    else if (a.type === 'brute') { len = 340 * 0.9; w = a.r * 2; ang = Math.atan2(a.chy || 0, a.chx || 1); }
+    else if (a.type === 'titan') { len = 380 + a.r; w = 56; ang = a.beamA; }
+    else continue;
+    const sx = (a.x - G.cam.x) * z + VW / 2, sy = (a.y - G.cam.y) * z + VH / 2;
+    if (sx < -700 || sy < -700 || sx > VW + 700 || sy > VH + 700) continue;
+    const pulse = 0.5 + 0.5 * Math.sin(G.t * 22);
+    ctx.save(); ctx.translate(sx, sy); ctx.rotate(ang);
+    ctx.fillStyle = a.type === 'titan' ? 'rgba(255,178,30,' + (0.12 + 0.1 * pulse) + ')' : 'rgba(255,90,40,' + (0.1 + 0.1 * pulse) + ')';
+    ctx.fillRect(a.r * z * 0.6, -w / 2 * z, len * z, w * z);
+    ctx.strokeStyle = a.type === 'titan' ? 'rgba(255,190,60,.7)' : 'rgba(255,110,60,.7)'; ctx.lineWidth = 2; ctx.setLineDash([10, 8]);
+    ctx.strokeRect(a.r * z * 0.6, -w / 2 * z, len * z, w * z); ctx.setLineDash([]);
+    ctx.restore();
+  }
+}
 function drawBugAlerts() {
   ctx.textAlign = 'center';
   for (const a of G.aliens) {
@@ -544,9 +565,12 @@ function drawCrosshair() {
   ctx.moveTo(x - 15 - bl, y); ctx.lineTo(x - 5 - bl, y); ctx.moveTo(x + 5 + bl, y); ctx.lineTo(x + 15 + bl, y);
   ctx.moveTo(x, y - 15 - bl); ctx.lineTo(x, y - 5 - bl); ctx.moveTo(x, y + 5 + bl); ctx.lineTo(x, y + 15 + bl);
   ctx.stroke();
-  if (G.hitMark.t > 0) { // hit marker: white X on a hit, red on a kill
-    const k = 6 + (0.18 - G.hitMark.t) * 30;
-    ctx.strokeStyle = G.hitMark.kill ? '#ff3a2a' : '#fff'; ctx.lineWidth = 2.2; ctx.globalAlpha = Math.min(1, G.hitMark.t / 0.1);
+  if (G.hitMark.t > 0 && G.hitMark.kind === 'bounce') { // ricochet: a grey ring, the shot did nothing
+    ctx.strokeStyle = '#9aa4b0'; ctx.lineWidth = 2; ctx.globalAlpha = Math.min(1, G.hitMark.t / 0.1);
+    ctx.beginPath(); ctx.arc(x, y, 9 + (0.18 - G.hitMark.t) * 20, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1;
+  } else if (G.hitMark.t > 0) { // hit marker: white X on a hit, dim on half damage (armour), orange on a weak spot, red on a kill
+    const kd = G.hitMark.kind, k = (kd === 'crit' ? 8 : 6) + (0.18 - G.hitMark.t) * 30;
+    ctx.strokeStyle = G.hitMark.kill ? '#ff3a2a' : kd === 'crit' ? '#ff9a2a' : kd === 'half' ? 'rgba(255,255,255,.45)' : '#fff'; ctx.lineWidth = kd === 'crit' ? 3 : 2.2; ctx.globalAlpha = Math.min(1, G.hitMark.t / 0.1);
     ctx.beginPath(); ctx.moveTo(x - k, y - k); ctx.lineTo(x - k / 2.5, y - k / 2.5); ctx.moveTo(x + k, y - k); ctx.lineTo(x + k / 2.5, y - k / 2.5);
     ctx.moveTo(x - k, y + k); ctx.lineTo(x - k / 2.5, y + k / 2.5); ctx.moveTo(x + k, y + k); ctx.lineTo(x + k / 2.5, y + k / 2.5); ctx.stroke(); ctx.globalAlpha = 1;
   }

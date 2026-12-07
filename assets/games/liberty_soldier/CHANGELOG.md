@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-13
+- New: brutes and chargers have a weak spot on their back: hits from behind ignore armour and do 50% more damage. A Bile Titan's mouth is vulnerable while it charges and fires its beam.
+- New: the crosshair shows how a hit landed: a grey ring when it bounced off armour, a dim X for half damage, an orange X on a weak spot, red on a kill. Killing a heavy bug gives a short freeze-frame and a shake.
+- New: danger lanes: a charger or brute winding up shows where it will run, and a Bile Titan shows where its beam will sweep.
+- New: themed bug breaches from mission 3: Swarm, Pack, Heavy and Artillery breaches, named on screen.
+- New: gas clouds explode when fire or a big blast touches them.
+- New: jet strikes rearm one at a time, so using up one strike no longer locks the others. A stratagem coming off cooldown now pings and flashes.
+- New: a 5 s warning before an ion storm, and a message when the storm eats your beacon.
+- New: harder difficulties pay more samples (Easy ×0.75, Hard ×1.4, Extreme ×1.8). Medals now scale with the map size and your best medal per mission is saved and shown in the mission picker.
+- New: the result screen shows samples extracted or lost, deaths by your own fire, your sample bank, and why a mission failed. Dying shows what killed you, with a heavier death moment.
+- Changed: spitters are no longer armoured, so the rifle, SMG and Scattergun do full damage to them. Stun Field stuns heavy bugs for 3.5 s and titans for 1.5 s (small bugs still 6 s). Bug acid is now bright green with a trail, so it stands out from your own tracers and fire. Big hits shake the screen more than small ones.
+- Fixed: the tutorial no longer replays on every mission after the first. Dying mid-jump drops your gear on reachable ground. Respawning clears a ragdoll or dive in progress. Drop-pod debris no longer carries over to the next planet. Supply caches no longer overfill grenades and stims past your limit. The Arc Thrower no longer pushes accuracy above 100%. Engineering Bay's extra magazine now also works on the Rocket Launcher. The reinforcement recharge pauses while you're dead instead of restarting.
+- Faster: the world behind the briefing and result screens is drawn at about 10 fps instead of every frame.
+
 ## 2026-12-12
 - Fixed: with the Medical Bay you can use a stim at full health to refill your stamina.
 - New: ship modules now have 3 upgrade tiers each (33 upgrades), and there are 5 new modules: Targeting Computer (wider, harder-hitting strikes), Hellpod Bay (faster pods, wider reinforcement crush, 2 s respawn), Medical Bay (stims refill stamina, slow out-of-combat healing, an extra stim), Logistics Deck (faster Resupply that also heals, double supply caches) and Signal Scramblers (bugs spot and hear you less). The existing six get two more tiers each. Modules you already bought carry over as tier 1 (Command Bridge as tier 2).

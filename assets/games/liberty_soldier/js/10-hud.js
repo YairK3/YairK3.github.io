@@ -134,7 +134,7 @@ function updateHUD(dt) {
   if (SAVE.order && !G.tut) { const o = SAVE.order; obj += card('mo', 'MAJOR ORDER', Math.min(o.goal, o.prog + (G.ord || 0)) + '/' + o.goal, orderText(o)); }
   if (G.hz) { const hz = HAZARDS[G.hz.k], hn = G.hz.on > 0 ? 'Storm: ' + Math.ceil(G.hz.on) + ' s' : G.hz.quake > 0 ? 'Quake!' : hz.desc; obj += card('hz' + (G.hz.on > 0 || G.hz.quake > 0 ? ' act' : ''), hz.name.toUpperCase(), '', hn); }
   if (G.carried.c + G.carried.r > 0 || G.sampleDrops.length) obj += card('g', 'SAMPLES', G.carried.c + (G.carried.r ? ' · ' + G.carried.r + ' rare' : ''), G.sampleDrops.length ? 'Dropped samples to recover' : '');
-  if ((G.breachBanner || 0) > 0) obj = card('o', 'BUG BREACH', '') + obj;
+  if ((G.breachBanner || 0) > 0) obj = card('o', G.breachName || 'BUG BREACH', '') + obj;
   HUD.set('objectives', 'html', obj);
   drawCompass();
 
@@ -161,12 +161,12 @@ function updateHUD(dt) {
       let sq;
       if (isReady) sq = '<span class="go">Click to throw · RMB cancels</span>';
       else if (jammed() && c.kind !== 'extract') sq = '<span class="cdt">JAMMED</span>';
-      else if (c.falcon && G.falcon.rearm > 0) sq = '<span class="cdt">Falcon rearming ' + fmtTime(G.falcon.rearm + 0.99) + '</span>';
+      else if (c.falcon && G.falcon.re[c.id]) sq = '<span class="cdt">Rearming ' + fmtTime(cd + 0.99) + '</span>';
       else if (cd > 0) sq = '<span class="cdt">Cooldown ' + fmtTime(cd + 0.99) + '</span>';
       else if (!rdy && c.kind === 'extract') sq = '<span class="cdt">Go to the pad terminal</span>';
       else sq = arrowsHtml(c.code, match ? CM.input : '', false);
       const cls = (CM.flashT > 0 && CM.flashId === c.id ? ' flash' : '') + (rdy ? '' : ' cd') + ((typing && !match) || (CM.ready && !isReady) ? ' off' : '') + (match ? ' on' : '') + (isReady ? ' rdy' : '');
-      const fr = c.falcon && G.falcon.rearm > 0, cdMax = fr ? falconRearm() : c.falcon ? 2 : callinCd(c), cdv = fr ? G.falcon.rearm : cd;
+      const fr = c.falcon && G.falcon.re[c.id], cdMax = fr ? falconRearm() : c.falcon ? 2 : callinCd(c), cdv = cd;
       h += '<div class="ci' + cls + '">' + iconBox(c.icon, c.cat, c.bonus ? G.bonus[c.id] : c.falcon ? (G.falcon.uses[c.id] || 0) : null, cdv > 0 && cdMax > 0 ? cdv / cdMax : 0, Math.ceil(cdv)) + '<div class="tx"><div class="nm">' + c.name + '</div><div class="sq">' + sq + '</div></div></div>';
     }
     HUD.set('callins', 'html', h);
@@ -253,7 +253,7 @@ function bindLoadout() {
     const b = e.target.closest('.lo-card'), tip = $('lo-tip'); if (!b) { tip.classList.add('hidden'); return; }
     const c = CALLIN_BY_ID[b.dataset.id];
     const cost = UNLOCK_COST[c.id], locked = !isUnlocked(c.id);
-    tip.innerHTML = '<b>' + c.name + '</b><span class="code">' + arrowsHtml(c.code) + '</span><small>' + c.desc + '</small><small>' + (c.falcon ? 'Falcon-1: ' + c.falcon + ' uses, shared ' + FALCON_REARM + ' s rearm' : c.cd + ' s cooldown') + '</small>' + (locked ? '<small class="lk">Locked · click to unlock for ' + cost.c + ' samples' + (cost.r ? ' + ' + cost.r + ' rare' : '') + '</small>' : '') + (c.pod && WEAPONS[c.pod] ? weaponPreviewHtml(c.pod, false) : '');
+    tip.innerHTML = '<b>' + c.name + '</b><span class="code">' + arrowsHtml(c.code) + '</span><small>' + c.desc + '</small><small>' + (c.falcon ? 'Falcon-1: ' + c.falcon + ' uses, then a ' + FALCON_REARM + ' s rearm' : c.cd + ' s cooldown') + '</small>' + (locked ? '<small class="lk">Locked · click to unlock for ' + cost.c + ' samples' + (cost.r ? ' + ' + cost.r + ' rare' : '') + '</small>' : '') + (c.pod && WEAPONS[c.pod] ? weaponPreviewHtml(c.pod, false) : '');
     tip.classList.remove('hidden');
     const r = b.getBoundingClientRect(), br = box.getBoundingClientRect();
     tip.style.left = Math.min(r.left - br.left, br.width - 270) + 'px'; tip.style.top = (r.bottom - br.top + 6) + 'px';
@@ -290,7 +290,7 @@ function showStart() {
         '<div class="ship">' + SHIP_NAME.toUpperCase() + ' · LIBERTY COMMAND</div>' +
         '<h1>LIBERTY <span>SOLDIER</span></h1>' +
         '<p class="sub"><button class="msel" id="mPrev" title="Previous mission"' + (SAVE.level > 1 ? '' : ' disabled') + '>◀</button>Mission ' + SAVE.level +
-          '<button class="msel" id="mNext" title="Next mission"' + (SAVE.level < SAVE.best ? '' : ' disabled') + '>▶</button> · Planet <b>' + w.name + '</b> · ' + w.pal.name + (SAVE.wins ? ' · ' + SAVE.wins + ' won' : '') + '</p>' +
+          '<button class="msel" id="mNext" title="Next mission"' + (SAVE.level < SAVE.best ? '' : ' disabled') + '>▶</button>' + (SAVE.medals && SAVE.medals[SAVE.level] ? ' <span class="mmed ' + SAVE.medals[SAVE.level] + '" title="Best medal on this mission">' + SAVE.medals[SAVE.level].toUpperCase() + '</span>' : '') + ' · Planet <b>' + w.name + '</b> · ' + w.pal.name + (SAVE.wins ? ' · ' + SAVE.wins + ' won' : '') + '</p>' +
         '<p class="obj-line"><b class="b">Upload 3 uplinks</b> · <b class="o">Destroy ' + w.nests.length + ' nests</b> · <b class="y">Extract</b> · <span class="tl">' + (MISSION_LIMIT / 60) + ' min</span></p>' +
         (w.hazard ? '<p class="hz-line" style="--hz:' + HAZARDS[w.hazard].col + '"><b>⚠ ' + HAZARDS[w.hazard].name + '</b> ' + HAZARDS[w.hazard].desc + '</p>' : '') +
         orderHtml() +
@@ -317,7 +317,7 @@ function showStart() {
     const b = e.currentTarget;
     if (!armed) { armed = setTimeout(() => { armed = 0; b.textContent = 'Restart campaign'; b.classList.remove('armed'); }, 4000); b.textContent = 'Click again: wipes missions, samples and unlocks'; b.classList.add('armed'); AU.init(); AU.play('err'); return; }
     clearTimeout(armed);
-    Object.assign(SAVE, { level: 1, best: 1, wins: 0, kills: 0, deaths: 0, samples: { c: 0, r: 0 }, unlocked: null, loadout: DEFAULT_LOADOUT.slice(), primary: 'rifle', lib: 0, sector: 1, ship: {}, order: null });
+    Object.assign(SAVE, { level: 1, best: 1, wins: 0, kills: 0, deaths: 0, samples: { c: 0, r: 0 }, unlocked: null, loadout: DEFAULT_LOADOUT.slice(), primary: 'rifle', lib: 0, sector: 1, ship: {}, order: null, medals: {} });
     saveGame(); startMission(1); showStart();
   };
 }
@@ -514,7 +514,7 @@ function deploy() {
   startMission(SAVE.level); // fresh mission with the chosen difficulty
   G.started = true;
   buildActive();
-  if (G.wantTut) startTutorial();
+  if (G.wantTut) { startTutorial(); G.wantTut = false; } // once; the box is unticked for the next briefing
   G.intro = { t: 0 }; G.player.dropT = 2.4; G.zoom = 0.7; // fade in, ship and planet name, then the drop
   G.state = 'play'; input.active = true;
 }
@@ -543,12 +543,15 @@ function showResult(win) {
   G.state = 'over'; input.active = false; clearKeys();
   const acc = G.shots ? Math.round(G.hits / G.shots * 100) : 0;
   const libTxt = (G.libGain >= 0 ? '+' : '') + (G.libGain || 0) + '% sector liberation' + (G.libDone ? ' · SECTOR LIBERATED!' : ' (' + SAVE.lib + '%)');
-  const rows = [['Bugs killed', G.kills, ''], ['Accuracy', acc, '%'], ['Stratagems used', G.stratUsed, ''], ['Reinforcements used', G.deaths, ''], ['Samples', G.samples || 0, ''], ['Time', Math.round(G.time), 'time']];
-  const medal = !win ? '' : G.deaths === 0 && G.time < 720 ? 'gold' : G.deaths <= 2 && G.time < 1080 ? 'silver' : 'bronze';
+  const rows = [['Bugs killed', G.kills, ''], ['Accuracy', Math.min(100, acc), '%'], ['Stratagems used', G.stratUsed, ''], ['Reinforcements used', G.deaths, ''], ['Killed by own fire', G.ffDeaths || 0, ''],
+    win ? ['Samples extracted', G.earn ? G.earn.c + G.earn.r : 0, ''] : ['Samples lost', G.samples || 0, ''], ['Time', Math.round(G.time), 'time']];
+  const medal = G.medal || '';
+  const why = win ? (G.earn && G.earn.mult !== 1 ? '<p class="lib-res' + (G.earn.mult > 1 ? ' up' : '') + '">Difficulty pay ×' + G.earn.mult + ' · bank ' + SAVE.samples.c + ' samples, ' + SAVE.samples.r + ' rare</p>' : '<p class="lib-res">Bank: ' + SAVE.samples.c + ' samples, ' + SAVE.samples.r + ' rare</p>')
+    : '<p class="lib-res down">' + (G.failWhy || 'Mission failed') + (G.lastCause ? ' · last killed by ' + G.lastCause : '') + (G.samples ? ' · samples lost' : '') + '</p>';
   showScreen(
     '<h2 class="big-res ' + (win ? 'win' : 'lose') + '">' + (win ? 'MISSION COMPLETE' : 'MISSION FAILED') + '</h2>' +
     '<div class="rrows">' + rows.map((r, i) => '<div class="rrow" id="rr' + i + '"><span>' + r[0] + '</span><b>–</b></div>').join('') + '</div>' +
-    '<div id="medal"></div>' +
+    '<div id="medal"></div>' + why +
     '<p class="lib-res' + (G.libGain > 0 ? ' up' : '') + '">' + libTxt + '</p>' +
     (G.orderDone ? '<p class="lib-res up">MAJOR ORDER COMPLETE: ' + G.orderDone.text + ' · +' + G.orderDone.reward.c + ' samples, +' + G.orderDone.reward.r + ' rare</p>' : SAVE.order && G.ord ? '<p class="lib-res">Major order: +' + G.ord + ' (' + SAVE.order.prog + '/' + SAVE.order.goal + ')</p>' : '') +
     '<button class="big" id="againBtn">' + (win ? 'Next mission (' + SAVE.level + ')' : 'Retry mission') + '</button>' +
@@ -561,6 +564,6 @@ function showResult(win) {
     const step = now => { const f = Math.min(1, (now - t0) / 400); el.lastChild.textContent = fmt(Math.round(r[1] * f)); if (f < 1 && el.isConnected) requestAnimationFrame(step); };
     requestAnimationFrame(step);
   }, 300 + i * 380));
-  if (medal) setTimeout(() => { const m = $('medal'); if (!m) return; m.innerHTML = '<div class="medal ' + medal + '"><i></i><span>' + medal.toUpperCase() + ' MEDAL</span></div>'; AU.play('done'); }, 300 + rows.length * 380 + 200);
+  if (medal) setTimeout(() => { const m = $('medal'); if (!m) return; m.innerHTML = '<div class="medal ' + medal + '"><i></i><span>' + medal.toUpperCase() + ' MEDAL' + (G.medalNew ? ' · NEW BEST' : '') + '</span></div>'; AU.play('done'); }, 300 + rows.length * 380 + 200);
   $('againBtn').onclick = () => { startMission(SAVE.level); G.started = false; $('hud').classList.add('hidden'); showStart(); };
 }

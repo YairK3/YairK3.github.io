@@ -17,7 +17,7 @@ function mulberry32(a) {
 /* ---------- save ---------- */
 const SAVE_KEY = 'hive_drop_v1'; // kept from the game's first name (Hive Drop) so existing saves still load
 const SAVE = (() => {
-  const def = { level: 1, best: 1, wins: 0, kills: 0, deaths: 0, sound: true, loadout: null, gfx: 'high', difficulty: 1, melee: 'knife', tutDone: false, samples: { c: 0, r: 0 }, unlocked: null, primary: 'rifle', booster: 'vitals', lib: 0, sector: 1, ship: {}, order: null };
+  const def = { level: 1, best: 1, wins: 0, kills: 0, deaths: 0, sound: true, loadout: null, gfx: 'high', difficulty: 1, melee: 'knife', tutDone: false, samples: { c: 0, r: 0 }, unlocked: null, primary: 'rifle', booster: 'vitals', lib: 0, sector: 1, ship: {}, order: null, medals: {} };
   if (!def.samples || typeof def.samples !== 'object') def.samples = { c: 0, r: 0 };
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
@@ -151,6 +151,7 @@ const AU = (() => {
     tick() { tone(1400, 0.03, 'square', 0.08); },
     ping() { tone(rand(2400, 3200), 0.08, 'triangle', 0.08, 0.7); }, // ricochet
     lose() { [392, 330, 262, 196].forEach((f, i) => tone(f, 0.3, 'triangle', 0.22, 1, i * 0.18)); },
+    pdeath() { tone(140, 0.7, 'sawtooth', 0.3, 0.3); tone(55, 1, 'sine', 0.5, 0.5, 0.1); },
   };
   /* muffle: sweep the bus lowpass down to 600 Hz and back (big explosions); low health keeps it at 2200 Hz */
   function muffle(sec) {

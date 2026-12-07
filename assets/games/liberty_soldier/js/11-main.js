@@ -80,6 +80,7 @@ function frame(now) {
   const rawDt = (now - lastT) / 1000; lastT = now;
   let dt = rawDt > 0.05 ? 0.05 : rawDt;
   if (dt <= 0) return;
+  if (G.stop > 0) { G.stop -= dt; dt *= 0.15; } // hitstop
   G.t += dt;
   updateZoom(dt);
   if (G.state === 'play') {
@@ -106,7 +107,7 @@ function frame(now) {
   G.shake = Math.max(0, G.shake - dt * 30);
   G.barkCD = Math.max(0, (G.barkCD || 0) - dt); if (G.bark) G.bark.t -= dt;
   { const play = G.state === 'play', p = G.player; AU.update(dt, play && (G.aggroN || 0) > 6, play && (G.extractT >= 0 || (G.shuttle && G.shuttle.state !== 'leave')), G.extractT >= 0 ? 1 - G.extractT / 60 : 1, play && p && !p.dead && p.hp < 35); }
-  draw(dt);
+  if (G.state === 'play' || (G.menuDrawT = (G.menuDrawT || 0) - rawDt) <= 0) { draw(dt); if (G.state !== 'play') G.menuDrawT = 0.1; } // behind the near-opaque menus ~10 fps is plenty
   autoQuality(rawDt, dt);
 }
 
