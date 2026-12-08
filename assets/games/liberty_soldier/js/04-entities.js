@@ -217,6 +217,7 @@ function hurtPlayer(dmg, quiet, sx, sy) {
 function killPlayer() {
   const p = G.player;
   if (p.jumpT > 0) { pushOut(p, p.r, 380); p.jumpT = 0; } // killed mid-jump: drop onto free ground so the gear can be picked up
+  p.deadX = p.x; p.deadY = p.y; p.deadAng = p.ragT > 0 ? p.ragAng : p.ang; p.deadT = G.t;
   p.dead = true; p.hp = 0; G.deaths++;
   const own = G.lastHit && G.lastHit !== 'the bugs' && G.lastHit !== 'a meteor'; if (own) G.ffDeaths = (G.ffDeaths || 0) + 1;
   msg('KIA: killed by ' + (G.lastHit || 'the bugs'), own ? '#ffb21e' : '#ff6b5a'); G.lastCause = G.lastHit || 'the bugs';
@@ -579,7 +580,7 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
     }
     if (pen === arm) { dmg *= 0.5; kind = 'half'; }
   }
-  a.hp -= dmg; a.flash = 0.08; a.aggro = true;
+  a.hp -= dmg; if (!quiet) a.flash = 0.08; a.aggro = true;
   const kb = a.type === 'brute' || a.type === 'charger' || a.type === 'titan' ? 0.02 : a.type === 'spewer' ? 0.06 : 0.12;
   a.vx += kx * kb; a.vy += ky * kb;
   if (!quiet) { const kl = Math.hypot(kx, ky) || 1; for (let i = 0; i < 2; i++) part(a.x, a.y, kx / kl * rand(80, 160) + rand(-30, 30), ky / kl * rand(80, 160) + rand(-30, 30), 0.35, 2.4, '#c8861a', 0.88); } // bile spray
@@ -617,7 +618,7 @@ function updateAliens(dt) {
       if (Math.random() < dt * 6) part(a.x + rand(-a.r, a.r), a.y + rand(-a.r, a.r), 0, -20, 0.3, 2, '#9fe8ff', 0.9);
       continue;
     }
-    a.atkT -= dt; a.leg += dt;
+    a.atkT -= dt; a.leg += dt; a.gait = (a.gait || 0) + dt * (0.4 + Math.hypot(a.vx, a.vy) / (a.r * 0.9));
     let tx = p.x, ty = p.y;
     const dx = tx - a.x, dy = ty - a.y, dist = Math.hypot(dx, dy) || 1;
     let wantX = 0, wantY = 0, spd = a.d.speed;
@@ -870,6 +871,7 @@ function holeNear(x, y, r) { // nearest living bug hole within r (or null)
 }
 
 /* ---------- explosions ---------- */
+function hexRgb(h) { const n = parseInt(h.slice(1), 16); return ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255); }
 function explode(x, y, r, dmg, friendly, quiet) {
   G.booms.push({ x, y, r, t: 0, max: 0.5 });
   const nfb = r > 70 ? 8 : 5; // rising fireball: white -> yellow -> orange -> dark red (see the particle renderer)
@@ -877,7 +879,11 @@ function explode(x, y, r, dmg, friendly, quiet) {
   for (let i = 0; i < 8 + r / 10; i++) { const a = Math.random() * TAU, sp = rand(80, 260) * r / 80; part(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rand(0.3, 0.9), 2.2, i % 3 ? '#ffcf6a' : '#fff1a8', 0.9); } // sparks and embers
   for (let i = 0, n = Math.min(14, 8 + r / 12); i < n; i++) { // chunks thrown up, bounce once
     const a = Math.random() * TAU, sp = rand(60, 200) * Math.min(1.6, r / 70);
-    const q = part(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rand(1.2, 1.8), rand(1.6, 2.8), '#2e2824', 0.985); q.kind = 1; q.h = 2; q.vh = rand(160, 360) * Math.min(1.5, r / 70);
+    const q = part(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rand(1.2, 1.8), rand(1.6, 2.8), i % 4 === 0 ? '#ff9a3a' : (G.world ? G.world.pal.pebble : '#2e2824'), 0.985); q.kind = 1; q.h = 2; q.vh = rand(160, 360) * Math.min(1.5, r / 70);
+  }
+  if (r >= 40 && G.world) { // dust ring rolling out along the ground
+    const nd = Math.min(22, 10 + r / 10) * (SAVE.gfx === 'low' ? 0.5 : 1), dc = 'rgba(' + hexRgb(G.world.pal.ground) + ',.4)';
+    for (let i = 0; i < nd; i++) { const a = i / nd * TAU + rand(-0.15, 0.15), sp = r * rand(2.6, 3.6); const q = part(x + Math.cos(a) * r * 0.3, y + Math.sin(a) * r * 0.3, Math.cos(a) * sp, Math.sin(a) * sp, rand(0.7, 1.1), r * 0.12, dc, 0.88, r * 0.5); q.kind = 3; }
   }
   const big = r >= 70; // smoke column drifting with the wind
   for (let i = 0; i < (big ? 9 : 5); i++) { const q = part(x + rand(-r, r) * 0.3, y + rand(-r, r) * 0.3, rand(-15, 15), -rand(10, 30), big ? rand(3, 5) : rand(1.5, 2.5), r * 0.25, 'rgba(70,62,56,.42)', 0.97, r * 0.3); q.kind = 3; }

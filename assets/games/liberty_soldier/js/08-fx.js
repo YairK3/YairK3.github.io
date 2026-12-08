@@ -97,6 +97,19 @@ function lightSprite(rgb) {
   return (FX.lightSprites[rgb] = s);
 }
 
+/* ambient colour: the biome's, darkened slowly as the mission clock runs (dusk), blue in an ion storm, warmer on hot planets. Cached per 2% step. */
+const AMB_CACHE = {};
+function ambientNow(pal) {
+  const base = (pal.ambient || AMBIENT).match(/\d+/g).map(Number);
+  const dusk = G.clock != null && typeof MISSION_LIMIT !== 'undefined' ? Math.round(clamp(G.clock / MISSION_LIMIT, 0, 1) * 50) : 0; // 0..50 → up to −28%
+  const hz = G.hz ? (G.hz.k === 'ion' && G.hz.on > 0 ? 'i' : G.hz.k === 'heat' ? 'h' : '') : '';
+  const key = pal.name + dusk + hz;
+  if (AMB_CACHE[key]) return AMB_CACHE[key];
+  let [r, g, b] = base; const k = 1 - dusk / 50 * 0.28; r *= k; g *= k; b *= k;
+  if (hz === 'i') { r = r * 0.6 + 110 * 0.4 * 0.6; g = g * 0.6 + 125 * 0.4 * 0.6; b = b * 0.6 + 190 * 0.4 * 0.6; }
+  if (hz === 'h') { r = Math.min(255, r + 14); b *= 0.9; }
+  return (AMB_CACHE[key] = 'rgb(' + (r | 0) + ',' + (g | 0) + ',' + (b | 0) + ')');
+}
 /* ---------- light + glow maps ---------- */
 function renderLighting(w, sx, sy, vis, dt) {
   if (!FX.light) fxResize();
@@ -104,7 +117,8 @@ function renderLighting(w, sx, sy, vis, dt) {
   const setT = (g, k) => g.setTransform(SCALE * k, 0, 0, SCALE * k, (VW / 2 + sx - cx * SCALE) * k, (VH / 2 + sy - cy * SCALE) * k);
   lg.setTransform(1, 0, 0, 1, 0, 0); lg.globalCompositeOperation = 'source-over'; lg.globalAlpha = 1;
   if (FX.gradePal !== w.pal) { FX.gradePal = w.pal; FX.grade = ctx.createLinearGradient(0, 0, VW, VH); FX.grade.addColorStop(0, w.pal.grade[0]); FX.grade.addColorStop(0.55, w.pal.grade[1]); FX.grade.addColorStop(1, w.pal.grade[2]); }
-  lg.fillStyle = w.pal.ambient || AMBIENT; lg.fillRect(0, 0, FX.light.width, FX.light.height);
+  lg.fillStyle = ambientNow(w.pal); lg.fillRect(0, 0, FX.light.width, FX.light.height);
+  if (G.hz && G.hz.k === 'ion' && G.hz.on > 0 && G.flash > 0.05) { lg.fillStyle = 'rgba(180,200,255,' + Math.min(0.6, G.flash * 3) + ')'; lg.globalCompositeOperation = 'lighter'; lg.fillRect(0, 0, FX.light.width, FX.light.height); lg.globalCompositeOperation = 'source-over'; } // lightning lights the ground
   gg.setTransform(1, 0, 0, 1, 0, 0); gg.globalCompositeOperation = 'source-over'; gg.globalAlpha = 1;
   gg.clearRect(0, 0, FX.glow.width, FX.glow.height);
   setT(lg, FX.lk); setT(gg, FX.gk);
@@ -175,6 +189,8 @@ function renderLighting(w, sx, sy, vis, dt) {
     E(hx, hy, a.type === 'brute' ? 16 : 10, '255,220,80', 0.75);
     if (a.type === 'spitter') { L(a.x, a.y, 70, '255,170,40', 0.35); E(a.x - Math.cos(a.ang) * a.r * 0.8, a.y - Math.sin(a.ang) * a.r * 0.8, 26, '255,178,30', 0.55); }
     if (a.stun > 0) L(a.x, a.y, 50, '120,200,255', 0.5);
+    if (a.d.rear) E(a.x - Math.cos(a.ang) * a.r * 0.9, a.y - Math.sin(a.ang) * a.r * 0.9, 14, '255,150,50', 0.5 + 0.3 * Math.sin(G.t * 6 + a.leg)); // the weak spot glows
+    if (a.burn > 0) L(a.x, a.y, 60, '255,130,40', 0.4);
   }
   // projectiles
   for (const b of BULLETS) {
@@ -190,6 +206,10 @@ function renderLighting(w, sx, sy, vis, dt) {
   for (const f of G.fires) { const fl = 0.8 + 0.2 * Math.sin(t * 13 + f.x); L(f.x, f.y, f.r * 3.5, '255,120,40', 0.55 * fl * Math.min(1, f.life / 1.5)); E(f.x, f.y, f.r * 0.9, '255,150,60', 0.3 * fl); }
   for (const bm of G.booms) { const f = 1 - bm.t / bm.max; L(bm.x, bm.y, bm.r * 4, bm.color || '255,170,90', f * f * 1.2); E(bm.x, bm.y, bm.r * 1.5, bm.color || '255,190,110', f * f); }
   for (const s of G.strikes) if (s.warn) { const f = clamp(1 - s.t / 1.2, 0, 1); L(s.x, s.y, s.r * 1.6, '255,60,40', 0.25 + 0.35 * f); }
+  for (const s of G.strikes) { // falling meteors and ordnance glow, and light the ground as they come in
+    if (s.meteor && s.t < 0.9) { const k = s.t / 0.9; E(s.x - 260 * k, s.y - 420 * k, 30, '255,190,90', 1); L(s.x, s.y, 60 + 140 * (1 - k), '255,150,60', 0.5 * (1 - k)); }
+    else if (!s.meteor && s.t > 0 && s.t < 0.3) { const k = s.t / 0.3; E(s.x + k * 95, s.y - k * 380, 14, '255,200,120', 0.8); }
+  }
   for (const b of G.beacons) {
     const rgb = b.c.cat === 'strike' ? '255,80,60' : b.c.cat === 'supply' ? '255,210,80' : b.c.cat === 'defense' ? '120,255,110' : '90,190,255';
     const pu = b.landed ? 0.6 + 0.3 * Math.sin(t * 12) : 0.5;
@@ -220,7 +240,18 @@ function renderLighting(w, sx, sy, vis, dt) {
   }
   lg.globalAlpha = 1; gg.globalAlpha = 1;
 }
+function bloomGlow() {
+  const gw = FX.glow.width, gh = FX.glow.height;
+  if (!FX.g2 || FX.g2.width !== Math.max(1, gw >> 1)) { FX.g2 = fxCanvas(gw >> 1, gh >> 1); FX.g4 = fxCanvas(gw >> 2, gh >> 2); }
+  const c2 = FX.g2.getContext('2d'), c4 = FX.g4.getContext('2d');
+  c2.setTransform(1, 0, 0, 1, 0, 0); c2.globalCompositeOperation = 'copy'; c2.drawImage(FX.glow, 0, 0, FX.g2.width, FX.g2.height);
+  c4.setTransform(1, 0, 0, 1, 0, 0); c4.globalCompositeOperation = 'copy'; c4.drawImage(FX.g2, 0, 0, FX.g4.width, FX.g4.height);
+  c2.globalCompositeOperation = 'lighter'; c2.globalAlpha = 0.5; c2.drawImage(FX.g4, 0, 0, FX.g2.width, FX.g2.height); c2.globalAlpha = 1;
+  const gg = FX.gctx; gg.setTransform(1, 0, 0, 1, 0, 0); gg.globalCompositeOperation = 'lighter'; gg.globalAlpha = 0.3; gg.imageSmoothingQuality = 'high';
+  gg.drawImage(FX.g2, 0, 0, gw, gh); gg.globalAlpha = 1;
+}
 function compositeLighting() {
+  if (SAVE.gfx !== 'low' && !FX.autoLow) bloomGlow(); // wide soft halo around bright things
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(FX.light, 0, 0, VW, VH);
   ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.85; ctx.drawImage(FX.glow, 0, 0, VW, VH);
@@ -240,24 +271,29 @@ function drawAtmosphere(sx, sy, dt) {
   ctx.restore();
   // weather: spores drift up (hive), ash falls with the wind (ash), snow falls fast in gusts (frost)
   const pal = G.world.pal, wx = pal.weather === 'snow' ? 70 + Math.sin(G.t * 0.7) * 60 : pal.weather === 'ash' ? 30 : 8, wy = pal.weather === 'spores' ? -14 : pal.weather === 'snow' ? 90 : 34;
-  ctx.fillStyle = 'rgb(' + pal.mote + ')';
-  const n = pal.weather === 'snow' ? FX.motes.length : pal.weather === 'ash' ? 55 : 40;
+  ctx.fillStyle = 'rgb(' + pal.mote + ')'; ctx.strokeStyle = 'rgb(' + pal.mote + ')'; ctx.lineCap = 'round';
+  const lo = SAVE.gfx === 'low', n = pal.weather === 'snow' ? FX.motes.length : pal.weather === 'ash' ? (lo ? 55 : 90) : (lo ? 40 : 60);
+  const go = ctx.globalCompositeOperation;
   for (let i = 0; i < n; i++) {
-    const m = FX.motes[i];
-    const x = ((m.x * VW - cx * SCALE * m.d * 1.2 + G.t * wx * m.d + Math.sin(G.t * 0.9 + m.ph) * 8) % VW + VW) % VW;
-    const y = ((m.y * VH - cy * SCALE * m.d * 1.2 + G.t * wy * m.d) % VH + VH) % VH;
-    ctx.globalAlpha = m.a * (pal.weather === 'snow' ? 1.4 : 1) * (0.7 + 0.3 * Math.sin(G.t * 2 + m.ph));
-    const sz = m.s * (pal.weather === 'snow' ? 1.5 : pal.weather === 'spores' ? 1.8 : 1.1);
-    if (pal.weather === 'spores') { ctx.beginPath(); ctx.arc(x, y, sz, 0, TAU); ctx.fill(); } else ctx.fillRect(x, y, sz, sz);
+    const m = FX.motes[i % FX.motes.length], near = !lo && i % 2 === 0, dd = m.d * (near ? 1.8 : 1); // half the motes are a closer, bigger, faster layer
+    const x = ((m.x * VW + (near ? 0.37 * VW : 0) - cx * SCALE * dd * 1.2 + G.t * wx * dd + Math.sin(G.t * 0.9 + m.ph) * 8) % VW + VW) % VW;
+    const y = ((m.y * VH + (near ? 0.21 * VH : 0) - cy * SCALE * dd * 1.2 + G.t * wy * dd) % VH + VH) % VH;
+    const a0 = m.a * (pal.weather === 'snow' ? 1.4 : 1) * (0.7 + 0.3 * Math.sin(G.t * 2 + m.ph)) * (near ? 0.55 : 1);
+    const sz = m.s * (pal.weather === 'snow' ? 1.5 : pal.weather === 'spores' ? 1.8 : 1.1) * (near ? 2.4 : 1);
+    ctx.globalAlpha = a0;
+    if (pal.weather === 'snow') { const l = Math.hypot(wx, wy) || 1; ctx.lineWidth = sz * 0.8; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - wx / l * sz * 2.5, y - wy / l * sz * 2.5); ctx.stroke(); } // streaks along the wind
+    else if (pal.weather === 'spores') { ctx.globalCompositeOperation = 'lighter'; ctx.beginPath(); ctx.arc(x + Math.sin(G.t * 1.3 + m.ph) * (near ? 6 : 2), y, sz, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = go; }
+    else if (i % 8 === 0) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,140,50,' + (0.5 + 0.5 * Math.sin(G.t * 9 + m.ph)) + ')'; ctx.fillRect(x, y, sz * 1.2, sz * 1.2); ctx.fillStyle = 'rgb(' + pal.mote + ')'; ctx.globalCompositeOperation = go; } // embers in the ash
+    else ctx.fillRect(x, y, sz, sz);
   }
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = 1; ctx.lineCap = 'butt';
 }
 /* colour grade (teal shadows, warm highlights), grain, impact flash */
 function postProcess(dt) {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = 0.32; ctx.fillStyle = FX.grade; ctx.fillRect(0, 0, VW, VH);
   const p = G.player;
-  if (p && !p.dead && p.hp < 35) { ctx.globalAlpha = 0.25; ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, VW, VH); } // low HP: wash colour out a little
+  if (p && !p.dead && p.hp < 35) { const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'saturation'; ctx.globalAlpha = 0.15 + 0.35 * (1 - p.hp / 35); ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, VW, VH); ctx.globalCompositeOperation = go; } // low HP: colour drains away
   ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = 0.045; ctx.save(); ctx.translate((Math.random() * 128) | 0, (Math.random() * 128) | 0);
   ctx.fillStyle = FX.grainPat; ctx.fillRect(-128, -128, VW + 128, VH + 128); ctx.restore();

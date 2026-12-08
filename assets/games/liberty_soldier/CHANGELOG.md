@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-14
+- Graphics: jet strikes now drop their bombs as the jet passes overhead, and every incoming strike shows a falling streak and a growing shadow just before it hits. Meteors glow as they fall.
+- Graphics: explosions throw a dust ring across the ground and hot debris; napalm and other fires leave rising smoke columns; smoke fades in softly.
+- Graphics: burning bugs look charred and flicker orange, gassed bugs turn green (they no longer flash solid white), bug legs step at the speed they move, and the weak spot on brutes and chargers glows. Rock tops match each planet.
+- Graphics: every weapon has its own shape in the soldier's hands, with recoil, a reload tilt and lowered arms while sprinting; the soldier walks and breathes more naturally, the jump pack fires flames, and a fallen soldier stays on the ground until the next pod.
+- Graphics: soft bloom around bright lights, the screen slowly darkens towards dusk as the mission clock runs, ion storms turn the light blue with real lightning on the ground, and hot planets look warmer. Weather has depth: snow streaks in the wind, ash carries embers and spores glow.
+- Graphics: the crosshair and markers have a dark outline so they stay readable on snow, and damage arrows stay red at low health. Low health now visibly drains the colour.
+- Graphics: menus animate in, the result screen stamps its headline and drops the medal in, the title has a hazard stripe and buttons have cut corners.
+- Faster: graphics quality now recovers on 60 Hz screens once the frame rate is fine again.
+
 ## 2026-12-13
 - New: brutes and chargers have a weak spot on their back: hits from behind ignore armour and do 50% more damage. A Bile Titan's mouth is vulnerable while it charges and fires its beam.
 - New: the crosshair shows how a hit landed: a grey ring when it bounced off armour, a dim X for half damage, an orange X on a weak spot, red on a kill. Killing a heavy bug gives a short freeze-frame and a shake.

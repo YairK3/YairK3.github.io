@@ -54,7 +54,8 @@ cv.addEventListener('wheel', e => { if (G.state === 'play') { swapWeapon(); e.pr
 const AQ = { buf: new Float32Array(120), tmp: new Float32Array(120), n: 0, i: 0, grace: 4, med: 0, tick: 0, slow: 0, vslow: 0, fast: 0, retried: false, warned: false };
 function aqReset(newMission) { AQ.n = 0; AQ.i = 0; AQ.grace = 4; AQ.slow = AQ.vslow = AQ.fast = 0; if (newMission) AQ.retried = false; }
 document.addEventListener('visibilitychange', () => aqReset(false));
-function autoQuality(rawDt, dt) {
+function autoQuality(rawDt, dt, work) {
+  if (work != null) AQ.work = (AQ.work == null ? work : AQ.work * 0.95 + work * 0.05) ; // ms of CPU work per frame (smoothed)
   if (G.state !== 'play' || document.hidden) return;
   if (AQ.grace > 0) { AQ.grace -= dt; return; }
   if (rawDt >= 0.05) return; // hitch, not a speed problem
@@ -64,7 +65,7 @@ function autoQuality(rawDt, dt) {
   const med = AQ.med;
   AQ.slow = med > 0.026 ? AQ.slow + dt : 0;
   AQ.vslow = med > 0.030 && QUALITY <= 0.5 ? AQ.vslow + dt : 0;
-  AQ.fast = med < 0.014 ? AQ.fast + dt : 0;
+  AQ.fast = med < 0.014 || (AQ.work != null && AQ.work < 7 && med < 0.0185) ? AQ.fast + dt : 0; // a 60 Hz screen never reports < 14 ms, so cheap frames count as fast
   if (AQ.slow > 4 && QUALITY > 0.5) { QUALITY = Math.max(0.5, QUALITY - 0.25); resize(); aqReset(false); AQ.grace = 1; }
   else if (AQ.vslow > 6 && fxOn()) {
     FX.autoLow = true; AQ.vslow = 0;
@@ -76,7 +77,7 @@ function autoQuality(rawDt, dt) {
 /* ---------- loop ---------- */
 let lastT = performance.now();
 function frame(now) {
-  requestAnimationFrame(frame);
+  requestAnimationFrame(frame); const fT0 = performance.now();
   const rawDt = (now - lastT) / 1000; lastT = now;
   let dt = rawDt > 0.05 ? 0.05 : rawDt;
   if (dt <= 0) return;
@@ -108,7 +109,7 @@ function frame(now) {
   G.barkCD = Math.max(0, (G.barkCD || 0) - dt); if (G.bark) G.bark.t -= dt;
   { const play = G.state === 'play', p = G.player; AU.update(dt, play && (G.aggroN || 0) > 6, play && (G.extractT >= 0 || (G.shuttle && G.shuttle.state !== 'leave')), G.extractT >= 0 ? 1 - G.extractT / 60 : 1, play && p && !p.dead && p.hp < 35); }
   if (G.state === 'play' || (G.menuDrawT = (G.menuDrawT || 0) - rawDt) <= 0) { draw(dt); if (G.state !== 'play') G.menuDrawT = 0.1; } // behind the near-opaque menus ~10 fps is plenty
-  autoQuality(rawDt, dt);
+  autoQuality(rawDt, dt, performance.now() - fT0);
 }
 
 /* ---------- boot ---------- */

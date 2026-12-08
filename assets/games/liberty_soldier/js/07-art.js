@@ -281,7 +281,7 @@ function drawRock(rk) {
     ctx.fillStyle = rk.faces[i];
     ctx.beginPath(); ctx.moveTo(o[i * 2], o[i * 2 + 1]); ctx.lineTo(o[j * 2], o[j * 2 + 1]); ctx.lineTo(t[j * 2], t[j * 2 + 1]); ctx.lineTo(t[i * 2], t[i * 2 + 1]); ctx.closePath(); ctx.fill(); ctx.stroke();
   }
-  ctx.fillStyle = '#a19d94'; ctx.beginPath();
+  ctx.fillStyle = (G.world && G.world.pal.rockTop) || '#a19d94'; ctx.beginPath();
   for (let i = 0; i < n; i++) { if (i) ctx.lineTo(t[i * 2], t[i * 2 + 1]); else ctx.moveTo(t[i * 2], t[i * 2 + 1]); }
   ctx.closePath(); ctx.fill(); ctx.stroke();
   ctx.restore();
@@ -290,7 +290,7 @@ function drawRock(rk) {
 /* ---------- the Swarm: ochre chitin bugs with thick plate outlines (3 overlapping segments, tripod gait) ---------- */
 const BUG = { body: '#c9822e', edge: '#6e3c12', hi: '#f2c45a', head: '#8e4a1a', bile: '#ffb21e', mand: '#efe2c4' };
 function alienLegs(a, R, width, spread, dark) {
-  const lg = a.leg * (a.type === 'skitter' ? 20 : a.type === 'brute' ? 9 : 13);
+  const lg = a.gait != null ? a.gait * 1.4 : a.leg * 13; // stride follows real speed
   for (let pass = 0; pass < 2; pass++) {
     ctx.strokeStyle = pass ? (dark ? '#4a3018' : '#b8742e') : (dark ? '#1e140a' : '#3c1e0a'); ctx.lineWidth = pass ? width * 0.4 : width;
     ctx.beginPath();
@@ -373,6 +373,12 @@ function drawAlien(a) {
   ctx.rotate(a.ang); ctx.scale(s * vs * (a.type === 'hunter' && a.state === 1 ? 0.85 : 1), s * vs * (a.type === 'hunter' && a.state === 1 ? 1.12 : 1)); // hunters crouch before a leap
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   bugBody(a, R, fl, false);
+  if (a.burn > 0 || a.slow > 0) { // on fire: charred with a flicker; gassed: sickly green
+    const go = ctx.globalCompositeOperation;
+    if (a.burn > 0) { ctx.fillStyle = 'rgba(40,15,5,.35)'; ctx.beginPath(); ctx.ellipse(-R * 0.2, 0, R * 0.95, R * 0.7, 0, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,120,30,' + (0.25 + 0.15 * Math.sin(G.t * 25 + a.leg * 7)) + ')'; ctx.beginPath(); ctx.ellipse(-R * 0.2, 0, R * 1.05, R * 0.8, 0, 0, TAU); ctx.fill(); }
+    else { ctx.fillStyle = 'rgba(140,220,80,.25)'; ctx.beginPath(); ctx.ellipse(-R * 0.2, 0, R * 1.0, R * 0.75, 0, 0, TAU); ctx.fill(); }
+    ctx.globalCompositeOperation = go;
+  }
   ctx.restore();
   if (a.calling > 0) { bar(a.x, a.y - a.r - 22, 44, 1 - a.calling / a.callMax, '#ff9a3a'); ctx.fillStyle = Math.sin(G.t * 16) > 0 ? '#ff9a3a' : '#fff'; ctx.font = '700 16px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', a.x, a.y - a.r - 26); }
   if (a.stun > 0) { ctx.strokeStyle = 'rgba(140,220,255,' + (0.5 + 0.4 * Math.sin(G.t * 12)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(a.x, a.y, a.r + 5, 0, TAU); ctx.stroke(); }

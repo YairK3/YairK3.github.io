@@ -40,3 +40,14 @@ A 2D top-down shooter inspired by Helldivers. The player drops onto an alien pla
 
 ## Docs
 Keep this file describing the current state. Add a line to `CHANGELOG.md` for any change a player would notice.
+
+## Graphics notes (2026-12-14 pass)
+- Jet strikes: bombs are timed with `jetT(o)` (05-callins) so each lands as the jet (−1400 → +1400 over 0.9 s) passes its offset along the flight path.
+- Incoming ordnance: in its last 0.3 s every non-meteor strike draws a growing ground shadow and a white-hot additive streak (09-render, before the strike warnings) plus a glow-map dot; meteors get a glow head and a growing ground light (08-fx).
+- Blasts (`explode`): a dust ring in the biome ground colour (`hexRgb(pal.ground)`, kind-3 puffs, halved on low gfx), debris in `pal.pebble` with every 4th chunk hot orange. Fire patches emit a smoke column (kind 3, 3/s, 1.5/s on low) and only smoke in their last 2 s. Smoke particles fade in over 0.25 s.
+- Bugs: `damageAlien` only sets `a.flash` on non-quiet hits (burn/gas ticks no longer turn bugs white). Burning bugs get a char + flickering additive orange overlay and a light; gassed bugs a green tint. Legs step with real speed (`a.gait`, advanced by speed / (r·0.9)). Brute/charger weak spots glow in the glow map. Rock tops use `pal.rockTop`.
+- Soldier: per-weapon silhouettes (SMG magazine, shotgun twin barrels + pump, DMR scope, MG drum + bipod, GL cylinder, arc coils), recoil kick from `p.fireT`, a reload tilt using `p.reloadMax`, port arms while sprinting, feet together at rest, torso sway, idle breathing, a dark underlay for snow, jump-pack flames. On death the body lies at `p.deadX/deadY` (`drawDeadSoldier`) until respawn.
+- Overlays: the crosshair and edge-marker labels have a dark outline; damage chevrons draw after the vignette/grade.
+- Atmosphere: `ambientNow(pal)` darkens the ambient up to 28% as `G.clock` runs, turns it blue in an ion storm and warmer on heat planets (cached per 2% step); lightning brightens the light map. Weather has two depth layers on high, snow is drawn as wind streaks, ash has orange embers, spores glow.
+- Post: `bloomGlow()` blurs the glow map by downscaling to 1/2 and 1/4 and adding it back (alpha 0.3/0.5) before `compositeLighting` (skipped on low). The low-HP wash uses `saturation` (soft-light with 50% grey did nothing). `autoQuality` also tracks frame work time (`AQ.work`, ms) so quality can climb back on 60 Hz screens.
+- Menus: panels slide/wipe in, the result headline stamps in, result numbers are tabular, the medal drops in with a ring and a star, the title is skewed with a hazard stripe, the war-table background has a faint grid, big buttons and ship cards have cut corners.

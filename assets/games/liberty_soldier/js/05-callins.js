@@ -156,6 +156,8 @@ function updateCallins(dt) {
 }
 
 /* a line of points across the throw direction (so runs never sweep back over the thrower) */
+/* time at which a jet (−1400 → +1400 along its path over 0.9 s) passes offset o of the target */
+function jetT(o) { return (o + 1400) / 2800 * 0.9 + 0.04; }
 function crossLine(b, n, len, fn) {
   const a = b.ang + Math.PI / 2, ca = Math.cos(a), sa = Math.sin(a);
   for (let i = 0; i < n; i++) { const o = -len / 2 + (len * i) / (n - 1); fn(b.x + ca * o, b.y + sa * o, i); }
@@ -170,7 +172,7 @@ function triggerCallin(b) {
 function triggerCallinRaw(b) {
   const c = b.c, x = b.x, y = b.y;
   if (c.kind === 'strafe') {
-    const a = crossLine(b, 10, 440, (px, py, i) => G.strikes.push({ x: px + rand(-12, 12), y: py + rand(-12, 12), r: 52, dmg: 150, t: 0.12 + i * 0.035, warn: false }));
+    const a = crossLine(b, 10, 440, (px, py, i) => G.strikes.push({ x: px + rand(-12, 12), y: py + rand(-12, 12), r: 52, dmg: 150, t: jetT(-220 + 440 * i / 9), warn: false }));
     G.jets.push({ x, y, ang: a, t: 0, max: 0.9 });
     AU.play('jet', Math.cos(a) >= 0 ? 1 : -1);
   } else if (c.kind === 'precision') {
@@ -179,26 +181,26 @@ function triggerCallinRaw(b) {
   } else if (c.kind === 'cluster') {
     for (let i = 0; i < 22; i++) {
       const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * 150;
-      G.strikes.push({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, r: 50, dmg: 130, t: 0.2 + Math.random() * 0.35, warn: false });
+      const ja = b.ang + Math.PI / 2; G.strikes.push({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, r: 50, dmg: 130, t: jetT(Math.cos(a - ja) * r) + Math.random() * 0.12, warn: false });
     }
     G.jets.push({ x, y, ang: b.ang + Math.PI / 2, t: 0, max: 0.9 });
     AU.play('jet', Math.cos(b.ang + Math.PI / 2) >= 0 ? 1 : -1);
   } else if (c.kind === 'napalm') {
-    const a = crossLine(b, 7, 320, (px, py, i) => G.strikes.push({ x: px, y: py, r: 45, dmg: 70, t: 0.12 + i * 0.04, warn: false, fire: 50 }));
+    const a = crossLine(b, 7, 320, (px, py, i) => G.strikes.push({ x: px, y: py, r: 45, dmg: 70, t: jetT(-160 + 320 * i / 6), warn: false, fire: 50 }));
     G.jets.push({ x, y, ang: a, t: 0, max: 0.9 });
     AU.play('jet', Math.cos(a) >= 0 ? 1 : -1);
   } else if (c.kind === 'gas') { // a toxic cloud: damage over time (ignores armour) and slows bugs
     G.gas.push({ x, y, r: 130, life: 10, max: 10 }); AU.play('acid'); AU.play('boom');
     for (let i = 0; i < 20; i++) { const a = Math.random() * TAU, sp = rand(40, 140); const q = part(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rand(1, 2), rand(20, 36), 'rgba(150,230,90,.35)', 0.95, 40); q.kind = 3; }
   } else if (c.kind === 'heavy') {
-    G.strikes.push({ x, y, r: 150, dmg: 950, t: 0.4, warn: true });
+    G.strikes.push({ x, y, r: 150, dmg: 950, t: jetT(0) + 0.06, warn: true });
     G.jets.push({ x, y, ang: b.ang + Math.PI / 2, t: 0, max: 0.9 });
     AU.play('jet', Math.cos(b.ang + Math.PI / 2) >= 0 ? 1 : -1);
   } else if (c.kind === 'napalm2') { // a 4x3 carpet of firebombs from two jets
     const ca = Math.cos(b.ang), sa = Math.sin(b.ang);
     for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
       const u = (i - 1.5) * 85, v = (j - 1) * 85;
-      G.strikes.push({ x: x + ca * u - sa * v + rand(-15, 15), y: y + sa * u + ca * v + rand(-15, 15), r: 48, dmg: 90, t: 0.12 + (i + j) * 0.05, warn: false, fire: 58 });
+      G.strikes.push({ x: x + ca * u - sa * v + rand(-15, 15), y: y + sa * u + ca * v + rand(-15, 15), r: 48, dmg: 90, t: jetT(v) + i * 0.02, warn: false, fire: 58 });
     }
     G.jets.push({ x: x - sa * 60, y: y + ca * 60, ang: b.ang + Math.PI / 2, t: 0, max: 0.9 }, { x: x + sa * 60, y: y - ca * 60, ang: b.ang + Math.PI / 2, t: 0.1, max: 1.0 });
     AU.play('jet', 1);
@@ -387,7 +389,8 @@ function updateAreaEffects(dt) {
     const f = G.fires[i];
     f.life -= dt;
     if (f.life <= 0) { G.fires.splice(i, 1); continue; }
-    if (Math.random() < dt * 30) part(f.x + rand(-f.r, f.r) * 0.7, f.y + rand(-f.r, f.r) * 0.7, rand(-10, 10), rand(-40, -10), rand(0.3, 0.6), rand(4, 8), Math.random() < 0.5 ? '#ff8a2a' : '#ffd25a', 0.92);
+    if (f.life > 2 && Math.random() < dt * 30) part(f.x + rand(-f.r, f.r) * 0.7, f.y + rand(-f.r, f.r) * 0.7, rand(-10, 10), rand(-40, -10), rand(0.3, 0.6), rand(4, 8), Math.random() < 0.5 ? '#ff8a2a' : '#ffd25a', 0.92);
+    if (Math.random() < dt * (SAVE.gfx === 'low' ? 1.5 : 3) && d2(f.x, f.y, G.cam.x, G.cam.y) < 1100 * 1100) { const q = part(f.x + rand(-f.r, f.r) * 0.5, f.y + rand(-f.r, f.r) * 0.5, G.wind.x * 2 + rand(-6, 6), -rand(20, 40), rand(3, 5), f.r * 0.3, 'rgba(38,32,28,.3)', 0.985, f.r * 0.35); q.kind = 3; } // smoke column
     queryAliens(f.x, f.y, f.r + 30);
     for (let n = 0; n < nearN; n++) { const a = A[NEAR[n]]; if (d2(f.x, f.y, a.x, a.y) < (f.r + a.r) ** 2) damageAlien(a, 70 * dt, 0, 0, true); }
     if (pAlive && d2(f.x, f.y, p.x, p.y) < (f.r + p.r) ** 2) hurtPlayer(22 * dt, true);

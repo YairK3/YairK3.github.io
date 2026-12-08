@@ -325,3 +325,19 @@ button.deploy:disabled { opacity: .4; cursor: not-allowed; }
 .lib-res.down { color: #ff7a6a; }
 .mmed { display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: .5px; padding: 0 5px; margin-left: 4px; border-radius: 2px; color: #111; vertical-align: 2px; }
 .mmed.gold { background: #ffd23c; } .mmed.silver { background: #cfd6de; } .mmed.bronze { background: #c98a4a; }
+
+/* ---------- graphics pass 2026-12-14: menu motion and military styling ---------- */
+@keyframes panelIn { from { opacity: 0; transform: translateY(14px); clip-path: inset(0 0 100% 0); } to { opacity: 1; transform: none; clip-path: inset(0 0 0 0); } }
+.panel { animation: panelIn .35s cubic-bezier(.2,.8,.2,1); }
+@keyframes stamp { from { transform: scale(1.8); opacity: 0; letter-spacing: .4em; } 60% { transform: scale(.96); opacity: 1; } to { transform: none; } }
+.big-res { animation: stamp .45s cubic-bezier(.3,1.4,.5,1) both; text-shadow: 0 3px 0 #000, 0 0 26px currentColor; }
+.rrow b { font-variant-numeric: tabular-nums; }
+@keyframes medalIn { 0% { transform: scale(2.4) rotate(-20deg); opacity: 0; } 70% { transform: scale(.92) rotate(3deg); opacity: 1; } 100% { transform: none; } }
+@keyframes medalRing { from { box-shadow: 0 0 0 0 var(--m), 0 0 18px var(--m); } to { box-shadow: 0 0 0 26px transparent, 0 0 18px var(--m); } }
+.medal { animation: fadein .3s; }
+.medal i { width: 60px; height: 60px; animation: medalIn .5s cubic-bezier(.3,1.4,.5,1) both, medalRing .9s .4s ease-out; position: relative; }
+.medal i::after { content: '★'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 28px; color: rgba(0,0,0,.45); text-shadow: 0 1px 0 rgba(255,255,255,.4); }
+.war h1 { font-style: italic; transform: skewX(-6deg); transform-origin: left; text-shadow: 0 3px 0 #000, 0 0 24px rgba(255,210,60,.25); position: relative; padding-bottom: 8px; }
+.war h1::after { content: ''; position: absolute; left: 0; bottom: 0; width: 220px; height: 4px; background: repeating-linear-gradient(45deg, #ffd23c 0 8px, transparent 8px 16px); }
+#screen.war-bg { background: repeating-linear-gradient(0deg, rgba(120,170,255,.045) 0 1px, transparent 1px 40px), repeating-linear-gradient(90deg, rgba(120,170,255,.045) 0 1px, transparent 1px 40px), radial-gradient(ellipse at 30% 30%, rgba(20,34,60,.92), rgba(6,10,20,.97)); }
+button.big, .ship-card { clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
