@@ -560,3 +560,8 @@ button.big.alt.armed { background: #8a2a20; color: #fff; }
 .res-bar small { display: block; margin-top: 4px; font-size: 12px; color: #9aa4b0; }
 .result button.big kbd { font-size: 11px; vertical-align: 3px; background: rgba(0,0,0,.15); border-color: rgba(0,0,0,.35); color: inherit; }
 @media (max-width: 700px) { .res-grid { grid-template-columns: 1fr; } }
+/* volume sliders (pause screen) */
+.vols { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 12px; }
+.vol { display: grid; grid-template-columns: 70px 1fr 44px; align-items: center; gap: 10px; font-size: 15px; }
+.vol input { width: 100%; accent-color: var(--y, #ffd23c); }
+.vol b { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
