@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-08
+- New stratagem icons: every stratagem has a bold, flat icon in its category colour on a near-black field inside a thick frame, with cream highlights. Shown in the briefing loadout, the bottom bar, the HUD and the pause screen.
 - Briefing: the panel keeps one size. Switching tabs no longer moves it up and down (each tab scrolls inside), and hovering a primary weapon no longer makes its preview box taller.
 - Graphics overhaul, bugs: every bug is redrawn as a glossy chitinous alien with layered, lit armour plates and its own silhouette. Legs walk with real knees, mandibles snap, antennae twitch, bile sacs throb, and bugs flash white when hit. Dead bugs lie charred on their backs with legs curled.
 - Graphics overhaul, soldier and sentries: shaded armour, a flowing folded cape, a step bob, a visor glint and a real muzzle flash. Sentries look metallic and recoil when they fire. Bile puddles bubble and bile globs leave trails. Charge lanes show running chevrons and beacons pulse.

@@ -55,8 +55,10 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; margin: 0 1px; bor
 #callins .ci.cd .ib { filter: grayscale(.85) brightness(.6); }
 #callins .ci.cd .nm { color: #9aa3ad; }
 #callins .ci.rdy .ib { box-shadow: 0 0 10px var(--c); animation: blink .45s infinite alternate; }
-.ib { position: relative; flex: none; width: 38px; height: 38px; border: 2px solid var(--c); background: var(--cb); display: flex; align-items: center; justify-content: center; }
-.ib svg { width: 26px; height: 26px; fill: #f1f3f5; }
+.ib { --ink: color-mix(in srgb, var(--c) 6%, #0d0908); position: relative; flex: none; width: 38px; height: 38px; border: 3px solid var(--c); background: var(--ink); box-shadow: inset 0 0 0 1px rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; }
+.ib svg { width: 28px; height: 28px; fill: var(--c); overflow: visible; }
+.ib svg .h { fill: #f7f0da; }
+.ib svg path { stroke: var(--ink); stroke-width: 3.2px; stroke-linejoin: round; paint-order: stroke; }
 .ib .badge { position: absolute; right: -7px; bottom: -5px; min-width: 16px; padding: 0 3px; background: #e8ecf1; color: #111; font-size: 12px; line-height: 15px; text-align: center; }
 #callins .tx { min-width: 0; }
 #callins .nm { font-size: 15px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; white-space: nowrap; }
@@ -118,7 +120,7 @@ button.big:hover { background: #ffe27a; }
 button.big.alt { background: #3a424e; color: #e8ecf1; font-size: 16px; padding: 8px 24px; }
 .codes { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 14px; text-align: left; font-size: 14px; }
 .codes div { display: flex; gap: 8px; align-items: center; padding: 3px 6px; background: rgba(255,255,255,.03); }
-.codes .ib { width: 28px; height: 28px; } .codes .ib svg { width: 19px; height: 19px; }
+.codes .ib { width: 28px; height: 28px; border-width: 2px; } .codes .ib svg { width: 21px; height: 21px; }
 .code { display: inline-flex; gap: 2px; vertical-align: middle; }
 .codes span:nth-child(2) { flex: 1; }
 .ctrls { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; margin-top: 14px; text-align: left; font-size: 14px; color: #c8d0da; }
@@ -146,7 +148,7 @@ button.big:disabled { opacity: .4; cursor: not-allowed; }
 .lo-count.shake { animation: shake .3s; color: #ff6b5a; }
 .lo-slots { display: flex; gap: 8px; margin: 8px 0 4px; }
 .lo-slot { width: 46px; height: 46px; padding: 0; border: 0; background: none; cursor: pointer; }
-.lo-slot .ib { width: 46px; height: 46px; }
+.lo-slot .ib { width: 46px; height: 46px; } .lo-slot .ib svg { width: 34px; height: 34px; }
 .lo-slot.empty { border: 2px dashed #3c4450; }
 .lo-cat { margin: 12px 0 5px; font-size: 12px; letter-spacing: 2px; color: #8a96a4; text-transform: uppercase; }
 .lo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; }
@@ -168,7 +170,7 @@ button.big:disabled { opacity: .4; cursor: not-allowed; }
 @media (max-height: 560px) {
   #strat { padding: 5px 10px 6px; }
   #callins .ci { margin-top: 4px; gap: 9px; }
-  .ib { width: 30px; height: 30px; } .ib svg { width: 20px; height: 20px; }
+  .ib { width: 30px; height: 30px; border-width: 2px; } .ib svg { width: 22px; height: 22px; }
   #callins .nm { font-size: 13px; } #callins .sq { height: 15px; }
   .ar { width: 11px; height: 11px; }
   #callHint { display: none; }
@@ -362,7 +364,7 @@ button.big, .ship-card { clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px)
 .fold #ship .lo-head h3 { display: none; }
 .brief-foot { position: sticky; bottom: -22px; z-index: 2; display: flex; align-items: center; gap: 14px; margin: 14px -26px -22px; padding: 12px 26px 14px; background: linear-gradient(rgba(16,19,25,.0), rgb(18,21,27) 26%); border-top: 1px solid rgba(255,210,60,.18); }
 .brief-foot .bf-slots { display: flex; gap: 6px; flex: 1; min-width: 0; }
-.brief-foot .bf-slots .ib { width: 32px; height: 32px; } .brief-foot .bf-slots .ib svg { width: 21px; height: 21px; }
+.brief-foot .bf-slots .ib { width: 32px; height: 32px; border-width: 2px; } .brief-foot .bf-slots .ib svg { width: 23px; height: 23px; }
 .brief-foot .bf-slots small { color: #ff6b5a; font-size: 13px; align-self: center; }
 .brief-foot .lo-samples { white-space: nowrap; }
 .brief-foot button.deploy { margin: 0; flex: none; }
