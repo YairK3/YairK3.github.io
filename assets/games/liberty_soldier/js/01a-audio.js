@@ -101,7 +101,7 @@ const AU = (() => {
     crunch: ['explosionCrunch_000', 'explosionCrunch_001', 'explosionCrunch_002', 'explosionCrunch_003'],
     crunchBig: ['explosionCrunch_004'], lowBoom: ['lowFrequency_explosion_000'], lowThud: ['lowFrequency_explosion_001'],
     field: ['forceField_000', 'forceField_002'], thrust: ['thrusterFire_001'], jetEng: ['spaceEngineLarge_000'], heronEng: ['spaceEngineLow_000'],
-    podEng: ['spaceEngineSmall_000'], hum: ['engineCircular_000'], slime: ['slime_000'], ooze: ['slime_001'], doorOpen: ['doorOpen_001'], doorClose: ['doorClose_001'],
+    hum: ['engineCircular_000'], slime: ['slime_000'], ooze: ['slime_001'], doorOpen: ['doorOpen_001'], doorClose: ['doorClose_001'],
     comp: ['computerNoise_000'], clang: ['impactMetal_001'],
     wet: ['impactSoft_medium_000', 'impactSoft_medium_001', 'impactSoft_medium_002'], splat: ['impactSoft_heavy_000', 'impactSoft_heavy_001'],
     punchH: ['impactPunch_heavy_000', 'impactPunch_heavy_001'], punchM: ['impactPunch_medium_000', 'impactPunch_medium_001'],
@@ -156,10 +156,6 @@ const AU = (() => {
     acid() { if (!has('slime')) return false; smp('slime', 0.4, rand(1.3, 1.7), 0, 0, 0.25); },
     boom() { if (!has('crunch')) return false; smp('crunch', 0.8, rand(0.85, 1.05)); tone(62, 0.4, 'sine', 0.4, 0.45); },
     bigboom() { if (!has('crunchBig', 'lowThud')) return false; smp('crunchBig', 0.9, rand(0.8, 0.95)); smp('lowThud', 0.8, 0.8); tone(46, 0.8, 'sine', 0.5, 0.5); },
-    beaconland() { if (!has('metM')) return false; smp('metM', 0.35, 1.5); tone(1500, 0.05, 'sine', 0.12, 1, 0.05); },
-    podfall() { if (!has('podEng')) return false; smp('podEng', 0.6, 0.8, 0, 0, 1.05); tone(300, 1.05, 'sine', 0.06, 4.6); hiss(1.05, 0.15, 600, 2, 5); },
-    podland() { if (!has('crunch', 'plate', 'metH')) return false; smp('crunch', 0.6, 0.8, 0, 0, 0.6); smp('plate', 0.6, 0.9, 0.02); smp('metH', 0.45, 0.8, 0.04); tone(70, 0.4, 'sine', 0.45, 0.4); },
-    podopen() { if (!has('doorOpen')) return false; smp('doorOpen', 0.55, 0.85, 0.25); },
     jet(dir) { if (!has('jetEng')) return false; const t0 = ctx.currentTime, d = dir || 1, pn = ctx.createStereoPanner(); pn.connect(dest()); // engine sample swept across, pitch up then down
       pn.pan.setValueAtTime(-0.9 * d, t0); pn.pan.linearRampToValueAtTime(0.9 * d, t0 + 1.4);
       const s = ctx.createBufferSource(); s.buffer = SMP.jetEng[0]; s.playbackRate.setValueAtTime(0.8, t0); s.playbackRate.linearRampToValueAtTime(1.35, t0 + 0.6); s.playbackRate.linearRampToValueAtTime(0.7, t0 + 1.4);
@@ -263,8 +259,8 @@ const AU = (() => {
     beaconland() { clank(900, 0.08); tone(1500, 0.05, 'sine', 0.12, 1, 0.05); },
     whistle() { whistleTone(1900, 380, 0.8, 0.08); hiss(0.8, 0.05, 2500, 3, 0.3, 0, 'bandpass', null, 0.3); }, // falling shell
     pod() { hiss(0.9, 0.4, 3000, 1, 0.1); },
-    podfall() { tone(300, 1.05, 'sine', 0.1, 4.6); hiss(1.05, 0.25, 600, 2, 5); hiss(1.0, 0.1, 4000, 1, 1, 0, 'highpass', null, 0.8); }, // rising whine and air tear as the pod falls
-    podland() { hiss(0.06, 0.5, 1800, 1, 0.5, 0, 'lowpass', grit(3)); hiss(0.6, 0.7, 700, 1, 0.15); tone(70, 0.4, 'sine', 0.45, 0.4); clank(900, 0.12, 0.04); clank(1350, 0.08, 0.07); }, // boom + metal clank
+    podfall() { tone(300, 1.05, 'sine', 0.1, 4.6); hiss(1.05, 0.25, 600, 2, 5); }, // rising whine as the pod falls
+    podland() { hiss(0.6, 0.7, 700, 1, 0.15); tone(70, 0.4, 'sine', 0.45, 0.4); tone(900, 0.15, 'square', 0.1, 0.6, 0.04); tone(1350, 0.12, 'triangle', 0.1, 0.7, 0.07); }, // boom + metal clank
     podopen() { hiss(0.5, 0.16, 3500, 1, 0.4, 0.25, 'highpass'); clank(480, 0.08, 0.3); clank(560, 0.07, 0.42); }, // hydraulic hiss as the petals open
     jet(dir) { // doppler scream panned across its path
       const t0 = ctx.currentTime, d = dir || 1, pn = ctx.createStereoPanner(); pn.connect(dest());

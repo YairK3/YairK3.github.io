@@ -170,7 +170,7 @@ function updateCallins(dt) {
       b.x = lerp(b.sx, b.tx, f); b.y = lerp(b.sy, b.ty, f); b.h = Math.sin(f * Math.PI) * 50;
       if (Math.random() < 0.7) part(b.x, b.y - b.h, 0, 0, 0.6, 2.6, 'rgba(200,200,200,.35)', 0.9, 6); // smoke trail
       if (f >= 1) {
-        b.landed = true; b.h = 0; AU.play('beaconland', 0, b.x, b.y);
+        b.landed = true; b.h = 0; AU.play('beacon', 0, b.x, b.y);
         // a beacon that lands on a rock slides to the nearest free spot
         const big = G.aliens.find(a => a.hp > 0 && (a.type === 'brute' || a.type === 'charger' || a.type === 'titan' || a.type === 'spewer') && d2(a.x, a.y, b.x, b.y) < (a.r + 12) ** 2);
         if (big && b.c.kind !== 'nuke' && b.c.kind !== 'barrage') { b.stick = big; msg('Beacon stuck to a ' + big.d.name.toLowerCase() + '!', '#ff9a6a'); } // sticky beacon

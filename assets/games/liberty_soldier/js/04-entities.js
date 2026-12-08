@@ -462,7 +462,7 @@ function landImpact(x, y, friendly, propKind) {
   for (let i = 0; i < 14; i++) { const a = i / 14 * TAU, sp = rand(140, 200); const q = part(x + Math.cos(a) * 10, y + Math.sin(a) * 10, Math.cos(a) * sp, Math.sin(a) * sp, rand(1.4, 2.2), 10, 'rgba(150,130,110,.42)', 0.93, 26); q.kind = 3; }
   decal(x, y, 46, '', 4);
   addLight(x, y, 260, '255,200,140', 0.25, 1);
-  AU.play('podland', 0, x, y); if (propKind === 'petal') AU.play('podopen', 0, x, y);
+  AU.play('podland', 0, x, y);
   if (propKind) addPodProp(x, y, propKind);
 }
 
