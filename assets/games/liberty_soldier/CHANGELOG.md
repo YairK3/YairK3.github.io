@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-16
+- HUD: a new weapon panel with a big round counter, spare magazines as pips, an ammo bar that turns into a reload bar, a health bar that shows how much a hit took (a pale trail drains after it), your shield pack on the health bar and a stamina bar. The panel turns red at low health and green while a stim heals you.
+- HUD: the crosshair has a ring that shows the magazine (red when low, yellow while reloading) and says RELOAD or NO AMMO when the magazine is empty.
+- HUD: objective cards show progress pips and bars (uploads, extraction countdown, boarding, major order) and urgent ones pulse. The destroyer clock has a draining bar, with your kills and reinforcements under it. Kill streaks of 3 or more pop up.
+- HUD: the compass has degree marks, a red N and no more overlapping distances (the nearest objective always shows its distance). Screen-edge arrows stay clear of the compass and weapon panel, labels sit on a plate and crowded labels hide instead of overlapping.
+- HUD: a cleaner minimap with a grid, a view cone, lettered uplinks, nearby caches, beacons, samples and a pulsing extraction ring. While typing a code, the next arrow to press glows.
+- Tactical map (Tab): grid letters and numbers, your grid square, mission progress and destroyer time in the header, labels for everything, a 50 m ring round you and a legend. The HUD steps back while it's open.
+- Briefing: split into Mission, Loadout, Ship and Controls tabs (keys 1-4) beside the planet, with the objectives spelled out, your sample bank in the header and the difficulty on the deploy bar. Stratagem cards show their names (or unlock cost).
+- Pause: shows mission status (destroyer time, uplinks, nests, kills, reinforcements, samples) next to your stratagem codes. Abandoning now needs a second click.
+- Results: stats beside the medal and rewards; the liberation bar slides to its new value and the major order shows its progress. Enter continues.
+
 ## 2026-12-15
 - Aiming: a ready stratagem shows its real blast area (a circle, or the lane a jet will bomb) and turns red with DANGER CLOSE when you're standing in it. Thrown strikes keep their area marked on the ground until the last bomb lands. Big strikes (Barrage, Heavy Bomb, Napalm Barrage, Nuke) throw farther and zoom the view out further.
 - Calling: typing a full code for a stratagem that isn't ready now tells you why (cooldown time, out of uses, jammed) instead of just buzzing. Codes stay visible on cooldown, jammed stratagems are greyed out with a red slash, and you can keep walking with WASD while typing codes on the arrow keys. The last code key no longer walks your soldier off.
