@@ -223,7 +223,7 @@ function triggerCallin(b) {
 }
 /* stun everything in a circle (small bugs / heavies / titans); interrupts charges and the titan's beam */
 function stunArea(x, y, R, small, heavy, titan) {
-  queryAliens(x, y, R + 30);
+  queryAliens(x, y, R + ALIEN_REACH);
   for (let n = 0; n < nearN; n++) {
     const a = G.aliens[NEAR[n]]; if (a.hp <= 0 || d2(x, y, a.x, a.y) >= (R + a.r) ** 2) continue;
     a.stun = Math.max(a.stun || 0, a.type === 'titan' ? titan : a.type === 'brute' || a.type === 'charger' || a.type === 'spewer' ? heavy : small);
@@ -515,7 +515,7 @@ function updateAreaEffects(dt) {
     AU.loop('fire', clamp(f.r / 60, 0.5, 1.2) * Math.min(1, f.life / 2), f.x, f.y);
     if (f.life > 2 && Math.random() < dt * 30) part(f.x + rand(-f.r, f.r) * 0.7, f.y + rand(-f.r, f.r) * 0.7, rand(-10, 10), rand(-40, -10), rand(0.3, 0.6), rand(4, 8), Math.random() < 0.5 ? '#ff8a2a' : '#ffd25a', 0.92);
     if (Math.random() < dt * (SAVE.gfx === 'low' ? 1.5 : 3) && d2(f.x, f.y, G.cam.x, G.cam.y) < 1100 * 1100) { const q = part(f.x + rand(-f.r, f.r) * 0.5, f.y + rand(-f.r, f.r) * 0.5, G.wind.x * 2 + rand(-6, 6), -rand(20, 40), rand(3, 5), f.r * 0.3, 'rgba(38,32,28,.3)', 0.985, f.r * 0.35); q.kind = 3; } // smoke column
-    queryAliens(f.x, f.y, f.r + 30);
+    queryAliens(f.x, f.y, f.r + ALIEN_REACH);
     for (let n = 0; n < nearN; n++) { const a = A[NEAR[n]]; if (d2(f.x, f.y, a.x, a.y) < (f.r + a.r) ** 2) damageAlien(a, 70 * dt, 0, 0, true); }
     if (pAlive && d2(f.x, f.y, p.x, p.y) < (f.r + p.r) ** 2) { G.hitBy = 'your own fire'; hurtPlayer(22 * dt, true); G.hitBy = null; }
   }
@@ -525,7 +525,7 @@ function updateAreaEffects(dt) {
     AU.loop('gas', Math.min(1, g.life / 2), g.x, g.y);
     if (!g.lit && (G.fires.some(f => d2(f.x, f.y, g.x, g.y) < (g.r * 0.8 + f.r) ** 2) || G.booms.some(b => b.t < 0.05 && b.r >= 60 && !b.stun && d2(b.x, b.y, g.x, g.y) < (g.r * 0.8) ** 2))) { g.lit = true; GAS_BOOMS.push(g); } // gas + fire = boom
     if (Math.random() < dt * 14) { const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * g.r; const q = part(g.x + Math.cos(a) * r, g.y + Math.sin(a) * r, rand(-15, 15), rand(-15, 15), rand(1.2, 2), rand(18, 30), 'rgba(150,230,90,.22)', 0.97, 30); q.kind = 3; }
-    queryAliens(g.x, g.y, g.r + 30);
+    queryAliens(g.x, g.y, g.r + ALIEN_REACH);
     for (let n = 0; n < nearN; n++) { const a = A[NEAR[n]]; if (d2(g.x, g.y, a.x, a.y) < (g.r + a.r) ** 2) { damageAlien(a, 32 * dt, 0, 0, true); a.slow = 0.3; } }
     if (pAlive && d2(g.x, g.y, p.x, p.y) < (g.r + p.r) ** 2) { G.hitBy = 'your own gas'; hurtPlayer(7 * dt, true); G.hitBy = null; }
   }
@@ -549,7 +549,7 @@ function updateAreaEffects(dt) {
       const sp = Math.min(d, 150 * dt), nx = L.x + dx / d * sp, ny = L.y + dy / d * sp;
       if (!pAlive || d2(nx, ny, p.x, p.y) > 80 * 80 || d2(nx, ny, p.x, p.y) > d2(L.x, L.y, p.x, p.y)) { L.x = nx; L.y = ny; }
     }
-    queryAliens(L.x, L.y, 60);
+    queryAliens(L.x, L.y, 32 + ALIEN_REACH);
     for (let n = 0; n < nearN; n++) { const a = A[NEAR[n]]; if (d2(L.x, L.y, a.x, a.y) < (32 + a.r) ** 2) damageAlien(a, 520 * dt, 0, 0, true); }
     for (const nst of G.world.nests) if (!nst.dead) for (const h of nst.holes) if (!h.dead && d2(L.x, L.y, h.x, h.y) < (32 + h.r) ** 2) damageHole(nst, h, 260 * dt, true);
     if (pAlive && d2(L.x, L.y, p.x, p.y) < (30 + p.r) ** 2) { G.hitBy = 'your orbital laser'; hurtPlayer(40 * dt, true); G.hitBy = null; }
@@ -564,7 +564,7 @@ function updateAreaEffects(dt) {
     if (m.arm > 0) { m.arm -= dt; if (m.arm <= 0) AU.play('minearm', 0, m.x, m.y); continue; }
     let boom = false; // only bugs set mines off
     {
-      queryAliens(m.x, m.y, 40);
+      queryAliens(m.x, m.y, 9 + ALIEN_REACH);
       for (let n = 0; n < nearN; n++) { const a = A[NEAR[n]]; if (a.emerge <= 0 && d2(m.x, m.y, a.x, a.y) < (a.r + 9) ** 2) { boom = true; break; } }
     }
     if (boom) { AU.play('minetrip', 0, m.x, m.y); G.mines.splice(i, 1); G.blastSrc = 'a mine'; explode(m.x, m.y, hasModule('robotics', 2) ? 78 : 62, 280, true); G.blastSrc = null; }

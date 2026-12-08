@@ -467,6 +467,9 @@ function landImpact(x, y, friendly, propKind) {
 }
 
 /* ---------- aliens ---------- */
+/* add to an area query's radius when the hit test uses the bug's own radius (d < R + a.r): the biggest bug (titan, r 60) must still be found.
+   A plain + 30 missed a titan whose body was in the area but whose centre was in a grid cell the query didn't reach. */
+const ALIEN_REACH = 64;
 const AG = { cs: 80, gw: 0, gh: 0, head: null, next: new Int32Array(1024) };
 const NEAR = new Int32Array(1024);
 let nearN = 0;
@@ -922,7 +925,7 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
   decal(x, y, r * 0.9, '', 4); // scorch crater stamp
   { const pl = G.player, pd = Math.hypot(pl.x - x, pl.y - y); G.shake = Math.max(G.shake, r / 9 * clamp(1.2 - pd / 800, 0.15, 1.2)); } // shake by distance
   AU.play(!quiet && r > 75 ? 'bigboom' : 'boom', 0, x, y);
-  queryAliens(x, y, r + 30);
+  queryAliens(x, y, r + ALIEN_REACH);
   const A = G.aliens;
   for (let n = 0; n < nearN; n++) {
     const a = A[NEAR[n]];
