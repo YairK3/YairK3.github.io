@@ -580,3 +580,6 @@ button.big.alt.armed { background: #8a2a20; color: #fff; }
 .brief .brief-foot { position: static; flex: none; }
 .brief #loadout { padding-top: 8px; }
 @media (max-width: 760px) { .panel.brief { height: auto; max-height: 100%; overflow-y: auto; display: block; } .brief .br-tab { overflow: visible; } }
+/* loadout tooltip floats over the page (fixed), so showing it never resizes the scrolling tab */
+#lo-tip { position: fixed; z-index: 30; box-shadow: 0 8px 24px rgba(0,0,0,.55); }
+.brief .br-tab { scrollbar-gutter: stable; }
