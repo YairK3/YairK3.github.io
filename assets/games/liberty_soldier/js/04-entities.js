@@ -154,7 +154,7 @@ function meleeAttack() {
   p.meleeT = m.cd; p.swing = 0.2; p.swingSide = -p.swingSide;
   if (G.tut) G.tut.melee = (G.tut.melee || 0) + 1;
   MELEE_HITS.length = 0;
-  queryAliens(p.x, p.y, m.range + 40);
+  queryAliens(p.x, p.y, m.range + p.r + ALIEN_REACH); // hit test is d < range + a.r + p.r
   for (let n = 0; n < nearN; n++) {
     const a = G.aliens[NEAR[n]];
     if (a.hp <= 0 || a.emerge > 0) continue;
@@ -254,7 +254,7 @@ function respawn() {
 }
 
 function jumpStomp(p) { // landing a jump knocks small bugs away and stuns them, and dents the big ones
-  queryAliens(p.x, p.y, 100); const hit = [];
+  queryAliens(p.x, p.y, 60 + ALIEN_REACH); const hit = [];
   for (let n = 0; n < nearN; n++) { const a = G.aliens[NEAR[n]]; if (a.hp > 0 && a.emerge <= 0 && d2(a.x, a.y, p.x, p.y) < (60 + a.r) ** 2) hit.push(a); }
   for (const a of hit) {
     const dx = a.x - p.x, dy = a.y - p.y, l = Math.hypot(dx, dy) || 1;
@@ -821,7 +821,7 @@ function updateAliens(dt) {
 /* the bug a non-bug bullet at (x, y) hits, or null. Piercing bullets damage every bug they touch once and keep going (returns null). */
 function bulletAlienAt(b, x, y) {
   const A = G.aliens;
-  queryAliens(x, y, 30);
+  queryAliens(x, y, 3 + ALIEN_REACH); // hit test is d < a.r + 3; the reach keeps a titan's edge in the query
   for (let n = 0; n < nearN; n++) {
     const a = A[NEAR[n]];
     if (a.hp > 0 && a.emerge <= 0 && d2(x, y, a.x, a.y) < (a.r + 3) * (a.r + 3)) {
