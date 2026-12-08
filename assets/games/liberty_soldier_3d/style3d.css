@@ -1,0 +1,11 @@
+/* 3D prototype overrides: the 2D canvas stays on top (it still receives the mouse, 11-main binds to it) but is invisible */
+canvas#cv { opacity: 0; z-index: 1; }
+canvas#cv3 { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; z-index: 0; pointer-events: none; }
+#hud { z-index: 2; }
+#xhair { position: fixed; left: 50%; top: 50%; width: 0; height: 0; z-index: 3; pointer-events: none; display: none; }
+#xhair i { position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; border: 2px solid rgba(255,255,255,.85); border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,.5); }
+#xhair b { position: absolute; left: -2px; top: -2px; width: 4px; height: 4px; background: #ffd23c; border-radius: 50%; }
+#xhair.hit i { border-color: #fff; transform: scale(.75); }
+#xhair.kill i { border-color: #ff4a3a; transform: scale(.75); }
+#xhair.on { display: block; }
+#proto { position: fixed; left: 50%; bottom: 6px; transform: translateX(-50%); z-index: 4; pointer-events: none; font: 600 13px 'Barlow Condensed', sans-serif; letter-spacing: .5px; color: rgba(255,230,160,.8); background: rgba(10,12,16,.55); padding: 2px 10px; border-radius: 3px; }
