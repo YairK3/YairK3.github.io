@@ -98,12 +98,13 @@ function genWorld(level) {
     for (const o of w.rocks) if (d2(x, y, o.x, o.y) < (r + o.r + 70) ** 2) { ok = false; break; }
     for (const o of w.props) if (d2(x, y, o.x, o.y) < (r + 90) ** 2) { ok = false; break; }
     if (!ok) continue;
-    const n = 6 + ((rnd() * 2) | 0), rot = rnd() * TAU, out = [], top = [];
-    const tx = -r * 0.12, ty = -r * 0.16, ts = 0.55 + rnd() * 0.15;
+    const sr = mulberry32(((x * 73) ^ (y * 151)) | 0); // shape has its own RNG
+    const n = 7 + ((sr() * 3) | 0), rot = sr() * TAU, out = [], top = [];
+    const tx = -r * 0.12, ty = -r * 0.16, ts = 0.5 + sr() * 0.2;
     for (let k = 0; k < n; k++) {
-      const a = rot + (k / n) * TAU + (rnd() - 0.5) * 0.4, rr = r * (0.85 + rnd() * 0.25);
+      const a = rot + (k / n) * TAU + (sr() - 0.5) * 0.5, rr = r * (0.78 + sr() * 0.34);
       out.push(Math.cos(a) * rr, Math.sin(a) * rr);
-      top.push(Math.cos(a + (rnd() - 0.5) * 0.3) * rr * ts + tx, Math.sin(a + (rnd() - 0.5) * 0.3) * rr * ts + ty);
+      top.push(Math.cos(a + (sr() - 0.5) * 0.3) * rr * ts + tx, Math.sin(a + (sr() - 0.5) * 0.3) * rr * ts + ty);
     }
     w.rocks.push({ x, y, r, out, top });
     i++;
@@ -166,6 +167,7 @@ function genWorld(level) {
     const y0 = clamp(Math.floor((rk.y - rk.r - ROCK_PAD) / ROCK_CELL), 0, w.gh - 1), y1 = clamp(Math.floor((rk.y + rk.r + ROCK_PAD) / ROCK_CELL), 0, w.gh - 1);
     for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) w.grid[gx + gy * w.gw].push(rk);
   });
+  genDeco(w, level);
   return w;
 }
 
@@ -175,6 +177,57 @@ function rocksAt(x, y) {
   return w.grid[gx + gy * w.gw];
 }
 /* push a circle entity out of rocks and keep it inside the world */
+/* biome ground features, crater variants and rubble. Own RNG so the seeded map layout above never shifts. */
+function genDeco(w, level) {
+  const r = mulberry32((level * 40503) ^ 0xdec0ed), W = w.W, H = w.H, kind = w.pal.deco;
+  w.scars = []; // lasting scorch, craters and footprints, stamped into the baked ground tiles
+  const dc = w.deco = { kind, drifts: [], ice: [], lanes: [], embers: [], tufts: [], resin: [] };
+  const clear = (x, y, pad) => { // keep objectives readable
+    for (const t of w.terminals) if (d2(x, y, t.x, t.y) < (pad + 120) ** 2) return false;
+    if (d2(x, y, w.extract.x, w.extract.y) < (pad + 170) ** 2) return false;
+    for (const n of w.nests) if (d2(x, y, n.x, n.y) < (pad + n.creepR * 0.8) ** 2) return false;
+    return true;
+  };
+  const chunk = (s) => { const pts = [], n = 4 + ((r() * 2) | 0), a0 = r() * TAU; for (let k = 0; k < n; k++) { const a = a0 + (k / n) * TAU, d = s * (0.65 + r() * 0.45); pts.push(Math.cos(a) * d, Math.sin(a) * d); } return pts; };
+  w.craters.forEach((c, i) => {
+    c.v = i % 4; c.sq = 0.85 + r() * 0.15; c.rub = [];
+    for (let k = (r() * 4) | 0; k > 0; k--) { const a = r() * TAU, s = 2.5 + r() * 3.5; c.rub.push({ x: c.x + Math.cos(a) * c.r * 1.12, y: c.y + Math.sin(a) * c.r * 1.12 * c.sq, s, pts: chunk(s) }); }
+  });
+  for (const rk of w.rocks) {
+    rk.seed = (r() * 1e9) | 0; rk.crack = r() < 0.5; rk.rub = [];
+    for (let k = 3 + ((r() * 3) | 0); k > 0; k--) { const a = r() * TAU, d = rk.r * (1 + r() * 0.4), s = 2.5 + r() * Math.min(5, rk.r * 0.1); rk.rub.push({ x: rk.x + Math.cos(a) * d, y: rk.y + Math.sin(a) * d, s, pts: chunk(s) }); }
+  }
+  if (kind === 'frost') {
+    const wa = 0.25; // drifts lie along the prevailing wind
+    for (let i = 0; i < 80; i++) { const x = r() * W, y = r() * H; dc.drifts.push({ x, y, rx: 50 + r() * 80, ry: 14 + r() * 18, a: wa + (r() - 0.5) * 0.35 }); }
+    for (let i = 0, t = 0; i < 16 && t < 200; t++) {
+      const x = 150 + r() * (W - 300), y = 150 + r() * (H - 300), R = 50 + r() * 75;
+      if (!clear(x, y, R)) continue;
+      const cracks = [];
+      for (let k = 0; k < 3 + ((r() * 3) | 0); k++) { let a = r() * TAU, d = 0; const pts = [x + (r() - 0.5) * R * 0.6, y + (r() - 0.5) * R * 0.6]; let px = pts[0], py = pts[1]; for (let j = 0; j < 4; j++) { a += (r() - 0.5) * 0.9; d = R * (0.12 + r() * 0.18); px += Math.cos(a) * d; py += Math.sin(a) * d; pts.push(px, py); } cracks.push(pts); }
+      dc.ice.push({ x, y, R, edge: blobRadii(r, 14, 0.72, 1.1), cracks }); i++;
+    }
+  } else if (kind === 'ash') {
+    for (let i = 0; i < 8; i++) {
+      let x = r() * W, y = r() * H, a = r() * TAU; const pts = [x, y], wd = 60 + r() * 30;
+      for (let k = 6 + ((r() * 5) | 0); k > 0; k--) { a += (r() - 0.5) * 0.8; const l = 70 + r() * 70; x += Math.cos(a) * l; y += Math.sin(a) * l; pts.push(x, y); }
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      for (let k = 0; k < pts.length; k += 2) { x0 = Math.min(x0, pts[k]); x1 = Math.max(x1, pts[k]); y0 = Math.min(y0, pts[k + 1]); y1 = Math.max(y1, pts[k + 1]); }
+      const blobs = [], seams = []; // irregular edges: overlapping lumps along the flow, plus cooling seams
+      for (let k = 0; k < pts.length - 2; k += 2) {
+        const l = Math.hypot(pts[k + 2] - pts[k], pts[k + 3] - pts[k + 1]), m = Math.ceil(l / 16), la = Math.atan2(pts[k + 3] - pts[k + 1], pts[k + 2] - pts[k]);
+        for (let j = 0; j < m; j++) { const f = j / m, o = (r() - 0.5) * wd * 0.35; blobs.push(lerp(pts[k], pts[k + 2], f) - Math.sin(la) * o, lerp(pts[k + 1], pts[k + 3], f) + Math.cos(la) * o, wd * (0.32 + r() * 0.24)); }
+        if (r() < 0.8) { const f = r(), o = (r() - 0.5) * wd * 0.5, sx = lerp(pts[k], pts[k + 2], f) - Math.sin(la) * o, sy = lerp(pts[k + 1], pts[k + 3], f) + Math.cos(la) * o, sa = la + Math.PI / 2 + (r() - 0.5) * 0.8, sl = wd * (0.2 + r() * 0.25); seams.push(sx - Math.cos(sa) * sl, sy - Math.sin(sa) * sl, sx + Math.cos(sa) * sl, sy + Math.sin(sa) * sl); }
+      }
+      dc.lanes.push({ pts, wd, blobs, seams, x: (x0 + x1) / 2, y: (y0 + y1) / 2, r: Math.max(x1 - x0, y1 - y0) / 2 + wd });
+      for (let k = 0; k < 22; k++) { const s = ((r() * (pts.length / 2 - 1)) | 0) * 2, f = r(), o = (r() - 0.5) * wd * 0.7; const ex = lerp(pts[s], pts[s + 2], f), ey = lerp(pts[s + 1], pts[s + 3], f), la = Math.atan2(pts[s + 3] - pts[s + 1], pts[s + 2] - pts[s]); dc.embers.push({ x: ex - Math.sin(la) * o, y: ey + Math.cos(la) * o, ph: r() * TAU }); }
+    }
+  } else {
+    for (let i = 0; i < 340; i++) dc.tufts.push({ x: r() * W, y: r() * H, n: 5 + ((r() * 5) | 0), s: 6 + r() * 9, a: -Math.PI / 2 + (r() - 0.5) * 0.8, c: r() });
+    for (let i = 0, t = 0; i < 28 && t < 200; t++) { const x = r() * W, y = r() * H, R = 7 + r() * 13; if (!clear(x, y, R)) continue; dc.resin.push({ x, y, R, edge: blobRadii(r, 10, 0.75, 1.1) }); i++; }
+  }
+}
+
 function pushOut(e, r, margin) { // margin: how far past the map edge this entity may go (the player may step out)
   const w = G.world;
   const list = rocksAt(e.x, e.y);

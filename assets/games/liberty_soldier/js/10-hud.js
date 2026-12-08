@@ -54,7 +54,7 @@ const ICON = {
   nuke: '<circle cx="12" cy="12" r="2.6"/><path d="M12 1.5a10.5 10.5 0 0 1 9.1 5.25L14.6 10.5A3 3 0 0 0 12 9zM2.9 6.75A10.5 10.5 0 0 1 12 1.5V9a3 3 0 0 0-2.6 1.5zM12 22.5a10.5 10.5 0 0 1-9.1-5.25l6.5-3.75A3 3 0 0 0 12 15z" transform="rotate(30 12 12)"/>',
   reinforce: '<path d="M3 16.5a8.5 8.5 0 0 1 17 0v2H3zM7 19.5h9v2.5H7z"/><path d="M18.2 1h2.2v3.2h3.1v2.2h-3.1v3.2h-2.2V6.4h-3.1V4.2h3.1z"/>',
 };
-const CAT = { pack: ['#3c8fd6', 'rgba(16,52,86,.85)'], strike: ['#c33a2c', 'rgba(120,24,18,.85)'], weapon: ['#3c8fd6', 'rgba(16,52,86,.85)'], defense: ['#5b9c3a', 'rgba(30,62,20,.85)'], supply: ['#b9a43c', 'rgba(70,62,18,.85)'], extract: ['#ffd23c', 'rgba(90,72,10,.85)'], bonus: ['#ff9a1e', 'rgba(110,45,0,.9)'] };
+const CAT = { pack: ['#4fb4f2', 'rgba(16,52,86,.85)'], strike: ['#f04a38', 'rgba(120,24,18,.85)'], weapon: ['#4fb4f2', 'rgba(16,52,86,.85)'], defense: ['#6ee05e', 'rgba(30,62,20,.85)'], supply: ['#f0c84a', 'rgba(70,62,18,.85)'], extract: ['#ffd23c', 'rgba(90,72,10,.85)'], bonus: ['#ff9a1e', 'rgba(110,45,0,.9)'] };
 function iconBox(id, cat, badge, cdFrac, cdSec) { // cdFrac: 0..1 of the cooldown left, drawn as a clockwise dark sweep
   const c = CAT[cat];
   return '<div class="ib" style="--c:' + c[0] + ';--cb:' + c[1] + '"><svg viewBox="0 0 24 24">' + ICON[id] + '</svg>' +
@@ -141,7 +141,9 @@ function updateHUD(dt) {
   // messages
   if (G.msgDirty) {
     G.msgDirty = false;
-    $('msg').innerHTML = (G.msgs || []).map(m => '<div style="color:' + m.color + '">' + m.text + '</div>').join('');
+    const box = $('msg'), live = G.msgs || [];
+    for (const el of [...box.children]) if (!el.classList.contains('out') && !live.includes(el._m)) { el.classList.add('out'); setTimeout(() => el.remove(), 320); }
+    for (const m of live) if (!m.el || !m.el.isConnected) { const el = document.createElement('div'); el.style.color = m.color; el.innerHTML = m.text; el._m = m; m.el = el; box.appendChild(el); }
   }
 
   // stratagem panel (top-left, throttled)
@@ -185,11 +187,13 @@ function updateHUD(dt) {
 }
 /* compass strip: heading follows your aim; diamonds for objectives with distances */
 const compassCv = $('compass'), cctx = compassCv.getContext('2d');
+HUD_DPR = 0; hudDpr(); // size the compass now that it exists
 const COMPASS_LBL = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 function wrapAng(a) { return ((a + Math.PI) % TAU + TAU) % TAU - Math.PI; }
 function drawCompass() {
-  const W = compassCv.width, H = compassCv.height, p = G.player, w = G.world, head = p.ang + Math.PI / 2, span = Math.PI / 2;
+  const W = 420, H = 46, p = G.player, w = G.world, head = p.ang + Math.PI / 2, span = Math.PI / 2;
   const px = rel => W / 2 + rel / span * (W / 2 - 12);
+  cctx.setTransform(HUD_DPR, 0, 0, HUD_DPR, 0, 0);
   cctx.clearRect(0, 0, W, H);
   cctx.textAlign = 'center'; cctx.font = '600 13px "Barlow Condensed", sans-serif';
   for (let d = 0; d < 360; d += 15) {
@@ -249,6 +253,9 @@ function bindLoadout() {
   box.innerHTML = loadoutHtml();
   $('playBtn').disabled = SAVE.loadout.length === 0;
   { const ss = document.querySelector('#ship .lo-samples'); if (ss) ss.innerHTML = '<i class="smp"></i>' + SAVE.samples.c + ' <i class="smp r"></i>' + SAVE.samples.r; } // keep the ship panel's sample count in step
+  { const bs = $('bfSlots'), bm = $('bfSamples'); // the sticky deploy bar mirrors your picks and samples
+    if (bs) bs.innerHTML = SAVE.loadout.map(id => { const c = CALLIN_BY_ID[id]; return c ? iconBox(c.icon, c.cat) : ''; }).join('') || '<small>No stratagems picked</small>';
+    if (bm) bm.innerHTML = '<i class="smp"></i>' + SAVE.samples.c + ' <i class="smp r"></i>' + SAVE.samples.r; }
   box.onmouseover = e => { // tooltip: name, code, what it does, cooldown
     const b = e.target.closest('.lo-card'), tip = $('lo-tip'); if (!b) { tip.classList.add('hidden'); return; }
     const c = CALLIN_BY_ID[b.dataset.id];
@@ -299,11 +306,12 @@ function showStart() {
       '</div>' +
     '</div>' +
     '<div id="loadout"></div>' +
-    '<div id="ship"></div>' +
-    '<button class="deploy" id="playBtn"><span class="fill"></span><b>HOLD TO DEPLOY</b></button>' +
-    controlsHtml() +
-    '<button class="restart" id="restartBtn">Restart campaign</button>'
+    '<details class="fold" id="shipFold"' + (G.shipOpen ? ' open' : '') + '><summary>SHIP MODULES <b id="shipCount"></b></summary><div id="ship"></div></details>' +
+    '<details class="fold"><summary>CONTROLS</summary>' + controlsHtml() + '</details>' +
+    '<button class="restart" id="restartBtn">Restart campaign</button>' +
+    '<div class="brief-foot"><div class="bf-slots" id="bfSlots"></div><span class="lo-samples" id="bfSamples"></span><button class="deploy" id="playBtn"><span class="fill"></span><b>HOLD TO DEPLOY</b></button></div>'
   , 'wide', 'war-bg');
+  $('shipFold').ontoggle = e => { G.shipOpen = e.currentTarget.open; };
   bindLoadout();
   bindShip();
   bindSetup();
@@ -329,6 +337,7 @@ function orderHtml() {
 function bindShip() {
   const box = $('ship'); if (!box) return;
   const tiers = SHIP_MODULES.reduce((n, m) => n + moduleLvl(m.id), 0), all = SHIP_MODULES.length * 3;
+  { const sc = $('shipCount'); if (sc) sc.textContent = tiers + '/' + all + (SHIP_MODULES.some(m => moduleLvl(m.id) < 3 && SAVE.samples.c >= SHIP_TIER_COST[moduleLvl(m.id)].c && SAVE.samples.r >= SHIP_TIER_COST[moduleLvl(m.id)].r) ? ' · upgrade available' : ''); }
   box.innerHTML = '<div class="lo-head"><h3>Ship modules <small>' + tiers + '/' + all + '</small></h3><span class="lo-samples"><i class="smp"></i>' + SAVE.samples.c + ' <i class="smp r"></i>' + SAVE.samples.r + '</span></div><div class="ship-grid">' +
     SHIP_MODULES.map(m => {
       const L = moduleLvl(m.id), max = L >= 3, cost = SHIP_TIER_COST[L], afford = !max && SAVE.samples.c >= cost.c && SAVE.samples.r >= cost.r;
@@ -371,18 +380,37 @@ function startPlanet() {
   tg.globalAlpha = 0.8; tg.strokeStyle = 'rgb(' + pal.crack + ')'; tg.lineWidth = 1.2;
   for (let i = 0; i < 12; i++) { let x = r() * 512, y = r() * 240; tg.beginPath(); tg.moveTo(x, y); for (let k = 0; k < 5; k++) { x += (r() - 0.5) * 40; y += (r() - 0.5) * 20; tg.lineTo(x, y); } tg.stroke(); }
   tg.globalAlpha = 1;
+  const tex2 = makeCanvas(1024, 240), t2 = tex2.getContext('2d'); t2.drawImage(tex, 0, 0); t2.drawImage(tex, 512, 0); // two copies so a strip never wraps
+  const dpr = Math.min(2, window.devicePixelRatio || 1); cv2.width = cv2.height = Math.round(240 * dpr);
+  const stars = []; for (let i = 0; i < 70; i++) stars.push([r() * 240, r() * 240, 0.4 + r() * 1.1, r() * TAU]);
+  const N = 72;
   const loop = now => {
     if (!cv2.isConnected) return;
-    const R = 100, cx = 120, cy = 120;
-    g.clearRect(0, 0, 240, 240);
-    const glow = g.createRadialGradient(cx, cy, R * 0.9, cx, cy, R * 1.18); glow.addColorStop(0, 'rgba(' + pal.haze + ',.35)'); glow.addColorStop(1, 'rgba(' + pal.haze + ',0)');
+    const R = 92, cx = 120, cy = 116, t = now / 1000;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, 240, 240);
+    for (const s of stars) { g.globalAlpha = 0.35 + 0.35 * Math.sin(t * 1.5 + s[3]); g.fillStyle = '#dfe8ff'; g.fillRect(s[0], s[1], s[2], s[2]); }
+    g.globalAlpha = 1;
+    const glow = g.createRadialGradient(cx, cy, R * 0.9, cx, cy, R * 1.22); glow.addColorStop(0, 'rgba(' + pal.haze + ',.32)'); glow.addColorStop(1, 'rgba(' + pal.haze + ',0)');
     g.fillStyle = glow; g.fillRect(0, 0, 240, 240);
+    const orbit = (front) => { g.save(); g.translate(cx, cy); g.rotate(-0.28); g.setLineDash([3, 5]); g.strokeStyle = 'rgba(200,220,255,' + (front ? 0.45 : 0.18) + ')'; g.lineWidth = 1; g.beginPath(); g.ellipse(0, 0, R * 1.24, R * 0.3, 0, front ? 0 : Math.PI, front ? Math.PI : TAU); g.stroke(); g.setLineDash([]); g.restore(); };
+    const sa = t * 0.35, shipFront = Math.sin(sa) > 0, ship = () => { const ex = Math.cos(sa) * R * 1.24, ey = Math.sin(sa) * R * 0.3, c = Math.cos(-0.28), s = Math.sin(-0.28); g.fillStyle = '#ffd23c'; g.beginPath(); g.arc(cx + ex * c - ey * s, cy + ex * s + ey * c, 2.2, 0, TAU); g.fill(); };
+    orbit(false); if (!shipFront) ship();
     g.save(); g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.clip();
-    const off = (now * 0.012) % 512; g.drawImage(tex, -off, cy - R, 512, R * 2); g.drawImage(tex, 512 - off, cy - R, 512, R * 2);
-    const sh = g.createRadialGradient(cx - 45, cy - 35, R * 0.2, cx - 10, cy, R * 1.25); sh.addColorStop(0, 'rgba(255,255,255,.12)'); sh.addColorStop(0.55, 'rgba(0,0,10,0)'); sh.addColorStop(1, 'rgba(0,0,10,.88)');
+    const off = (now * 0.012) % 512, sw = (2 * R) / N;
+    for (let k = 0; k < N; k++) { // each vertical strip samples the texture at its longitude: the surface bends round the sphere
+      const x0 = -R + k * sw, l0 = Math.asin(clamp(x0 / R, -1, 1)), l1 = Math.asin(clamp((x0 + sw) / R, -1, 1));
+      const u0 = off + (l0 / Math.PI + 0.5) * 256, u1 = off + (l1 / Math.PI + 0.5) * 256;
+      g.drawImage(tex2, u0, 0, Math.max(0.5, u1 - u0), 240, cx + x0, cy - R, sw + 0.6, R * 2);
+    }
+    const sh = g.createRadialGradient(cx - 42, cy - 34, R * 0.15, cx - 10, cy, R * 1.22); sh.addColorStop(0, 'rgba(255,255,255,.16)'); sh.addColorStop(0.5, 'rgba(0,0,10,0)'); sh.addColorStop(1, 'rgba(0,0,10,.9)');
     g.fillStyle = sh; g.fillRect(0, 0, 240, 240);
+    const dz = 0.5 + 0.5 * Math.sin(t * 5); // drop zone
+    g.strokeStyle = 'rgba(255,210,60,' + (0.5 + 0.5 * dz) + ')'; g.lineWidth = 1.5; const zx = cx - 22, zy = cy - 14;
+    g.beginPath(); g.arc(zx, zy, 6 + dz * 2, 0, TAU); g.stroke(); g.beginPath(); g.moveTo(zx - 12, zy); g.lineTo(zx - 5, zy); g.moveTo(zx + 5, zy); g.lineTo(zx + 12, zy); g.moveTo(zx, zy - 12); g.lineTo(zx, zy - 5); g.moveTo(zx, zy + 5); g.lineTo(zx, zy + 12); g.stroke();
     g.restore();
-    g.strokeStyle = 'rgba(255,255,255,.15)'; g.lineWidth = 1.5; g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.stroke();
+    g.save(); g.shadowColor = 'rgba(' + pal.haze + ',.9)'; g.shadowBlur = 12; g.strokeStyle = 'rgba(' + pal.haze + ',.55)'; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, R, Math.PI * 0.55, Math.PI * 1.6); g.stroke(); g.restore(); // lit atmosphere rim
+    g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = 1; g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.stroke();
+    orbit(true); if (shipFront) ship();
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
@@ -410,6 +438,8 @@ let WP_DEMO = 0;
 function startWeaponDemo(cv, id) {
   const g = cv.getContext('2d'), d = WEAPONS[id], W = cv.width, H = cv.height, my = H / 2, tgt = [[W * 0.62, my - 14], [W * 0.78, my + 12], [W * 0.92, my - 4]];
   const shots = [], fx = []; let fireT = 0.3, last = 0; const run = ++WP_DEMO;
+  const bugs = tgt.map((p, i) => ({ x: p[0], y: p[1], hx: p[0], r: 10, ang: Math.PI, type: ['skitter', 'spitter', 'hunter'][i], emerge: 0, flash: 0, burn: 0, slow: 0, leg: i, state: 0, kx: 0 }));
+  const hitBug = (x, y, burn) => { const b = bugs.find(q => Math.abs(q.x - x) < 14 && Math.abs(q.y - y) < 12); if (b) { b.flash = 0.07; b.kx = Math.min(10, b.kx + (d.blast ? 9 : 3)); if (burn) b.burn = 0.8; } };
   const loop = now => {
     if (!cv.isConnected || run !== WP_DEMO) return;
     const dt = Math.min(0.05, last ? (now - last) / 1000 : 0); last = now;
@@ -422,14 +452,15 @@ function startWeaponDemo(cv, id) {
     }
     g.clearRect(0, 0, W, H);
     g.fillStyle = 'rgba(255,255,255,.04)'; g.fillRect(0, my - 1, W, 2);
-    for (const [tx, ty] of tgt) { g.fillStyle = '#b8622c'; g.beginPath(); g.ellipse(tx, ty, 9, 7, 0, 0, TAU); g.fill(); g.fillStyle = '#6e3c12'; g.beginPath(); g.arc(tx - 7, ty, 4, 0, TAU); g.fill(); }
+    for (const b of bugs) { b.flash -= dt; b.burn -= dt; b.kx *= Math.pow(0.02, dt); b.leg += dt * 0.35; b.x = b.hx + b.kx; }
+    withCtx(g, () => { for (const b of bugs) drawAlien(b); });
     g.globalCompositeOperation = 'lighter';
     for (let i = shots.length - 1; i >= 0; i--) {
       const s = shots[i]; s.x += s.vx * s.sp * dt; s.y += s.vy * s.sp * dt;
       const hit = tgt.find(([tx, ty]) => Math.abs(s.x - tx) < 9 && Math.abs(s.y - ty) < 8);
       if ((hit && !d.pierce) || s.x > Math.min(W, s.maxX) || s.y < 0 || s.y > H) {
-        if (d.blast) fx.push({ boom: true, x: s.x, y: s.y, t: 0.35 });
-        else if (hit && (s.inc || s.flame)) fx.push({ burn: true, x: hit[0], y: hit[1], t: 0.8 });
+        if (d.blast) { fx.push({ boom: true, x: s.x, y: s.y, t: 0.35 }); for (const b of bugs) if (Math.abs(b.x - s.x) < 40) hitBug(b.x, b.y); }
+        else if (hit) { hitBug(hit[0], hit[1], s.inc || s.flame); if (s.inc || s.flame) fx.push({ burn: true, x: hit[0], y: hit[1], t: 0.8 }); }
         shots.splice(i, 1); continue;
       }
       if (s.flame) { g.fillStyle = 'rgba(255,' + (120 + Math.random() * 80 | 0) + ',40,.5)'; g.beginPath(); g.arc(s.x, s.y, 3 + s.x / W * 9, 0, TAU); g.fill(); }
@@ -443,6 +474,7 @@ function startWeaponDemo(cv, id) {
       else if (f.arc) {
         g.strokeStyle = 'rgba(160,225,255,' + f.t * 6 + ')'; g.lineWidth = 2; g.beginPath(); g.moveTo(10, my);
         for (const [tx, ty] of tgt) { for (let k = 1; k < 5; k++) g.lineTo(tx - (5 - k) * 14 + (Math.random() - 0.5) * 6, ty + (Math.random() - 0.5) * 14); g.lineTo(tx, ty); }
+        if (f.t > 0.13) for (const b of bugs) hitBug(b.x, b.y);
         g.stroke();
       }
     }

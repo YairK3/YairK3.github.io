@@ -1,5 +1,7 @@
 /* ===================== render: canvas, world drawing, minimap ===================== */
-const cv = $('cv'), ctx = cv.getContext('2d');
+const cv = $('cv');
+let ctx = cv.getContext('2d'); // swapped briefly by withCtx() so the game's art can draw into menu canvases
+function withCtx(g, fn) { const o = ctx; ctx = g; try { fn(); } finally { ctx = o; } }
 let VW = 1, VH = 1, DPR = 1, SCALE = 1, BASE_SCALE = 1, QUALITY = 1, vignette = null, hurtVig = null;
 function resize() {
   VW = Math.max(1, innerWidth); VH = Math.max(1, innerHeight);
@@ -14,6 +16,7 @@ function resize() {
   hurtVig = ctx.createRadialGradient(VW / 2, VH / 2, Math.hypot(VW, VH) * 0.5 * 0.55, VW / 2, VH / 2, Math.hypot(VW, VH) * 0.5);
   hurtVig.addColorStop(0, 'rgba(200,0,0,0)'); hurtVig.addColorStop(1, 'rgba(200,0,0,1)');
   fxResize();
+  hudDpr();
 }
 addEventListener('resize', resize);
 /* zoom: pulls out while sprinting, extracting or aiming a stratagem */
@@ -30,12 +33,19 @@ function updateZoom(dt) {
 }
 
 /* minimap */
-const mini = $('mini'), mctx = mini.getContext('2d');
-let miniBase = null, miniT = 0;
+const mini = $('mini'), mctx = mini.getContext('2d'), MINI_S = 150;
+let miniBase = null, miniT = 0, HUD_DPR = 1;
+function hudDpr() { // the compass and minimap canvases are drawn at device resolution so text and dots stay sharp
+  const d = Math.min(2, window.devicePixelRatio || 1);
+  if (d === HUD_DPR && mini.width === Math.round(MINI_S * d)) return;
+  HUD_DPR = d; mini.width = mini.height = Math.round(MINI_S * d);
+  try { compassCv.width = Math.round(420 * d); compassCv.height = Math.round(46 * d); } catch (e) { /* compass not created yet */ }
+  if (miniBase && G.world) buildMinimapBase();
+}
 function buildMinimapBase() {
-  const w = G.world, S = mini.width;
-  miniBase = document.createElement('canvas'); miniBase.width = miniBase.height = S;
-  const g = miniBase.getContext('2d'), k = S / w.W;
+  const w = G.world, S = MINI_S;
+  miniBase = document.createElement('canvas'); miniBase.width = miniBase.height = Math.round(S * HUD_DPR);
+  const g = miniBase.getContext('2d'), k = S / w.W; g.scale(HUD_DPR, HUD_DPR);
   g.fillStyle = w.pal.ground; g.fillRect(0, 0, S, S); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, 0, S, S);
   g.fillStyle = 'rgba(160,80,34,.25)';
   for (const h of w.haze) if (h.warm) { g.beginPath(); g.arc(h.x * k, h.y * k, h.r * k * 0.6, 0, TAU); g.fill(); }
@@ -47,8 +57,9 @@ function buildMinimapBase() {
   for (const r of w.rocks) { g.beginPath(); g.arc(r.x * k, r.y * k, Math.max(1, r.r * k), 0, TAU); g.fill(); }
 }
 function drawMinimap() {
-  const w = G.world, S = mini.width, k = S / w.W, p = G.player;
-  mctx.drawImage(miniBase, 0, 0);
+  const w = G.world, S = MINI_S, k = S / w.W, p = G.player;
+  mctx.setTransform(HUD_DPR, 0, 0, HUD_DPR, 0, 0);
+  mctx.drawImage(miniBase, 0, 0, S, S);
   mctx.fillStyle = 'rgba(255,70,50,.85)';
   for (const a of G.aliens) if (a.aggro || d2(a.x, a.y, p.x, p.y) < 700 * 700) mctx.fillRect(a.x * k - 1, a.y * k - 1, 2, 2);
   for (const n of w.nests) {

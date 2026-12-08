@@ -166,6 +166,14 @@ function renderLighting(w, sx, sy, vis, dt) {
     for (const s of n.stalks) { const pu = 0.6 + 0.4 * Math.sin(t * 3 + s.ph); L(s.x, s.y - 14, 90, '170,255,80', 0.5 * pu); E(s.x, s.y - 14, 14, '190,255,100', pu); }
     if (w.pal.creep) for (const s of n.spores) E(n.x + s.x + Math.sin(t * 0.6 + s.ph) * 8, n.y + s.y + Math.cos(t * 0.5 + s.ph) * 6, 16, '120,255,235', 0.7);
   }
+  if (w.deco && w.deco.kind === 'ash') {
+    for (const e of w.deco.embers) E(e.x, e.y, 7, '255,120,40', 0.45 + 0.3 * Math.sin(t * 3 + e.ph));
+    for (const rk of w.rocks) if (rk.det && vis(rk.x, rk.y, rk.r)) { L(rk.x - rk.r * 0.1, rk.y - rk.r * 0.15, rk.r * 1.3, '255,110,40', 0.18); E(rk.x - rk.r * 0.1, rk.y - rk.r * 0.15, rk.r * 0.45, '255,110,40', 0.3); }
+  }
+  if (w.scars) for (let i = w.scars.length - 1; i >= 0; i--) { // fresh craters glow as they cool
+    const s = w.scars[i]; if (s.t0 == null) continue; const age = t - s.t0; if (age > 2.5 || age < 0) break;
+    if (s.k === 4) { const f = 1 - age / 2.5; L(s.x, s.y, s.r * 1.8, '255,110,30', 0.4 * f); E(s.x, s.y, s.r * 0.7, '255,120,40', 0.55 * f * f); }
+  }
   for (const pl of w.pools) { L(pl.x, pl.y, pl.r * 3.2, w.pal.pool[3], 0.45); E(pl.x, pl.y, pl.r * 1.3, w.pal.pool[3], 0.5); }
   for (const m of w.maws) { L(m.x, m.y, m.r * 3, '255,50,80', 0.3); E(m.x, m.y, m.r * 0.9, '255,60,90', 0.4); }
   // objectives

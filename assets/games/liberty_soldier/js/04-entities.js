@@ -36,7 +36,9 @@ function part(x, y, vx, vy, life, size, color, drag, grow) {
 const DECALS = [];
 for (let i = 0; i < 400; i++) DECALS.push({ on: false, x: 0, y: 0, r: 0, color: '', rot: 0, kind: 0 });
 let decalIdx = 0;
+const SCAR_DUMMY = { on: false, x: 0, y: 0, r: 0, rot: 0 };
 function decal(x, y, r, color, kind) {
+  if ((kind === 2 || kind === 4) && G.world && G.world.scars) { addScar({ x, y, r, k: kind, rot: Math.random() * TAU, t0: G.t }); return SCAR_DUMMY; } // lasting, baked into the ground tiles
   const d = DECALS[decalIdx]; decalIdx = (decalIdx + 1) % DECALS.length;
   d.on = true; d.x = x; d.y = y; d.r = r; d.color = color; d.kind = kind || 0; d.rot = Math.random() * TAU; d.t0 = G.t;
   return d;
@@ -251,6 +253,14 @@ function respawn() {
   if (hasBooster('packed')) { p.weapons[0].mags = p.weapons[0].def.maxMags; p.stims = Math.max(p.stims, maxStims()); p.nades = Math.max(p.nades, maxNades()); }
 }
 
+function footprint(p) { // boot prints every 26 units walked, stamped into the ground for good
+  if (p.fpX == null || d2(p.x, p.y, p.fpX, p.fpY) > 80 * 80) { p.fpX = p.x; p.fpY = p.y; return; }
+  const dx = p.x - p.fpX, dy = p.y - p.fpY;
+  if (dx * dx + dy * dy < 26 * 26) return;
+  const a = Math.atan2(dy, dx), sd = (p.fpS = -(p.fpS || 1)) * 3.5, frost = G.world.pal.deco === 'frost';
+  addScar({ x: p.x - Math.sin(a) * sd, y: p.y + Math.cos(a) * sd, r: 5, k: 5, rot: a, t0: G.t, c: frost ? 'rgba(62,78,104,.5)' : 'rgba(26,16,8,.32)' });
+  p.fpX = p.x; p.fpY = p.y;
+}
 function updatePlayer(dt) {
   const p = G.player;
   if (p.dead) {
@@ -324,6 +334,7 @@ function updatePlayer(dt) {
   p.vx = lerp(p.vx, mx * sp, k); p.vy = lerp(p.vy, my * sp, k);
   p.x += p.vx * dt; p.y += p.vy * dt;
   pushOut(p, p.r, 380);
+  footprint(p);
   p.walk += Math.hypot(p.vx, p.vy) * dt * 0.06;
 
   // weapon

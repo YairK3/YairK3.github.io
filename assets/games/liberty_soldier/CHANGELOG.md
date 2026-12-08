@@ -1,6 +1,11 @@
 # Changelog
 
 ## 2026-12-14
+- Terrain: scorch marks, blast craters and your footprints now stay on the ground for the whole mission, and fresh craters glow as they cool.
+- Terrain: each planet has its own ground: snow drifts and ice sheets on frost worlds, dark basalt flows with glowing embers on ash worlds, dry grass and amber resin on hive worlds. Frost nests sit in dark churned earth.
+- Terrain: rocks have more varied shapes, rubble around their base and planet details (snow caps, sandstone layers, glowing fissures in darker basalt). Craters come in 4 shapes with rubble on the rim.
+- HUD: the compass and minimap are sharp on high-resolution screens and the minimap has a targeting frame. Messages sit on a dark plate and fade out instead of flickering, banners get hazard stripes, and the HUD panels share one style. Stratagem icon colours match their beams.
+- Menus: the deploy button and your stratagem picks stay at the bottom of the briefing while you scroll; ship modules and controls fold away. The planet is a proper sphere with stars, an orbit and a drop-zone marker, and weapon previews shoot at real bugs.
 - Faster: the ground is now drawn once into cached tiles instead of being redrawn every frame (about 5× less ground drawing work).
 - Graphics: jet strikes now drop their bombs as the jet passes overhead, and every incoming strike shows a falling streak and a growing shadow just before it hits. Meteors glow as they fall.
 - Graphics: explosions throw a dust ring across the ground and hot debris; napalm and other fires leave rising smoke columns; smoke fades in softly.
