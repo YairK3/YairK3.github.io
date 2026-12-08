@@ -26,40 +26,40 @@ function arrowsHtml(code, typed, dim) {
   }
   return s;
 }
-const ICON = {
-  jump: '<path d="M8 3h8v14H8zM5 5h3v10H5zM16 5h3v10h-3z"/><path d="M7 18h3l-1.5 5zM14 18h3l-1.5 5z"/>',
-  dog: '<circle cx="12" cy="12" r="4.5"/><path d="M2 10h6v1.6H2zM16 10h6v1.6h-6zM11 2h2v5h-2zM5 4l2 2-1 1-2-2zM19 4l-2 2 1 1 2-2z"/><path d="M11 16h2v6h-2z"/>',
-  supplypack: '<path d="M6 4h12v18H6z" fill-opacity=".9"/><path d="M10.5 8h3v3h3v3h-3v3h-3v-3h-3v-3h3z" fill="#14171c"/>',
-  shieldpack: '<path d="M12 1.5 21 5v6c0 6-4 10-9 11.5C7 21 3 17 3 11V5z"/>',
-  gas: '<path d="M7 9a4 4 0 0 1 7.5-2A3.5 3.5 0 0 1 20 10a3.5 3.5 0 0 1-1 6.8H5.5A3.8 3.8 0 0 1 7 9z"/><path d="M6 19h3v3H6zM11 19.5h2.5V22H11zM15.5 19h3v3h-3z"/>',
-  arc: '<path d="M13.5 1 5 13h5.5L8 23l11-13.5h-6L16 1z"/>',
-  strafe: '<path d="M12 1.5 14 8.5 22.5 12.5V15L14 13 13.5 18.5 16.5 20.8V22.5L12 21.3 7.5 22.5V20.8L10.5 18.5 10 13 1.5 15V12.5L10 8.5Z"/>',
-  cluster: '<circle cx="7" cy="7" r="3"/><circle cx="16.5" cy="5.5" r="2.6"/><circle cx="12" cy="13.5" r="3.2"/><circle cx="19" cy="15" r="2.4"/><circle cx="5.5" cy="17.5" r="2.4"/><circle cx="13" cy="21" r="1.8"/>',
-  barrage: '<path d="M5 1h3v9.5L6.5 13 5 10.5zM10.5 1h3v12.5L12 16l-1.5-2.5zM16 1h3v9.5L17.5 13 16 10.5zM2 18.5h20V22H2z"/>',
-  rsentry: '<path d="M5 20h14v2.5H5zM8 15h8v5H8zM8.5 8h7v7h-7zM15.5 8h5l2 1.6-2 1.6h-5zM15.5 12.2h5l2 1.6-2 1.6h-5zM10.5 5h3v3h-3z"/>',
-  sentry: '<path d="M5 20h14v2.5H5zM8 15h8v5H8zM8.5 8h7v7h-7zM15.5 9h7v2h-7zM15.5 12h7v1.6h-7zM10.5 5h3v3h-3z"/>',
-  mg: '<path d="M1.5 8.5h15V12h-15zM16.5 9.2h6v2h-6zM4.5 12h4l-1 6.5h-3.5zM10.5 12h3.5v3.5h-3.5zM6 6.5h6v2H6z"/>',
-  rocket: '<path d="M20.5 2 22 3.5 21 8l-9.5 9.5-5-5L16 3zM6 13.5l4.5 4.5-2 2-1.5-.5-3 3-1-1 3-3-.5-1.5zM3 13l4-1-2 3zM11 21l1-4-3 2z"/>',
-  supply: '<path fill-rule="evenodd" d="M2.5 5.5h19v16h-19zM4.8 7.8v11.4h14.4V7.8z"/><path d="M10.4 9h3.2v3.2h3.2v3.2h-3.2v3.2h-3.2v-3.2H7.2v-3.2h3.2z"/>',
-  extract: '<path d="M12 1.5 20.5 10H15v4.5H9V10H3.5zM3.5 17h17v2.2h-17zM3.5 20.6h17v1.9h-17z"/>',
-  precision: '<path d="M10.5 1h3v13h-3z"/><circle cx="12" cy="18.5" r="4.5" fill="none" stroke="#f1f3f5" stroke-width="2"/><circle cx="12" cy="18.5" r="1.6"/>',
-  napalm: '<path d="M12 1.5c3 4.5 7.5 7.5 7.5 13a7.5 7.5 0 0 1-15 0c0-3 1.5-5 3-6.5 0 2.5 1 4 2.5 4.5C9.5 9 10.5 5 12 1.5z"/>',
-  heavy: '<path d="M9 1h6v3.5l2 2V18a5 5 0 0 1-10 0V6.5l2-2zM6 3h12v1.6H6z"/><path d="M8.5 22.5h7v1h-7z"/>',
-  laser: '<path d="M14 1h3l-5 13h-2zM12 14.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9z"/><path d="M3 17.5l4-1v2zM21 17.5l-4-1v2z"/>',
-  stun: '<path d="M13.5 1 5 13.5h6L9.5 23 19 9.5h-6z"/>',
-  mortar: '<path d="M4 20h16v2.5H4zM7 15h10v5H7zM10 4l4.5 1.5-2.5 10h-3.5z"/><circle cx="16" cy="3" r="2"/>',
-  mines: '<circle cx="12" cy="13" r="6.5"/><path d="M11 2.5h2V6h-2zM3.5 8.5l1.4-1.4 2.5 2.5L6 11zM20.5 8.5l-1.4-1.4-2.5 2.5L18 11zM5 21h14v1.8H5z"/>',
-  shield: '<path fill-rule="evenodd" d="M2 20a10 10 0 0 1 20 0zM5 18.2a7 7 0 0 1 14 0z"/><path d="M2 20.5h20V23H2z"/>',
-  flame: '<path d="M1.5 9.5h11V13h-11zM12.5 10h3v2.5h-3zM4 13h3.5l-1 5H4z"/><path d="M16 11.2c3-4 6-2 6.5-.5-1.5-.5-2.5.3-2.5 1.5 1.5 0 2.5 1.5 2 3-1-1.5-3-1.5-6-4z"/><circle cx="5" cy="7" r="2.5"/>',
-  rail: '<path d="M1 10h17v3H1zM18 10.8h5v1.4h-5zM4 13h3.5l-1 5H4zM6 8h8v2H6z"/>',
-  gl: '<path d="M2 9h11v5H2zM13 10h6v3h-6zM4 14h3.5l-1 5H4z"/><circle cx="21" cy="11.5" r="2.4"/>',
-  nuke: '<circle cx="12" cy="12" r="2.6"/><path d="M12 1.5a10.5 10.5 0 0 1 9.1 5.25L14.6 10.5A3 3 0 0 0 12 9zM2.9 6.75A10.5 10.5 0 0 1 12 1.5V9a3 3 0 0 0-2.6 1.5zM12 22.5a10.5 10.5 0 0 1-9.1-5.25l6.5-3.75A3 3 0 0 0 12 15z" transform="rotate(30 12 12)"/>',
-  reinforce: '<path d="M3 16.5a8.5 8.5 0 0 1 17 0v2H3zM7 19.5h9v2.5H7z"/><path d="M18.2 1h2.2v3.2h3.1v2.2h-3.1v3.2h-2.2V6.4h-3.1V4.2h3.1z"/>',
+const ICON = { // 48×48, flat two-tone: shapes fill with the category colour, class h = cream highlight; inside .ib a dark stroke under each shape cuts the gaps
+  strafe: '<g transform="rotate(45 24 24) translate(24 24) scale(.98) translate(-24 -24)"><path d="M24 3l5 9v10l14 8v5l-14-3-1 7 6 4v4l-10-2-10 2v-4l6-4-1-7-14 3v-5l14-8V12z"/><path class="h" d="M24 9l2.6 5v5h-5.2v-5zM31 26l10 6v2l-10-3zM17 26l-10 6v2l10-3z"/></g><path class="h" d="M3 37l6-6 3 3-6 6zM10 44l6-6 3 3-6 6z"/>',
+  precision: '<g transform="translate(-2 3) translate(24 24) scale(.9) translate(-24 -24)"><path class="h" fill-rule="evenodd" d="M15 25a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 5.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z"/><g transform="rotate(40 24 24)"><path d="M19.5 1h9v23l-4.5 10-4.5-10z"/><path d="M15.5 1h4v9zM28.5 1h4l-4 9z"/><path class="h" d="M19.5 17h9v4h-9z"/></g></g>',
+  cluster: '<g transform="rotate(-45 24 24)"><path d="M17 4h14l3 6v12l-10 7-10-7V10z"/><path class="h" d="M17 10h14v4H17z"/></g><path class="h" d="M27 25l5 5-5 5-5-5zM38 23l4 4-4 4-4-4zM36 35l5 5-5 5-5-5zM24 38l4 4-4 4-4-4z"/><path d="M42 33l3 3-3 3-3-3zM31 40l2.5 2.5-2.5 2.5-2.5-2.5z"/>',
+  napalm: '<path d="M24 2l6 10 5-4 5 13-1 11-5 8H14l-5-8-1-11 6-8 4 6z"/><path class="h" d="M24 17l6 9 1 7-4 5h-6l-4-5 1-7 3 3z"/><path d="M4 42h40v4H4z"/>',
+  heavy: '<g transform="translate(1 2) translate(24 24) scale(.88) translate(-24 -24)"><g transform="rotate(-30 24 24)"><path d="M18 1h12v8h-12zM12 3h6v6zM30 3h6l-6 6z"/><path d="M16 10h16l3 6v14l-11 14-11-14V16z"/><path class="h" d="M13 30h22l-11 14zM13 19h22v4H13z"/></g></g>',
+  barrage: '<g transform="translate(11 21) rotate(25) scale(1.25)"><path d="M-3-10h6v13l-3 6-3-6z"/><path class="h" d="M-3 2h6l-3 7z"/></g><g transform="translate(24 16) rotate(25) scale(1.25)"><path d="M-3-10h6v13l-3 6-3-6z"/><path class="h" d="M-3 2h6l-3 7z"/></g><g transform="translate(37 21) rotate(25) scale(1.25)"><path d="M-3-10h6v13l-3 6-3-6z"/><path class="h" d="M-3 2h6l-3 7z"/></g><path d="M3 42l6-4 5 2 6-5 6 4 6-4 5 3 7-2v10H3z"/>',
+  laser: '<g transform="rotate(-45 35 13)"><path d="M31 9h8v8h-8zM23 11h7v4h-7zM40 11h7v4h-7z"/></g><path class="h" d="M32 15l4 3-19 22-4-3z"/><path d="M13 27l3 7 7-1-5 5 3 7-7-4-6 4 2-7-6-4 7-1z"/>',
+  gas: '<path d="M10 31a8 8 0 0 1 4-14 11 11 0 0 1 20-4 9 9 0 0 1 9 15 6 6 0 0 1-4 5H13z"/><g transform="rotate(35 14 36)"><path class="h" d="M9 30h10v15H9zM11 26h6v4h-6z"/><path d="M9 35h10v3H9z"/></g><path class="h" d="M30 37l4 3-3 4-4-3zM38 37l3 2-2 3-3-2z"/>',
+  stun: '<path d="M3 3h13v5H8v8H3zM45 3H32v5h8v8h5zM3 45h13v-5H8v-8H3zM45 45H32v-5h8v-8h5z"/><path class="h" d="M28 5L14 27h9l-4 17 16-24h-9l5-15z"/>',
+  sentry: '<path d="M8 45l7-9h18l7 9z"/><path d="M20 28h8v9h-8z"/><g transform="rotate(-28 22 23)"><path d="M10 15h20l3 4v11H10z"/><path class="h" d="M33 17h13v3.5H33zM33 24h13v3.5H33z"/><path class="h" d="M13 18h8v4h-8z"/></g>',
+  mortar: '<path d="M5 45l5-7h28l5 7z"/><path d="M13 38l6-10h4l-5 10zM35 38l-6-10h-4l5 10z"/><g transform="rotate(32 24 26)"><path d="M19 10h10v22h-10z"/><path d="M17 6h14v5H17z"/></g><g transform="translate(40 8) rotate(40)"><path class="h" d="M-3-5h6v6l-3 5-3-5z"/></g><path class="h" d="M30 13l3-3 2 2-3 3zM35 10l2-2 2 2-2 2z"/>',
+  rsentry: '<path d="M8 45l7-9h18l7 9z"/><path d="M20 28h8v9h-8z"/><g transform="rotate(-28 22 23)"><path d="M8 13h24v18H8z"/><path class="h" d="M32 15h7l5 3.5-5 3.5h-7zM32 23h7l5 3.5-5 3.5h-7z"/><path class="h" d="M11 16h9v4h-9z"/></g>',
+  mines: '<g transform="translate(24 25) scale(1.22) translate(-29 -30)"><path d="M19 22l10-4 10 4 4 9-4 9-10 4-10-4-4-9z"/><path class="h" d="M24 26l5-2 5 2 2 5-2 5-5 2-5-2-2-5z"/><path d="M27.5 11h3v6h-3zM16 13l2.4-2 4 5.5-2.4 2zM42 13l-2.4-2-4 5.5 2.4 2z"/></g>',
+  shield: '<path fill-rule="evenodd" d="M3 38a21 21 0 0 1 42 0zM9.5 38a14.5 14.5 0 0 1 29 0z"/><path class="h" d="M7 21a20 20 0 0 1 14-12l1 5a15 15 0 0 0-10 9z"/><path class="h" d="M24 23a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM18 33h12l2 5H16z"/><path d="M2 40h44v5H2z"/>',
+  mg: '<g transform="translate(24 24) scale(1.14) translate(-24 -24)"><g transform="rotate(-28 24 26)"><path d="M3 21l9-3v9l-7 2zM12 17h19v9H12zM31 19.5h13v3.5H31zM42 18h4v6.5h-4z"/><path d="M15 26h5l-2 7h-5z"/><path class="h" d="M22 26h8v9h-8zM14 13h12v3H14z"/></g><path class="h" d="M24 38h4v4h-4zM18 41h4v4h-4zM12 42h4v4h-4z"/></g>',
+  rocket: '<g transform="translate(24 24) scale(1.14) translate(-24 -24)"><g transform="rotate(-40 24 24)"><path d="M3 19h29v11H3z"/><path d="M14 30h5l-2 8h-5zM20 13h6v6h-6z"/><path class="h" d="M33 19.5h6l7 5-7 5h-6z"/><path class="h" d="M6 22h4v5H6z"/></g><path class="h" d="M3 40l5-2 1 3-5 2zM8 45l3-4 2.5 2-3 4z"/></g>',
+  flame: '<g transform="translate(24 24) scale(1.14) translate(-24 -24)"><g transform="rotate(-30 24 24)"><path d="M3 21h21v8H3zM24 22.5h7v5h-7z"/><path d="M8 29h6l-2 8H6z"/><path d="M6 15h11v6H6z"/></g><path class="h" d="M28 15l5-6 6-2-2 4 7-1-4 4 6 2-6 3 4 5-8-2-6 3z"/></g>',
+  rail: '<g transform="translate(24 24) scale(1.14) translate(-24 -24)"><g transform="rotate(-32 24 24)"><path d="M1 21h33v8H1zM34 20h12v3H34zM34 27h12v3H34z"/><path d="M8 29h6l-2 8H6z"/><path class="h" d="M12 19h3v12h-3zM18 19h3v12h-3zM24 19h3v12h-3zM34 24h13v2H34z"/></g></g>',
+  gl: '<g transform="translate(24 24) scale(1.14) translate(-24 -24)"><g transform="rotate(-25 24 24)"><path d="M3 19h26v8H3zM29 17h12v12H29z"/><path d="M6 27h5l-1 7H5z"/></g><path class="h" d="M19 23a7 7 0 1 1 0 14 7 7 0 0 1 0-14z"/><path d="M19 26a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM15 30a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM23 30a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/><path class="h" d="M41 3l4 3 1 5-4 3-5-2-1-5z"/></g>',
+  arc: '<g transform="translate(24 24) scale(1.14) translate(-24 -24)"><g transform="rotate(-32 24 26)"><path d="M2 22h24v8H2zM26 20h6v12h-6z"/><path d="M7 30h6l-2 8H5z"/><path class="h" d="M14 20h3v12h-3z"/></g><path class="h" d="M32 17l8-11 2 2-5 7 7-1-9 11 4-1-5 6-3-2 3-4-6 1z"/></g>',
+  jump: '<g transform="rotate(-12 24 24)"><path d="M15 4h18l3 5v22H12V9z"/><path d="M6 11h7v24H6zM35 11h7v24h-7z"/><path class="h" d="M21.5 9h5v17h-5z"/><path class="h" d="M6 37h7l-3.5 9zM35 37h7l-3.5 9z"/></g>',
+  dog: '<path d="M8 12l4-4 28 28-4 4zM40 12l-4-4-28 28 4 4z"/><path class="h" d="M10 4a6 6 0 1 1 0 12 6 6 0 0 1 0-12zM38 4a6 6 0 1 1 0 12 6 6 0 0 1 0-12zM10 32a6 6 0 1 1 0 12 6 6 0 0 1 0-12zM38 32a6 6 0 1 1 0 12 6 6 0 0 1 0-12z"/><path d="M20.5 16h7l4.5 4.5v7L27.5 32h-7L16 27.5v-7z"/><path class="h" d="M24 20.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7z"/>',
+  supplypack: '<path d="M17 3h14v6h-3V6h-8v3h-3z"/><path d="M12 9h24l4 5v29H8V14z"/><path class="h" d="M20 16h8v7h7v8h-7v7h-8v-7h-7v-8h7z"/>',
+  shieldpack: '<path d="M24 2l17 6v15l-6 13-11 9-11-9-6-13V8z"/><path class="h" d="M24 9v29l-7-6-4-10V12z"/>',
+  supply: '<path class="h" d="M11 12l3.5-8 3.5 8v14h-7zM20.5 9l3.5-8 3.5 8v17h-7zM30 12l3.5-8 3.5 8v14h-7z"/><path d="M3 22h42v23H3z"/><path class="h" d="M3 27h42v3.5H3z"/><path d="M14 22h3v-2h-3zM31 22h3v-2h-3z"/>',
+  extract: '<path class="h" d="M24 2l17 15h-9l-8-7-8 7H7z"/><path d="M24 14l17 15h-9l-8-7-8 7H7z"/><path d="M14 35h20v4H14zM6 42h36v4H6z"/>',
+  nuke: '<path d="M20.2 17.5L14 6.7A20 20 0 0 1 34 6.7L27.8 17.5A7.5 7.5 0 0 0 20.2 17.5zM31.5 24L44 24A20 20 0 0 1 34 41.3L27.8 30.5A7.5 7.5 0 0 0 31.5 24zM20.2 30.5L14 41.3A20 20 0 0 1 4 24L16.5 24A7.5 7.5 0 0 0 20.2 30.5z"/><path class="h" d="M24 19a5 5 0 1 1 0 10 5 5 0 0 1 0-10z"/>',
+  reinforce: '<path d="M5 33a17 17 0 0 1 34 0v5H5z"/><path class="h" d="M10 30h24v4H10z"/><path d="M12 40h20v5H12z"/><path class="h" d="M35 2h6v7h6v6h-6v7h-6v-7h-7V9h7z"/>',
 };
 const CAT = { pack: ['#4fb4f2', 'rgba(16,52,86,.85)'], strike: ['#f04a38', 'rgba(120,24,18,.85)'], weapon: ['#4fb4f2', 'rgba(16,52,86,.85)'], defense: ['#6ee05e', 'rgba(30,62,20,.85)'], supply: ['#f0c84a', 'rgba(70,62,18,.85)'], extract: ['#ffd23c', 'rgba(90,72,10,.85)'], bonus: ['#ff9a1e', 'rgba(110,45,0,.9)'] };
 function iconBox(id, cat, badge, cdFrac, cdSec) { // cdFrac: 0..1 of the cooldown left, drawn as a clockwise dark sweep
   const c = CAT[cat];
-  return '<div class="ib" style="--c:' + c[0] + ';--cb:' + c[1] + '"><svg viewBox="0 0 24 24">' + ICON[id] + '</svg>' +
+  return '<div class="ib" style="--c:' + c[0] + ';--cb:' + c[1] + '"><svg viewBox="0 0 48 48">' + ICON[id] + '</svg>' +
     (cdFrac > 0 ? '<i class="sweep" style="--p:' + cdFrac.toFixed(3) + '"></i><em class="cds">' + cdSec + '</em>' : '') +
     (badge != null ? '<b class="badge">' + badge + '</b>' : '') + '</div>';
 }
@@ -116,7 +116,7 @@ function updateHUD(dt) {
   { let pips = ''; for (let i = 0; i < maxStims(); i++) pips += '<i class="pip' + (i < p.stims ? ' on' : '') + '">' + SMALL.stim + '</i>'; HUD.set('stimTxt', 'html', pips); } // stims as syringe pips
   const other = p.weapons[p.cur ? 0 : 1];
   HUD.set('wAlt', 'html', (other ? '<span><kbd>Q</kbd>' + other.def.short + (other.ammo + other.mags === 0 ? ' <u>EMPTY</u>' : '') + '</span>' : '') + '<span><kbd>V</kbd>' + (MELEE[SAVE.melee] || MELEE.knife).short + '</span>');
-  { const pk = p.pack; HUD.set('wPack', 'html', !pk ? '' : '<svg viewBox="0 0 24 24">' + ICON[pk.id] + '</svg>' + (pk.id === 'jump' ? (pk.cd > 0 ? '<u>' + Math.ceil(pk.cd) + 's</u>' : '<kbd>X</kbd> JUMP') : pk.id === 'supplypack' ? '<kbd>X</kbd> ×' + pk.charges : pk.id === 'dog' ? 'DOG ' + pk.ammo : 'SHIELD ' + Math.round(pk.sh / pk.maxSh * 100) + '%')); }
+  { const pk = p.pack; HUD.set('wPack', 'html', !pk ? '' : '<svg viewBox="0 0 48 48">' + ICON[pk.id] + '</svg>' + (pk.id === 'jump' ? (pk.cd > 0 ? '<u>' + Math.ceil(pk.cd) + 's</u>' : '<kbd>X</kbd> JUMP') : pk.id === 'supplypack' ? '<kbd>X</kbd> ×' + pk.charges : pk.id === 'dog' ? 'DOG ' + pk.ammo : 'SHIELD ' + Math.round(pk.sh / pk.maxSh * 100) + '%')); }
 
   // kill streak: kills within 2.5 s of each other chain up
   if (G.kills > (HUD.kills | 0)) { const n = G.kills - (HUD.kills | 0); HUD.streak = (HUD.streakT > 0 ? HUD.streak : 0) + n; HUD.streakT = 2.5; if (HUD.streak >= 3) { const el = $('streak'); el.innerHTML = '<b>×' + HUD.streak + '</b> KILL STREAK'; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } }
@@ -142,7 +142,7 @@ function updateHUD(dt) {
   HUD.set('mission', 'html', '<b>' + w.name.toUpperCase() + '</b> · M' + G.level + ' · ' + w.pal.name.toUpperCase() +
     '<span class="' + (G.departed || left < 180 ? 'late' : '') + '"><small>DESTROYER</small>' + (G.departed ? 'LEFT ORBIT' : fmtTime(Math.ceil(left))) + '</span>' +
     '<i class="tbar"><u style="width:' + (left / MISSION_LIMIT * 100).toFixed(1) + '%"></u></i>' +
-    '<em>' + SKULL + G.kills + (G.lives != null ? ' <svg viewBox="0 0 24 24">' + ICON.reinforce + '</svg>' + G.lives : '') + '</em>');
+    '<em>' + SKULL + G.kills + (G.lives != null ? ' <svg viewBox="0 0 48 48">' + ICON.reinforce + '</svg>' + G.lives : '') + '</em>');
   const done = doneCount(), nl = nestsLeft();
   let obj = '';
   // a card: diamond, text, count, optional sub line and progress bar (0..1)

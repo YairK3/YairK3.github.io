@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-08
+- New stratagem icons: every stratagem has a bold, flat icon in its category colour on a near-black field inside a thick frame, with cream highlights. Shown in the briefing loadout, the bottom bar, the HUD and the pause screen.
 - Speed: automatic graphics quality no longer flips the resolution up and down every few seconds on laptops with a slow graphics chip. A resolution that proved too slow stays off until the window is resized.
 - Balance: missions stop getting harder by number after mission 10 (bug health, swarm sizes, the bug cap, nest health). Past that, the difficulty slider sets the challenge.
 - Briefing: a brand-new player no longer sees the Major Order, the ship modules or Restart campaign. They appear once you win a mission or bank samples.
