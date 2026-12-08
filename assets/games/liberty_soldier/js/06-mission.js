@@ -135,6 +135,7 @@ function updateMission(dt) {
       const left = w.terminals.length - doneCount();
       msg(left ? 'Uplink ' + t.label + ' done' : 'All uplinks done', '#4fc3ff');
       if (doneCount() < 3) grantBonus('napalm2', 2); else grantBonus('nuke', 1); // uplink rewards
+      setTimeout(() => { if (G.state === 'play') msg(storyUplink(doneCount() - 1), '#9ad8ff'); }, 1800);
       AU.play('done');
       checkObjectives();
     }
