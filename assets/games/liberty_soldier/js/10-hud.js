@@ -11,8 +11,9 @@ const HUD = (() => {
     else if (prop === 'width') el.style.width = val;
     else if (prop === 'cls') el.className = val;
   }
-  function reset() { for (const k in cache) delete cache[k]; }
-  return { set, reset };
+  function reset() { for (const k in cache) delete cache[k]; H.trail = 100; H.trailT = 0; H.lastHp = null; H.kills = 0; H.streak = 0; H.streakT = 0; const s = $('streak'); if (s) s.className = ''; }
+  const H = { set, reset, trail: 100, trailT: 0, lastHp: null, kills: 0, streak: 0, streakT: 0 };
+  return H;
 })();
 
 /* ---------- icons (inline SVG, drawn for this game) ---------- */
@@ -20,8 +21,8 @@ const ARROW_SVG = '<path d="M6 .5 11.5 6.5H8.2V11.5H3.8V6.5H.5Z"/>';
 function arrowsHtml(code, typed, dim) {
   let s = '';
   for (let i = 0; i < code.length; i++) {
-    const on = typed && i < typed.length;
-    s += '<svg class="ar ar' + code[i] + (on ? ' hit' : '') + (dim ? ' dim' : '') + '" viewBox="0 0 12 12">' + ARROW_SVG + '</svg>';
+    const on = typed && i < typed.length, nx = typed && !dim && i === typed.length;
+    s += '<svg class="ar ar' + code[i] + (on ? ' hit' : '') + (nx ? ' nx' : '') + (dim ? ' dim' : '') + '" viewBox="0 0 12 12">' + ARROW_SVG + '</svg>';
   }
   return s;
 }
@@ -74,6 +75,7 @@ const WSIL = {
   mg: '<path d="M1 6h44V4.5h17v3H46V11H33l-1.5 7.5h-6L27 11H19l-2 3h-4.5v-3H1zM20 11.5h8v4h-8z"/>',
   rocket: '<path d="M1 5.5h55l6 3.5-6 3.5H1zM17 12.5h5.5v6H17zM29 12.5h4.5v4H29z"/>',
 };
+const SKULL = '<svg viewBox="0 0 16 16"><path fill-rule="evenodd" d="M8 1a6 6 0 0 0-6 6c0 2 1 3.4 2 4.2V14h2v-1.5h1V14h2v-1.5h1V14h2v-2.8c1-.8 2-2.2 2-4.2a6 6 0 0 0-6-6zM5.5 6.2a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2zm5 0a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2z"/></svg>';
 const SMALL = {
   nade: '<svg class="sm" viewBox="0 0 16 16"><path d="M8 4.2a5.4 5.4 0 1 1 0 10.8A5.4 5.4 0 0 1 8 4.2zM6.2 1h3.6v2.6H6.2zM10.5 1.6l3 1.4-.8 1.4-2.6-1z"/></svg>',
   mag: '<svg class="sm" viewBox="0 0 16 16"><path d="M5 1h6.5v4.5L12.5 15H6L5 5.5z"/></svg>',
@@ -83,22 +85,43 @@ const SMALL = {
 let callT = 0;
 function updateHUD(dt) {
   const p = G.player, w = G.world;
-  // weapon panel (bottom-left)
-  const wpn = curWeapon();
+  // weapon panel (bottom-left): weapon, big round count, magazine pips, ammo/reload bar, health with a damage trail, stamina, kit
+  const wpn = curWeapon(), d = wpn.def;
   HUD.set('slot', 'text', 'W' + (p.cur + 1));
-  { // health as 10 segments
-    const hp = clamp(p.hp, 0, 100), full = Math.floor(hp / 10), part = hp / 10 - full, low = hp < 35 ? ' low' : '';
-    let hs = ''; for (let i = 0; i < 10; i++) hs += '<i class="' + (i < full ? 'on' : i === full && part > 0.05 ? 'on part' : '') + low + '"' + (i === full && part > 0.05 ? ' style="opacity:' + (0.35 + part * 0.65).toFixed(2) + '"' : '') + '></i>';
-    HUD.set('hpSeg', 'html', hs);
-  }
-  HUD.set('nadeTxt', 'html', SMALL.nade + '<span>x' + p.nades + '</span><small>/' + maxNades() + '</small>');
-  HUD.set('magTxt', 'html', SMALL.mag + '<span>x' + wpn.mags + '</span><small>/' + wpn.def.maxMags + '</small>');
-  HUD.set('roundTxt', 'html', p.reloadT > 0 ? '<span class="rl">RELOADING</span>' : '<span class="' + (wpn.ammo <= wpn.def.mag * 0.25 ? 'lowa' : '') + '">' + wpn.ammo + '</span><small>/' + wpn.def.mag + '</small>');
+  HUD.set('wName', 'text', d.name.toUpperCase());
   HUD.set('wSil', 'html', '<svg viewBox="0 0 64 20">' + WSIL[wpn.id] + '</svg>');
+  const reloading = p.reloadT > 0, lowA = wpn.ammo <= d.mag * 0.25;
+  HUD.set('roundTxt', 'html', reloading ? '<span class="rl">RELOADING</span>' : '<b class="' + (wpn.ammo === 0 ? 'empty' : lowA ? 'lowa' : '') + '">' + wpn.ammo + '</b><small>/' + d.mag + '</small>');
+  { let mp = ''; // spare magazines as pips (a count when there are too many to draw)
+    if (d.maxMags <= 10) for (let i = 0; i < d.maxMags; i++) mp += '<i' + (i < wpn.mags ? ' class="on"' : '') + '></i>';
+    else mp = '<em>' + SMALL.mag + '×' + wpn.mags + '</em>';
+    HUD.set('magPips', 'html', mp + (wpn.mags === 0 && wpn.ammo <= d.mag * 0.25 ? '<span class="noammo">NO SPARE MAGS</span>' : ''));
+  }
+  const ammoF = reloading ? 1 - p.reloadT / (p.reloadMax || d.reload) : wpn.ammo / d.mag;
+  HUD.set('ammoFill', 'width', (clamp(ammoF, 0, 1) * 100).toFixed(1) + '%');
+  HUD.set('ammoBar', 'cls', 'w-bar' + (reloading ? ' rel' : lowA ? ' low' : ''));
+  { // health: the bar drops at once, a pale trail follows after a short delay
+    const hp = clamp(p.hp, 0, 100);
+    if (hp >= HUD.trail) { HUD.trail = hp; HUD.trailT = 0; } else { HUD.trailT += dt; if (HUD.trailT > 0.45) HUD.trail = Math.max(hp, HUD.trail - dt * 60); }
+    if (hp < (HUD.lastHp == null ? hp : HUD.lastHp) - 0.5) { const el = $('hpBar'); el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); }
+    HUD.lastHp = hp;
+    HUD.set('hpFill', 'width', hp.toFixed(1) + '%'); HUD.set('hpTrail', 'width', HUD.trail.toFixed(1) + '%');
+    HUD.set('hpNum', 'text', p.dead ? 'KIA' : Math.ceil(hp));
+    const pk = p.pack, sh = pk && pk.id === 'shieldpack' ? pk.sh / pk.maxSh : 0;
+    HUD.set('shFill', 'width', (sh * 100).toFixed(1) + '%');
+    HUD.set('wpn', 'cls', (hp < 35 && !p.dead ? 'low' : '') + (p.healT > 0 ? ' heal' : ''));
+  }
+  HUD.set('stFill', 'width', (clamp(p.stam, 0, 1) * 100).toFixed(1) + '%');
+  HUD.set('nadeTxt', 'html', SMALL.nade + '<span>' + p.nades + '</span><small>/' + maxNades() + '</small>');
   { let pips = ''; for (let i = 0; i < maxStims(); i++) pips += '<i class="pip' + (i < p.stims ? ' on' : '') + '">' + SMALL.stim + '</i>'; HUD.set('stimTxt', 'html', pips); } // stims as syringe pips
   const other = p.weapons[p.cur ? 0 : 1];
-  const pk = p.pack, pkTxt = !pk ? '' : ' <small class="pk">' + (pk.id === 'jump' ? '<kbd>X</kbd> JUMP ' + (pk.cd > 0 ? Math.ceil(pk.cd) + 's' : 'READY') : pk.id === 'supplypack' ? '<kbd>X</kbd> SUPPLY ×' + pk.charges : pk.id === 'dog' ? 'DOG ' + pk.ammo : 'SHIELD ' + Math.round(pk.sh / pk.maxSh * 100) + '%') + '</small>';
-  HUD.set('wName', 'html', wpn.def.name.toUpperCase() + (other ? ' <small><kbd>Q</kbd> ' + other.def.short + '</small>' : '') + ' <small><kbd>V</kbd> ' + (MELEE[SAVE.melee] || MELEE.knife).short + '</small>' + pkTxt);
+  HUD.set('wAlt', 'html', (other ? '<span><kbd>Q</kbd>' + other.def.short + (other.ammo + other.mags === 0 ? ' <u>EMPTY</u>' : '') + '</span>' : '') + '<span><kbd>V</kbd>' + (MELEE[SAVE.melee] || MELEE.knife).short + '</span>');
+  { const pk = p.pack; HUD.set('wPack', 'html', !pk ? '' : '<svg viewBox="0 0 24 24">' + ICON[pk.id] + '</svg>' + (pk.id === 'jump' ? (pk.cd > 0 ? '<u>' + Math.ceil(pk.cd) + 's</u>' : '<kbd>X</kbd> JUMP') : pk.id === 'supplypack' ? '<kbd>X</kbd> ×' + pk.charges : pk.id === 'dog' ? 'DOG ' + pk.ammo : 'SHIELD ' + Math.round(pk.sh / pk.maxSh * 100) + '%')); }
+
+  // kill streak: kills within 2.5 s of each other chain up
+  if (G.kills > (HUD.kills | 0)) { const n = G.kills - (HUD.kills | 0); HUD.streak = (HUD.streakT > 0 ? HUD.streak : 0) + n; HUD.streakT = 2.5; if (HUD.streak >= 3) { const el = $('streak'); el.innerHTML = '<b>×' + HUD.streak + '</b> KILL STREAK'; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } }
+  HUD.kills = G.kills;
+  if (HUD.streakT > 0) { HUD.streakT -= dt; if (HUD.streakT <= 0) $('streak').classList.remove('pop'); }
 
   // tutorial box
   if (G.tut) {
@@ -117,25 +140,29 @@ function updateHUD(dt) {
   // mission info (top right, under the minimap) and objective cards
   const left = Math.max(0, MISSION_LIMIT - (G.clock || 0)); // destroyer countdown
   HUD.set('mission', 'html', '<b>' + w.name.toUpperCase() + '</b> · M' + G.level + ' · ' + w.pal.name.toUpperCase() +
-    '<span class="' + (G.departed || left < 180 ? 'late' : '') + '">' + (G.departed ? 'LEFT ORBIT' : fmtTime(Math.ceil(left))) + '</span>');
+    '<span class="' + (G.departed || left < 180 ? 'late' : '') + '"><small>DESTROYER</small>' + (G.departed ? 'LEFT ORBIT' : fmtTime(Math.ceil(left))) + '</span>' +
+    '<i class="tbar"><u style="width:' + (left / MISSION_LIMIT * 100).toFixed(1) + '%"></u></i>' +
+    '<em>' + SKULL + G.kills + (G.lives != null ? ' <svg viewBox="0 0 24 24">' + ICON.reinforce + '</svg>' + G.lives : '') + '</em>');
   const done = doneCount(), nl = nestsLeft();
   let obj = '';
-  const card = (cls, text, cnt, sub) => '<div class="oc ' + cls + '"><i></i><span>' + text + '</span>' + (cnt ? '<b>' + cnt + '</b>' : '') + (sub ? '<small>' + sub + '</small>' : '') + '</div>';
+  // a card: diamond, text, count, optional sub line and progress bar (0..1)
+  const card = (cls, text, cnt, sub, f) => '<div class="oc ' + cls + '"><i></i><span>' + text + '</span>' + (cnt ? '<b>' + cnt + '</b>' : '') + (sub ? '<small>' + sub + '</small>' : '') + (f != null ? '<q><u style="width:' + (clamp(f, 0, 1) * 100).toFixed(1) + '%"></u></q>' : '') + '</div>';
+  const pips = (n, of) => { let h = '<span class="opips">'; for (let i = 0; i < of; i++) h += '<i' + (i < n ? ' class="on"' : '') + '></i>'; return h + '</span>'; };
   if (G.phase === 'obj') {
-    obj += card('b' + (done === 3 ? ' ok' : ''), 'UPLOAD DATA', done + '/3');
-    for (const t of w.terminals) if (t.inside && !t.done && t.unlocked) obj += card('b sub', 'UPLOADING ' + t.label, Math.floor(t.progress * 100) + '%');
-    obj += card('o' + (nl === 0 ? ' ok' : ''), 'DESTROY NESTS', (w.nests.length - nl) + '/' + w.nests.length);
+    obj += card('b' + (done === 3 ? ' ok' : ''), 'UPLOAD DATA', done + '/3', pips(done, 3));
+    for (const t of w.terminals) if (t.inside && !t.done && t.unlocked) obj += card('b sub up', 'UPLOADING ' + t.label, Math.floor(t.progress * 100) + '%', '', t.progress);
+    obj += card('o' + (nl === 0 ? ' ok' : ''), 'DESTROY NESTS', (w.nests.length - nl) + '/' + w.nests.length, w.nests.length <= 8 ? pips(w.nests.length - nl, w.nests.length) : '');
     if (w.optional === 'tower') obj += card('o opt' + (G.optDone ? ' ok' : ''), 'SPORE TOWER', G.optDone ? '✔' : '', 'Optional · jams stratagems nearby');
     else if (w.blackbox) obj += card('y opt' + (G.optDone ? ' ok' : ''), 'BLACK BOX', G.optDone ? '✔' : w.blackbox.carried ? 'CARRYING' : '', 'Optional · carry it to the landing pad');
   } else if (G.result === 'win') obj += card('y ok', 'EXTRACTED', '');
-  else if (G.shuttle && G.shuttle.state === 'wait') obj += card('y', 'BOARD THE HERON', '', 'Stand on the ramp');
-  else if (G.shuttle) obj += card('y', 'HOLD THE PAD', '', 'The Heron is landing');
-  else if (G.extractT >= 0) obj += card('y', 'HOLD THE PAD', fmtTime(G.extractT + 0.99));
+  else if (G.shuttle && G.shuttle.state === 'wait') obj += card('y act', 'BOARD THE HERON', '', 'Stand on the ramp', G.shuttle.board || 0);
+  else if (G.shuttle) obj += card('y act', 'HOLD THE PAD', '', 'The Heron is landing');
+  else if (G.extractT >= 0) obj += card('y act', 'HOLD THE PAD', fmtTime(G.extractT + 0.99), '', 1 - G.extractT / 60);
   else obj += card('y', 'EXTRACT', '', 'Pad terminal · <span class="code">' + arrowsHtml('ULDRU') + '</span>');
-  if (SAVE.order && !G.tut) { const o = SAVE.order; obj += card('mo', 'MAJOR ORDER', Math.min(o.goal, o.prog + (G.ord || 0)) + '/' + o.goal, orderText(o)); }
+  if (SAVE.order && !G.tut) { const o = SAVE.order, n = Math.min(o.goal, o.prog + (G.ord || 0)); obj += card('mo', 'MAJOR ORDER', n + '/' + o.goal, orderText(o), n / o.goal); }
   if (G.hz) { const hz = HAZARDS[G.hz.k], hn = G.hz.on > 0 ? 'Storm: ' + Math.ceil(G.hz.on) + ' s' : G.hz.quake > 0 ? 'Quake!' : hz.desc; obj += card('hz' + (G.hz.on > 0 || G.hz.quake > 0 ? ' act' : ''), hz.name.toUpperCase(), '', hn); }
   if (G.carried.c + G.carried.r > 0 || G.sampleDrops.length) obj += card('g', 'SAMPLES', G.carried.c + (G.carried.r ? ' · ' + G.carried.r + ' rare' : ''), G.sampleDrops.length ? 'Dropped samples to recover' : '');
-  if ((G.breachBanner || 0) > 0) obj = card('o', G.breachName || 'BUG BREACH', '') + obj;
+  if ((G.breachBanner || 0) > 0) obj = card('o act', G.breachName || 'BUG BREACH', '') + obj;
   HUD.set('objectives', 'html', obj);
   drawCompass();
 
@@ -175,7 +202,7 @@ function updateHUD(dt) {
     HUD.set('callins', 'html', h);
     HUD.set('strat', 'cls', (CM.open || CM.ready ? 'open' : '') + (CM.err > 0 ? ' err' : '')); // collapsed to icons unless Space is held
   }
-  HUD.set('callHint', 'html', CM.open ? '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> / <kbd>WASD</kbd>' + (CM.via === 'arrows' && CM.input ? ' · WASD still moves' : '') : '');
+  HUD.set('callHint', 'html', CM.open ? '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> / <kbd>WASD</kbd>' + (CM.via === 'arrows' && CM.input ? ' · WASD moves' : '') : '');
   // center banner
   let c = '';
   if (p.dead && G.result == null) c = 'REINFORCING IN ' + Math.max(0, Math.ceil(p.respawnT));
@@ -183,38 +210,56 @@ function updateHUD(dt) {
   else if (G.extractT >= 0) c = 'HERON INBOUND ' + fmtTime(G.extractT + 0.99);
   HUD.set('center', 'text', c);
 
+  $('hud').classList.toggle('map', !!keys.Tab);
   miniT -= dt;
-  if (miniT <= 0) { miniT = 0.2; drawMinimap(); }
+  if (miniT <= 0) { miniT = 0.1; drawMinimap(); }
 }
 /* compass strip: heading follows your aim; diamonds for objectives with distances */
 const compassCv = $('compass'), cctx = compassCv.getContext('2d');
 HUD_DPR = 0; hudDpr(); // size the compass now that it exists
 const COMPASS_LBL = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 function wrapAng(a) { return ((a + Math.PI) % TAU + TAU) % TAU - Math.PI; }
+const CMP_MARKS = [];
 function drawCompass() {
   const W = 420, H = 46, p = G.player, w = G.world, head = p.ang + Math.PI / 2, span = Math.PI / 2;
-  const px = rel => W / 2 + rel / span * (W / 2 - 12);
+  const px = rel => W / 2 + rel / span * (W / 2 - 14);
   cctx.setTransform(HUD_DPR, 0, 0, HUD_DPR, 0, 0);
   cctx.clearRect(0, 0, W, H);
-  cctx.textAlign = 'center'; cctx.font = '600 13px "Barlow Condensed", sans-serif';
-  for (let d = 0; d < 360; d += 15) {
+  cctx.textAlign = 'center';
+  for (let d = 0; d < 360; d += 5) { // ticks every 5°, labels every 45°, numbers every 15°
     const rel = wrapAng(d * Math.PI / 180 - head); if (Math.abs(rel) > span) continue;
-    const x = px(rel), major = d % 45 === 0, fade = 1 - Math.abs(rel) / span * 0.6;
-    cctx.fillStyle = 'rgba(232,236,241,' + (major ? 0.85 : 0.45) * fade + ')'; cctx.fillRect(x - 0.5, H - (major ? 9 : 5), 1, major ? 9 : 5);
-    if (major) cctx.fillText(COMPASS_LBL[d / 45], x, H - 12);
+    const x = px(rel), major = d % 45 === 0, mid = d % 15 === 0, fade = 1 - Math.abs(rel) / span * 0.75;
+    const h = major ? 10 : mid ? 6 : 3;
+    cctx.fillStyle = 'rgba(232,236,241,' + (major ? 0.9 : mid ? 0.5 : 0.28) * fade + ')'; cctx.fillRect(x - 0.5, H - h, 1, h);
+    if (major) { cctx.font = '700 14px "Barlow Condensed", sans-serif'; cctx.fillStyle = d === 0 ? 'rgba(255,90,60,' + fade + ')' : 'rgba(240,243,246,' + fade + ')'; cctx.fillText(COMPASS_LBL[d / 45], x, H - 13); }
+    else if (mid && Math.abs(rel) > 0.12) { cctx.font = '600 10px "Barlow Condensed", sans-serif'; cctx.fillStyle = 'rgba(200,208,218,' + 0.55 * fade + ')'; cctx.fillText(d, x, H - 13); }
   }
-  const mark = (x, y, col) => {
-    const rel = wrapAng(Math.atan2(x - p.x, -(y - p.y)) - head), off = Math.abs(rel) > span, sx = px(clamp(rel, -span, span));
-    cctx.globalAlpha = off ? 0.45 : 1; cctx.fillStyle = col;
-    cctx.beginPath(); cctx.moveTo(sx, 3); cctx.lineTo(sx + 5, 8); cctx.lineTo(sx, 13); cctx.lineTo(sx - 5, 8); cctx.closePath(); cctx.fill();
-    cctx.font = '600 10px "Barlow Condensed", sans-serif'; cctx.fillText(Math.round(Math.hypot(x - p.x, y - p.y) / 10) + 'm', sx, 23);
-    cctx.globalAlpha = 1;
-  };
-  if (G.phase === 'obj') { for (const t of w.terminals) if (!t.done) mark(t.x, t.y, '#4fc3ff'); for (const n of w.nests) if (!n.dead) mark(n.x, n.y, '#ff9a3a'); }
-  mark(w.extract.x, w.extract.y, G.phase === 'exfil' ? '#ffd23c' : 'rgba(255,210,60,.45)');
-  if (w.tower && !w.tower.dead) mark(w.tower.x, w.tower.y, '#ff6a3a');
-  if (w.blackbox && !w.blackbox.delivered && !w.blackbox.carried) mark(w.blackbox.x, w.blackbox.y, 'rgba(255,210,60,.8)');
-  cctx.fillStyle = '#ffd23c'; cctx.beginPath(); cctx.moveTo(W / 2 - 5, 0); cctx.lineTo(W / 2 + 5, 0); cctx.lineTo(W / 2, 5); cctx.closePath(); cctx.fill();
+  // objective marks: sorted left to right; a distance label only where it has room, the nearest one always
+  CMP_MARKS.length = 0;
+  const add = (x, y, col, pri) => { const rel = wrapAng(Math.atan2(x - p.x, -(y - p.y)) - head); CMP_MARKS.push({ rel, sx: px(clamp(rel, -span, span)), off: Math.abs(rel) > span, col, dist: Math.hypot(x - p.x, y - p.y), pri }); };
+  if (G.phase === 'obj') { for (const t of w.terminals) if (!t.done) add(t.x, t.y, '#4fc3ff', 2); for (const n of w.nests) if (!n.dead) add(n.x, n.y, '#ff9a3a', 1); }
+  add(w.extract.x, w.extract.y, G.phase === 'exfil' ? '#ffd23c' : 'rgba(255,210,60,.45)', G.phase === 'exfil' ? 3 : 0);
+  if (w.tower && !w.tower.dead) add(w.tower.x, w.tower.y, '#ff6a3a', 1);
+  if (w.blackbox && !w.blackbox.delivered && !w.blackbox.carried) add(w.blackbox.x, w.blackbox.y, 'rgba(255,210,60,.8)', 1);
+  for (const sd of G.sampleDrops) add(sd.x, sd.y, '#7dff8a', 1);
+  let near = null; for (const m of CMP_MARKS) if (m.pri > 0 && (!near || m.dist < near.dist)) near = m;
+  CMP_MARKS.sort((a, b) => a.sx - b.sx);
+  const taken = near && !near.off ? [near.sx] : [];
+  for (const m of CMP_MARKS) {
+    const isNear = m === near;
+    cctx.globalAlpha = m.off ? 0.4 : 1; cctx.fillStyle = m.col;
+    const s = isNear ? 6 : 4.5, y0 = 9;
+    cctx.beginPath(); cctx.moveTo(m.sx, y0 - s); cctx.lineTo(m.sx + s, y0); cctx.lineTo(m.sx, y0 + s); cctx.lineTo(m.sx - s, y0); cctx.closePath();
+    cctx.strokeStyle = 'rgba(0,0,0,.6)'; cctx.lineWidth = 2; cctx.stroke(); cctx.fill();
+    if (!m.off && (isNear || taken.every(x => Math.abs(x - m.sx) > 34))) {
+      if (!isNear) taken.push(m.sx);
+      cctx.font = (isNear ? '700 12px' : '600 10px') + ' "Barlow Condensed", sans-serif';
+      cctx.fillStyle = isNear ? '#fff' : 'rgba(220,226,232,.8)'; cctx.fillText(Math.round(m.dist / 10) + 'm', m.sx, 26);
+    }
+  }
+  cctx.globalAlpha = 1;
+  // centre: heading pointer
+  cctx.fillStyle = '#ffd23c'; cctx.beginPath(); cctx.moveTo(W / 2 - 6, H); cctx.lineTo(W / 2 + 6, H); cctx.lineTo(W / 2, H - 7); cctx.closePath(); cctx.fill();
 }
 function fmtTime(t) { const m = Math.floor(t / 60), s = Math.floor(t % 60); return m + ':' + (s < 10 ? '0' : '') + s; }
 
@@ -242,7 +287,8 @@ function loadoutHtml() {
       if (c.cat !== cat) continue;
       if (c.bonus || c.kind === 'extract') continue;
       const on = sel.includes(c.id), locked = !isUnlocked(c.id), blocked = !on && sel.length >= MAX_LOADOUT;
-      h += '<button class="lo-card' + (on ? ' on' : '') + (blocked ? ' blocked' : '') + (locked ? ' locked' : '') + '" data-id="' + c.id + '" aria-label="' + c.name + '">' + iconBox(c.icon, c.cat) + (on ? '<i class="lo-n">' + (sel.indexOf(c.id) + 1) + '</i>' : '') + (locked ? '<i class="lo-lock">🔒</i>' : '') + '</button>';
+      const cost = UNLOCK_COST[c.id];
+      h += '<button class="lo-card' + (on ? ' on' : '') + (blocked ? ' blocked' : '') + (locked ? ' locked' : '') + '" data-id="' + c.id + '" aria-label="' + c.name + '">' + iconBox(c.icon, c.cat) + '<span class="lo-nm">' + (locked ? '🔒 ' + cost.c + '<i class="smp"></i>' + (cost.r ? cost.r + '<i class="smp r"></i>' : '') : c.name) + '</span>' + (on ? '<i class="lo-n">' + (sel.indexOf(c.id) + 1) + '</i>' : '') + '</button>';
     }
     h += '</div>';
   }
@@ -257,7 +303,9 @@ function bindLoadout() {
   { const ss = document.querySelector('#ship .lo-samples'); if (ss) ss.innerHTML = '<i class="smp"></i>' + SAVE.samples.c + ' <i class="smp r"></i>' + SAVE.samples.r; } // keep the ship panel's sample count in step
   { const bs = $('bfSlots'), bm = $('bfSamples'); // the sticky deploy bar mirrors your picks and samples
     if (bs) bs.innerHTML = SAVE.loadout.map(id => { const c = CALLIN_BY_ID[id]; return c ? iconBox(c.icon, c.cat) : ''; }).join('') || '<small>No stratagems picked</small>';
-    if (bm) bm.innerHTML = '<i class="smp"></i>' + SAVE.samples.c + ' <i class="smp r"></i>' + SAVE.samples.r; }
+    if (bm) bm.innerHTML = '<i class="smp"></i>' + SAVE.samples.c + ' <i class="smp r"></i>' + SAVE.samples.r;
+    const bk = $('bankSamples'); if (bk) bk.innerHTML = '<i class="smp"></i>' + SAVE.samples.c + ' <i class="smp r"></i>' + SAVE.samples.r;
+    const lc = $('loCount'); if (lc) { lc.textContent = SAVE.loadout.length + '/' + MAX_LOADOUT; lc.className = SAVE.loadout.length === MAX_LOADOUT ? 'full' : ''; } }
   box.onmouseover = e => { // tooltip: name, code, what it does, cooldown
     const b = e.target.closest('.lo-card'), tip = $('lo-tip'); if (!b) { tip.classList.add('hidden'); return; }
     const c = CALLIN_BY_ID[b.dataset.id];
@@ -289,31 +337,58 @@ function controlsHtml() {
     '<div><kbd>G</kbd> grenade</div><div><kbd>F</kbd> stim (heal)</div><div><kbd>1</kbd><kbd>2</kbd> / <kbd>Q</kbd> switch weapon</div><div><kbd>E</kbd> use: uplinks, caches, weapons</div>' +
     '<div><kbd>V</kbd> / middle mouse: melee</div><div><kbd>X</kbd> use backpack</div><div><kbd>C</kbd> dive</div><div><kbd>Space</kbd> hold + arrows: stratagem</div><div><kbd>Tab</kbd> hold: map</div><div><kbd>Esc</kbd> pause</div></div>';
 }
+const BRIEF_TABS = [['mission', 'Mission'], ['loadout', 'Loadout'], ['ship', 'Ship'], ['controls', 'Controls']];
+function setBriefTab(id) {
+  G.briefTab = id;
+  for (const b of document.querySelectorAll('.br-tabs button')) b.classList.toggle('on', b.dataset.tab === id);
+  for (const t of document.querySelectorAll('.br-tab')) t.classList.toggle('hidden', t.dataset.tab !== id);
+  const tip = $('lo-tip'); if (tip) tip.classList.add('hidden');
+}
 function showStart() {
   G.state = 'menu';
-  const w = G.world;
+  const w = G.world, med = SAVE.medals && SAVE.medals[SAVE.level];
+  if (!G.briefTab) G.briefTab = 'mission';
+  const objRow = (cls, icon, title, sub) => '<div class="br-obj ' + cls + '"><i>' + icon + '</i><div><b>' + title + '</b><small>' + sub + '</small></div></div>';
   showScreen(
+    '<div class="br-head">' +
+      '<div><div class="ship">' + SHIP_NAME.toUpperCase() + ' · LIBERTY COMMAND</div><h1>LIBERTY <span>SOLDIER</span></h1></div>' +
+      '<div class="br-bank"><small>Sample bank</small><span class="lo-samples" id="bankSamples"></span><small>' + SAVE.wins + ' won · ' + SAVE.kills + ' bugs killed</small></div>' +
+    '</div>' +
     '<div class="war">' +
-      '<div class="war-l"><canvas id="planet" width="240" height="240"></canvas><p class="slogan">\u201C' + SLOGANS[(Math.random() * SLOGANS.length) | 0] + '\u201D</p></div>' +
+      '<div class="war-l">' +
+        '<canvas id="planet" width="240" height="240"></canvas>' +
+        '<div class="pl-name">' + w.name.toUpperCase() + '</div>' +
+        '<div class="pl-biome">' + w.pal.name + (w.hazard ? ' · <b style="color:' + HAZARDS[w.hazard].col + '">⚠ ' + HAZARDS[w.hazard].name + '</b>' : '') + '</div>' +
+        '<div class="msel-row"><button class="msel" id="mPrev" title="Previous mission"' + (SAVE.level > 1 ? '' : ' disabled') + '>◀</button><span>MISSION ' + SAVE.level + '</span>' +
+          '<button class="msel" id="mNext" title="Next mission"' + (SAVE.level < SAVE.best ? '' : ' disabled') + '>▶</button></div>' +
+        (med ? '<div><span class="mmed ' + med + '" title="Best medal on this mission">' + med.toUpperCase() + ' MEDAL</span></div>' : '') +
+        '<div class="lib"><span>Sector ' + (SAVE.sector || 1) + '</span><div class="lib-bar"><i style="width:' + (SAVE.lib || 0) + '%"></i></div><b>' + (SAVE.lib || 0) + '%</b></div>' +
+        '<p class="slogan">\u201C' + SLOGANS[(Math.random() * SLOGANS.length) | 0] + '\u201D</p>' +
+      '</div>' +
       '<div class="war-r">' +
-        '<div class="ship">' + SHIP_NAME.toUpperCase() + ' · LIBERTY COMMAND</div>' +
-        '<h1>LIBERTY <span>SOLDIER</span></h1>' +
-        '<p class="sub"><button class="msel" id="mPrev" title="Previous mission"' + (SAVE.level > 1 ? '' : ' disabled') + '>◀</button>Mission ' + SAVE.level +
-          '<button class="msel" id="mNext" title="Next mission"' + (SAVE.level < SAVE.best ? '' : ' disabled') + '>▶</button>' + (SAVE.medals && SAVE.medals[SAVE.level] ? ' <span class="mmed ' + SAVE.medals[SAVE.level] + '" title="Best medal on this mission">' + SAVE.medals[SAVE.level].toUpperCase() + '</span>' : '') + ' · Planet <b>' + w.name + '</b> · ' + w.pal.name + (SAVE.wins ? ' · ' + SAVE.wins + ' won' : '') + '</p>' +
-        '<p class="obj-line"><b class="b">Upload 3 uplinks</b> · <b class="o">Destroy ' + w.nests.length + ' nests</b> · <b class="y">Extract</b> · <span class="tl">' + (MISSION_LIMIT / 60) + ' min</span></p>' +
-        (w.hazard ? '<p class="hz-line" style="--hz:' + HAZARDS[w.hazard].col + '"><b>⚠ ' + HAZARDS[w.hazard].name + '</b> ' + HAZARDS[w.hazard].desc + '</p>' : '') +
-        orderHtml() +
-        '<div class="lib"><span>Sector ' + (SAVE.sector || 1) + ' liberation</span><div class="lib-bar"><i style="width:' + (SAVE.lib || 0) + '%"></i></div><b>' + (SAVE.lib || 0) + '%</b></div>' +
-        setupHtml() +
+        '<nav class="br-tabs">' + BRIEF_TABS.map(([id, n], i) => '<button data-tab="' + id + '"><em>' + (i + 1) + '</em>' + n + (id === 'ship' ? '<b id="shipCount"></b>' : id === 'loadout' ? '<b id="loCount"></b>' : '') + '</button>').join('') + '</nav>' +
+        '<section class="br-tab" data-tab="mission">' +
+          '<h3 class="br-h">Objectives</h3><div class="br-objs">' +
+            objRow('b', '▲', 'Upload data at 3 uplinks', 'Type each uplink\'s code, then hold it for 16 s') +
+            objRow('o', '◆', 'Destroy ' + w.nests.length + ' hive nests', 'Grenades and explosives seal the holes') +
+            (w.optional === 'tower' ? objRow('o opt', '✦', 'Optional: spore tower', 'It jams stratagems nearby. Explosives or heavy rounds') : objRow('y opt', '■', 'Optional: black box', 'Carry it to the landing pad')) +
+            objRow('y', '⬆', 'Extract', 'Call the Heron at the pad and hold for 60 s') +
+          '</div>' +
+          '<p class="br-time">Destroyer leaves orbit in <b>' + (MISSION_LIMIT / 60) + ' min</b></p>' +
+          (w.hazard ? '<p class="hz-line" style="--hz:' + HAZARDS[w.hazard].col + '"><b>⚠ ' + HAZARDS[w.hazard].name + '</b> ' + HAZARDS[w.hazard].desc + '</p>' : '') +
+          orderHtml() +
+          setupMissionHtml() +
+          '<button class="restart" id="restartBtn">Restart campaign</button>' +
+        '</section>' +
+        '<section class="br-tab" data-tab="loadout">' + setupLoadoutHtml() + '<div id="loadout"></div></section>' +
+        '<section class="br-tab" data-tab="ship"><div id="ship"></div></section>' +
+        '<section class="br-tab" data-tab="controls">' + controlsHtml() + '</section>' +
       '</div>' +
     '</div>' +
-    '<div id="loadout"></div>' +
-    '<details class="fold" id="shipFold"' + (G.shipOpen ? ' open' : '') + '><summary>SHIP MODULES <b id="shipCount"></b></summary><div id="ship"></div></details>' +
-    '<details class="fold"><summary>CONTROLS</summary>' + controlsHtml() + '</details>' +
-    '<button class="restart" id="restartBtn">Restart campaign</button>' +
-    '<div class="brief-foot"><div class="bf-slots" id="bfSlots"></div><span class="lo-samples" id="bfSamples"></span><button class="deploy" id="playBtn"><span class="fill"></span><b>HOLD TO DEPLOY</b></button></div>'
-  , 'wide', 'war-bg');
-  $('shipFold').ontoggle = e => { G.shipOpen = e.currentTarget.open; };
+    '<div class="brief-foot"><div class="bf-slots" id="bfSlots"></div><span class="bf-diff" id="bfDiff"></span><span class="lo-samples" id="bfSamples"></span><button class="deploy" id="playBtn"><span class="fill"></span><b>HOLD TO DEPLOY</b></button></div>'
+  , 'wide brief', 'war-bg');
+  document.querySelector('.br-tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; AU.init(); AU.play('beep', 1); setBriefTab(b.dataset.tab); };
+  setBriefTab(G.briefTab);
   bindLoadout();
   bindShip();
   bindSetup();
@@ -331,6 +406,11 @@ function showStart() {
     saveGame(); startMission(1); showStart();
   };
 }
+/* number keys 1-4 switch briefing tabs */
+addEventListener('keydown', e => {
+  if (G.state !== 'menu' || !document.querySelector('.br-tabs') || e.target.tagName === 'INPUT') return;
+  const i = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code); if (i >= 0) { setBriefTab(BRIEF_TABS[i][0]); AU.init(); AU.play('beep', 1); }
+});
 function orderHtml() {
   ensureOrder(); const o = SAVE.order;
   return '<div class="mo-card"><div class="mo-h">MAJOR ORDER #' + o.n + '</div><div class="mo-t">' + orderText(o) + '</div><div class="lib-bar"><i style="width:' + Math.round(o.prog / o.goal * 100) + '%"></i></div><small>' + o.prog + '/' + o.goal + ' · Reward ' + o.reward.c + '<i class="smp"></i>' + o.reward.r + '<i class="smp r"></i></small></div>';
@@ -339,8 +419,9 @@ function orderHtml() {
 function bindShip() {
   const box = $('ship'); if (!box) return;
   const tiers = SHIP_MODULES.reduce((n, m) => n + moduleLvl(m.id), 0), all = SHIP_MODULES.length * 3;
-  { const sc = $('shipCount'); if (sc) sc.textContent = tiers + '/' + all + (SHIP_MODULES.some(m => moduleLvl(m.id) < 3 && SAVE.samples.c >= SHIP_TIER_COST[moduleLvl(m.id)].c && SAVE.samples.r >= SHIP_TIER_COST[moduleLvl(m.id)].r) ? ' · upgrade available' : ''); }
-  box.innerHTML = '<div class="lo-head"><h3>Ship modules <small>' + tiers + '/' + all + '</small></h3><span class="lo-samples"><i class="smp"></i>' + SAVE.samples.c + ' <i class="smp r"></i>' + SAVE.samples.r + '</span></div><div class="ship-grid">' +
+  { const sc = $('shipCount'), up = SHIP_MODULES.some(m => moduleLvl(m.id) < 3 && SAVE.samples.c >= SHIP_TIER_COST[moduleLvl(m.id)].c && SAVE.samples.r >= SHIP_TIER_COST[moduleLvl(m.id)].r);
+    if (sc) { sc.textContent = tiers + '/' + all; sc.className = up ? 'up' : ''; sc.title = up ? 'Upgrade available' : ''; } }
+  box.innerHTML = '<div class="lo-head"><h3>Super Destroyer modules <small>' + tiers + '/' + all + ' tiers · permanent upgrades</small></h3><span class="lo-samples"><i class="smp"></i>' + SAVE.samples.c + ' <i class="smp r"></i>' + SAVE.samples.r + '</span></div><div class="ship-grid">' +
     SHIP_MODULES.map(m => {
       const L = moduleLvl(m.id), max = L >= 3, cost = SHIP_TIER_COST[L], afford = !max && SAVE.samples.c >= cost.c && SAVE.samples.r >= cost.r;
       return '<button class="ship-card' + (max ? ' own' : '') + (afford ? ' can' : '') + '" data-mod="' + m.id + '"><b>' + m.name + '<span class="tp">' + [0, 1, 2].map(i => '<i' + (i < L ? ' class="on"' : '') + '></i>').join('') + '</span></b>' +
@@ -491,26 +572,32 @@ function showPrimaryPreview(id) {
   startWeaponDemo(box.querySelector('.wp-cv'), id);
 }
 /* briefing: difficulty slider, melee choice, tutorial toggle */
-function setupHtml() {
+function setupMissionHtml() {
   if (G.wantTut == null) G.wantTut = !SAVE.tutDone;
   return '<div class="setup">' +
     '<div class="set"><div class="set-h">Difficulty <b id="diffName"></b></div>' +
     '<input type="range" id="diff" min="0" max="' + (DIFFS.length - 1) + '" step="1" value="' + clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1) + '">' +
     '<div class="ticks">' + DIFFS.map(d => '<span>' + d.name + '</span>').join('') + '</div><small id="diffDesc"></small></div>' +
-    '<div class="set"><div class="set-h">Melee <kbd>V</kbd></div><span class="seg" id="meleeSeg">' +
-    Object.keys(MELEE).map(k => '<button data-melee="' + k + '">' + MELEE[k].name + '</button>').join('') + '</span><small id="meleeDesc"></small></div>' +
-    '<div class="set"><div class="set-h">Primary weapon</div><span class="seg" id="primSeg">' +
-    PRIMARIES.map(k => { const c = UNLOCK_COST[k], lk = !isUnlocked(k); return '<button data-prim="' + k + '"' + (lk ? ' class="locked"' : '') + '>' + WEAPONS[k].short + (lk ? ' <small>🔒 ' + c.c + '<i class="smp"></i>' + (c.r ? c.r + '<i class="smp r"></i>' : '') + '</small>' : '') + '</button>'; }).join('') +
-    '</span><small id="primDesc"></small><div id="primPrev"></div></div>' +
-    '<div class="set"><div class="set-h">Booster</div><span class="seg" id="boostSeg">' +
-    Object.keys(BOOSTERS).map(k => '<button data-boost="' + k + '">' + BOOSTERS[k].name + '</button>').join('') + '</span><small id="boostDesc"></small></div>' +
     '<div class="set"><label class="chk"><input type="checkbox" id="tutChk"' + (G.wantTut ? ' checked' : '') + '> Play the tutorial</label></div>' +
     '</div>';
+}
+function setupLoadoutHtml() {
+  return '<div class="setup lo-setup">' +
+    '<div class="set set-prim"><div class="set-h">Primary weapon</div><span class="seg" id="primSeg">' +
+    PRIMARIES.map(k => { const c = UNLOCK_COST[k], lk = !isUnlocked(k); return '<button data-prim="' + k + '"' + (lk ? ' class="locked"' : '') + '>' + WEAPONS[k].short + (lk ? ' <small>🔒 ' + c.c + '<i class="smp"></i>' + (c.r ? c.r + '<i class="smp r"></i>' : '') + '</small>' : '') + '</button>'; }).join('') +
+    '</span><small id="primDesc"></small><div id="primPrev"></div></div>' +
+    '<div class="set-col">' +
+    '<div class="set"><div class="set-h">Melee <kbd>V</kbd></div><span class="seg" id="meleeSeg">' +
+    Object.keys(MELEE).map(k => '<button data-melee="' + k + '">' + MELEE[k].name + '</button>').join('') + '</span><small id="meleeDesc"></small></div>' +
+    '<div class="set"><div class="set-h">Booster</div><span class="seg" id="boostSeg">' +
+    Object.keys(BOOSTERS).map(k => '<button data-boost="' + k + '">' + BOOSTERS[k].name + '</button>').join('') + '</span><small id="boostDesc"></small></div>' +
+    '</div></div>';
 }
 function bindSetup() {
   const show = () => {
     const d = DIFFS[clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1)];
     $('diffName').textContent = d.name; $('diffDesc').textContent = d.desc;
+    { const bd = $('bfDiff'); if (bd) { bd.textContent = d.name; bd.dataset.d = clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1); } }
     for (const b of $('meleeSeg').children) b.classList.toggle('on', b.dataset.melee === SAVE.melee);
     $('meleeDesc').textContent = (MELEE[SAVE.melee] || MELEE.knife).desc;
     const pid = primaryId();
@@ -555,23 +642,43 @@ function deploy() {
 function pauseGame() {
   if (G.state !== 'play') return;
   G.state = 'pause'; input.active = false; clearKeys(); closeMenu();
+  const w = G.world, left = Math.max(0, MISSION_LIMIT - (G.clock || 0)), di = clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1);
+  const stat = (k, v, cls) => '<div class="pz-st' + (cls ? ' ' + cls : '') + '"><small>' + k + '</small><b>' + v + '</b></div>';
   showScreen(
-    '<h2>Paused</h2>' +
-    '<button class="big" id="resumeBtn">Resume</button>' +
-    '<div class="row">Sound <span class="seg"><button id="sOn" class="' + (SAVE.sound ? 'on' : '') + '">On</button><button id="sOff" class="' + (SAVE.sound ? '' : 'on') + '">Off</button></span></div>' +
-    volHtml() +
-    '<div class="row">Graphics <span class="seg"><button id="gHi" class="' + (SAVE.gfx !== 'low' ? 'on' : '') + '">High</button><button id="gLo" class="' + (SAVE.gfx === 'low' ? 'on' : '') + '">Low</button></span></div>' +
-    (FX.autoLow && SAVE.gfx !== 'low' ? '<p class="note">Lighting was turned off because the game ran slowly.</p>' : '') +
-    '<button class="big alt" id="quitBtn">Abandon mission</button>' +
-    '<h3>Your stratagems</h3>' + codesTable(G.active) + controlsHtml()
-  );
+    '<div class="pz">' +
+      '<div class="pz-l">' +
+        '<h2>PAUSED</h2><div class="pz-sub">' + w.name.toUpperCase() + ' · MISSION ' + G.level + ' · ' + DIFFS[di].name.toUpperCase() + '</div>' +
+        '<button class="big" id="resumeBtn">Resume <kbd>Esc</kbd></button>' +
+        '<div class="pz-opt"><span>Sound</span><span class="seg"><button id="sOn" class="' + (SAVE.sound ? 'on' : '') + '">On</button><button id="sOff" class="' + (SAVE.sound ? '' : 'on') + '">Off</button></span></div>' +
+        volHtml() +
+        '<div class="pz-opt"><span>Graphics</span><span class="seg"><button id="gHi" class="' + (SAVE.gfx !== 'low' ? 'on' : '') + '">High</button><button id="gLo" class="' + (SAVE.gfx === 'low' ? 'on' : '') + '">Low</button></span></div>' +
+        (FX.autoLow && SAVE.gfx !== 'low' ? '<p class="note">Lighting was turned off because the game ran slowly.</p>' : '') +
+        '<button class="big alt" id="quitBtn">Abandon mission</button>' +
+      '</div>' +
+      '<div class="pz-r">' +
+        '<h3 class="br-h">Mission status</h3><div class="pz-stats">' +
+          stat('Destroyer', G.departed ? 'GONE' : fmtTime(Math.ceil(left)), G.departed || left < 180 ? 'bad' : '') +
+          (G.phase === 'obj' ? stat('Uplinks', doneCount() + '/3', 'b') + stat('Nests', (w.nests.length - nestsLeft()) + '/' + w.nests.length, 'o') : stat('Objective', 'EXTRACT', 'y')) +
+          stat('Kills', G.kills) + stat('Reinforcements', G.lives) + stat('Samples', G.carried.c + (G.carried.r ? ' + ' + G.carried.r + 'R' : ''), 'g') +
+        '</div>' +
+        '<h3 class="br-h">Your stratagems</h3>' + codesTable(G.active) +
+        '<details class="fold"><summary>CONTROLS</summary>' + controlsHtml() + '</details>' +
+      '</div>' +
+    '</div>'
+  , 'wide pause');
   $('resumeBtn').onclick = resumeGame;
   $('sOn').onclick = () => { SAVE.sound = true; saveGame(); pauseGame.refresh(); };
   $('sOff').onclick = () => { SAVE.sound = false; saveGame(); pauseGame.refresh(); };
   bindVol();
   $('gHi').onclick = () => { SAVE.gfx = 'high'; FX.autoLow = false; saveGame(); pauseGame.refresh(); };
   $('gLo').onclick = () => { SAVE.gfx = 'low'; saveGame(); pauseGame.refresh(); };
-  $('quitBtn').onclick = () => { G.state = 'menu'; startMission(SAVE.level); G.started = false; $('hud').classList.add('hidden'); showStart(); };
+  let armed = 0; // abandoning needs a second click within 3 s
+  $('quitBtn').onclick = e => {
+    const b = e.currentTarget; AU.init();
+    if (!armed) { armed = setTimeout(() => { armed = 0; b.textContent = 'Abandon mission'; b.classList.remove('armed'); }, 3000); b.textContent = 'Click again to abandon'; b.classList.add('armed'); AU.play('err'); return; }
+    clearTimeout(armed);
+    G.state = 'menu'; startMission(SAVE.level); G.started = false; $('hud').classList.add('hidden'); showStart();
+  };
 }
 /* volume sliders (pause screen): master, effects, music; saved when you let go */
 const VOL_ROWS = [['vol', 'Volume', 1], ['sfxVol', 'Effects', 1], ['musVol', 'Music', 0.8]];
@@ -589,22 +696,29 @@ pauseGame.refresh = () => { G.state = 'play'; pauseGame(); };
 function resumeGame() { hideScreen(); G.state = 'play'; input.active = true; AU.init(); aqReset(false); }
 function showResult(win) {
   G.state = 'over'; input.active = false; clearKeys();
-  const acc = G.shots ? Math.round(G.hits / G.shots * 100) : 0;
-  const libTxt = (G.libGain >= 0 ? '+' : '') + (G.libGain || 0) + '% sector liberation' + (G.libDone ? ' · SECTOR LIBERATED!' : ' (' + SAVE.lib + '%)');
+  const acc = G.shots ? Math.round(G.hits / G.shots * 100) : 0, w = G.world, di = clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1);
   const rows = [['Bugs killed', G.kills, ''], ['Accuracy', Math.min(100, acc), '%'], ['Stratagems used', G.stratUsed, ''], ['Reinforcements used', G.deaths, ''], ['Killed by own fire', G.ffDeaths || 0, ''],
-    win ? ['Samples extracted', G.earn ? G.earn.c + G.earn.r : 0, ''] : ['Samples lost', G.samples || 0, ''], ['Time', Math.round(G.time), 'time']];
+    win ? ['Samples extracted', G.earn ? G.earn.c + G.earn.r : 0, ''] : ['Samples lost', G.samples || 0, ''], ['Mission time', Math.round(G.time), 'time']];
   const medal = G.medal || '';
-  const why = win ? (G.earn && G.earn.mult !== 1 ? '<p class="lib-res' + (G.earn.mult > 1 ? ' up' : '') + '">Difficulty pay ×' + G.earn.mult + ' · bank ' + SAVE.samples.c + ' samples, ' + SAVE.samples.r + ' rare</p>' : '<p class="lib-res">Bank: ' + SAVE.samples.c + ' samples, ' + SAVE.samples.r + ' rare</p>')
+  const why = win ? '<p class="lib-res' + (G.earn && G.earn.mult > 1 ? ' up' : '') + '">' + (G.earn && G.earn.mult !== 1 ? 'Difficulty pay ×' + G.earn.mult + ' · ' : '') + 'Bank <i class="smp"></i>' + SAVE.samples.c + ' <i class="smp r"></i>' + SAVE.samples.r + '</p>'
     : '<p class="lib-res down">' + (G.failWhy || 'Mission failed') + (G.lastCause ? ' · last killed by ' + G.lastCause : '') + (G.salvage ? ' · ' + G.salvage + ' samples salvaged' : G.samples ? ' · samples lost' : '') + '</p>';
+  const libFrom = G.libDone ? 0 : clamp((SAVE.lib || 0) - (G.libGain || 0), 0, 100), libTo = G.libDone ? 100 : (SAVE.lib || 0);
+  const o = SAVE.order;
   showScreen(
-    '<h2 class="big-res ' + (win ? 'win' : 'lose') + '">' + (win ? 'MISSION COMPLETE' : 'MISSION FAILED') + '</h2>' +
-    '<div class="rrows">' + rows.map((r, i) => '<div class="rrow" id="rr' + i + '"><span>' + r[0] + '</span><b>–</b></div>').join('') + '</div>' +
-    '<div id="medal"></div>' + why +
-    '<p class="lib-res' + (G.libGain > 0 ? ' up' : '') + '">' + libTxt + '</p>' +
-    (G.orderDone ? '<p class="lib-res up">MAJOR ORDER COMPLETE: ' + G.orderDone.text + ' · +' + G.orderDone.reward.c + ' samples, +' + G.orderDone.reward.r + ' rare</p>' : SAVE.order && G.ord ? '<p class="lib-res">Major order: +' + G.ord + ' (' + SAVE.order.prog + '/' + SAVE.order.goal + ')</p>' : '') +
-    '<button class="big" id="againBtn">' + (win ? 'Next mission (' + SAVE.level + ')' : 'Retry mission') + '</button>' +
+    '<div class="res-head"><small>' + w.name.toUpperCase() + ' · MISSION ' + G.level + ' · ' + DIFFS[di].name.toUpperCase() + '</small>' +
+    '<h2 class="big-res ' + (win ? 'win' : 'lose') + '">' + (win ? 'MISSION COMPLETE' : 'MISSION FAILED') + '</h2></div>' +
+    '<div class="res-grid">' +
+      '<div class="rrows">' + rows.map((r, i) => '<div class="rrow" id="rr' + i + '"><span>' + r[0] + '</span><b>–</b></div>').join('') + '</div>' +
+      '<div class="res-side">' +
+        '<div id="medal">' + (win ? '' : '<div class="res-x">✕</div>') + '</div>' + why +
+        '<div class="res-bar"><div><span>Sector ' + (G.libDone ? (SAVE.sector || 2) - 1 : (SAVE.sector || 1)) + ' liberation</span><b class="' + (G.libGain > 0 ? 'up' : G.libGain < 0 ? 'down' : '') + '">' + (G.libGain >= 0 ? '+' : '') + (G.libGain || 0) + '%</b></div><div class="lib-bar"><i id="libFill" style="width:' + libFrom + '%"></i></div>' + (G.libDone ? '<small class="up">SECTOR LIBERATED!</small>' : '<small>' + libTo + '%</small>') + '</div>' +
+        (G.orderDone ? '<div class="res-bar mo"><div><span>Major order complete</span><b class="up">✔</b></div><small class="up">' + G.orderDone.text + ' · +' + G.orderDone.reward.c + ' samples, +' + G.orderDone.reward.r + ' rare</small></div>'
+          : o && G.ord ? '<div class="res-bar mo"><div><span>Major order</span><b class="up">+' + G.ord + '</b></div><div class="lib-bar"><i style="width:' + Math.round(o.prog / o.goal * 100) + '%"></i></div><small>' + orderText(o) + ' · ' + o.prog + '/' + o.goal + '</small></div>' : '') +
+      '</div>' +
+    '</div>' +
+    '<button class="big" id="againBtn">' + (win ? 'Next mission (' + SAVE.level + ')' : 'Retry mission') + ' <kbd>Enter</kbd></button>' +
     '<p class="note">\u201C' + SLOGANS[(Math.random() * SLOGANS.length) | 0] + '\u201D · ' + SAVE.wins + ' missions won · ' + SAVE.kills + ' bugs killed</p>'
-  , '', 'war-bg');
+  , 'wide result', 'war-bg');
   rows.forEach((r, i) => setTimeout(() => { // count each row up in turn
     const el = $('rr' + i); if (!el) return;
     el.classList.add('in'); AU.play('tick');
@@ -612,6 +726,12 @@ function showResult(win) {
     const step = now => { const f = Math.min(1, (now - t0) / 400); el.lastChild.textContent = fmt(Math.round(r[1] * f)); if (f < 1 && el.isConnected) requestAnimationFrame(step); };
     requestAnimationFrame(step);
   }, 300 + i * 380));
-  if (medal) setTimeout(() => { const m = $('medal'); if (!m) return; m.innerHTML = '<div class="medal ' + medal + '"><i></i><span>' + medal.toUpperCase() + ' MEDAL' + (G.medalNew ? ' · NEW BEST' : '') + '</span></div>'; AU.play('done'); }, 300 + rows.length * 380 + 200);
-  $('againBtn').onclick = () => { startMission(SAVE.level); G.started = false; $('hud').classList.add('hidden'); showStart(); };
+  const tEnd = 300 + rows.length * 380;
+  setTimeout(() => { const f = $('libFill'); if (f) f.style.width = libTo + '%'; }, tEnd - 200); // liberation bar slides to its new value
+  if (medal) setTimeout(() => { const m = $('medal'); if (!m) return; m.innerHTML = '<div class="medal ' + medal + '"><i></i><span>' + medal.toUpperCase() + ' MEDAL' + (G.medalNew ? '<small>NEW BEST</small>' : '') + '</span></div>'; AU.play('done'); }, tEnd + 200);
+  let gone = false;
+  const go = () => { gone = true; removeEventListener('keydown', onKey); startMission(SAVE.level); G.started = false; $('hud').classList.add('hidden'); showStart(); };
+  const onKey = e => { if (e.code === 'Enter' && G.state === 'over' && $('againBtn')) { e.preventDefault(); go(); } };
+  setTimeout(() => { if (!gone) addEventListener('keydown', onKey); }, 600); // a held key from the fight doesn't skip the screen
+  $('againBtn').onclick = go;
 }
