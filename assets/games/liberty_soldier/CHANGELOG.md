@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-08
+- Fixed: shots now hit a bug that is right on top of you. Bullets used to start at the gun muzzle, past a bug pressed against you, so point-blank shots flew through it.
 - Fixed: a lost mission now really salvages half your common samples (dying used to drop them first, so the salvage was always 0), and the results show how many were lost.
 - Fixed: scrolling on a trackpad no longer flips weapons back and forth; one scroll gesture swaps once.
 - Phones and tablets now get a note that the game needs a keyboard and mouse.
