@@ -226,6 +226,18 @@ function genDeco(w, level) {
     for (let i = 0; i < 340; i++) dc.tufts.push({ x: r() * W, y: r() * H, n: 5 + ((r() * 5) | 0), s: 6 + r() * 9, a: -Math.PI / 2 + (r() - 0.5) * 0.8, c: r() });
     for (let i = 0, t = 0; i < 28 && t < 200; t++) { const x = r() * W, y = r() * H, R = 7 + r() * 13; if (!clear(x, y, R)) continue; dc.resin.push({ x, y, R, edge: blobRadii(r, 10, 0.75, 1.1) }); i++; }
   }
+  // extra ground detail (drawing only): scattered stones, deep fissures, biome clumps (lichen rosettes / soot burns / frost crystals)
+  const q = mulberry32((level * 9157) ^ 0x7e11a), qc = (s) => { const pts = [], n = 5 + ((q() * 3) | 0), a0 = q() * TAU; for (let k = 0; k < n; k++) { const a = a0 + (k / n) * TAU, d = s * (0.6 + q() * 0.5); pts.push(Math.cos(a) * d, Math.sin(a) * d); } return pts; };
+  dc.stones = []; dc.fiss = []; dc.clumps = [];
+  for (let i = 0; i < 520; i++) { const s = 1.8 + q() * q() * 6; dc.stones.push({ x: q() * W, y: q() * H, s, pts: qc(s) }); }
+  for (let i = 0, t = 0; i < 46 && t < 400; t++) {
+    let x = q() * W, y = q() * H, a = q() * TAU; if (!clear(x, y, 60)) continue;
+    const main = [x, y]; for (let k = 4 + ((q() * 5) | 0); k > 0; k--) { a += (q() - 0.5) * 1; const l = 12 + q() * 22; x += Math.cos(a) * l; y += Math.sin(a) * l; main.push(x, y); }
+    const lines = [main];
+    for (let k = 2; k < main.length - 2; k += 2) if (q() < 0.4) { let bx = main[k], by = main[k + 1], ba = a + (q() < 0.5 ? 1 : -1) * (0.7 + q() * 0.6); const br = [bx, by]; for (let j = 0; j < 2; j++) { ba += (q() - 0.5) * 0.8; const l = 8 + q() * 14; bx += Math.cos(ba) * l; by += Math.sin(ba) * l; br.push(bx, by); } lines.push(br); }
+    dc.fiss.push({ x: main[0], y: main[1], r: 200, lines, w: 1.6 + q() * 2.2 }); i++;
+  }
+  for (let i = 0; i < 160; i++) { const x = q() * W, y = q() * H; if (!clear(x, y, 20)) continue; dc.clumps.push({ x, y, s: 5 + q() * 12, n: 4 + ((q() * 5) | 0), ph: q() * TAU, c: q() }); }
 }
 
 function pushOut(e, r, margin) { // margin: how far past the map edge this entity may go (the player may step out)
