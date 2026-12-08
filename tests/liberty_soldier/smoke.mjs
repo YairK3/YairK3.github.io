@@ -57,7 +57,8 @@ try {
     await deploy(page);
     await page.evaluate(() => {
       __g.god();
-      spawnGroup(G.player.x, G.player.y, 10, 250, 380, true); setInterval(() => { if (G.state === 'play' && G.aliens.filter(a => a.aggro).length < 6) spawnGroup(G.player.x, G.player.y, 6, 280, 400, true); }, 4000); // something to fight
+      const near = n => { for (let i = 0; i < n; i++) { const t = Math.random() * 6.28, r = 260 + Math.random() * 140, x = G.player.x + Math.cos(t) * r, y = G.player.y + Math.sin(t) * r; if (freeSpot(x, y, 16)) spawnAlien(i % 4 ? 'skitter' : 'hunter', x, y, true, true); } };
+      near(10); setInterval(() => { if (G.state === 'play') near(4); }, 4000); // something to fight (forced past the bug cap, which the planet's own bugs already fill)
       setInterval(() => {
         if (G.state !== 'play') return; const p = G.player; if (p.dead) return; p.hp = 1e9;
         let best = null, bd = 1e9; for (const a of G.aliens) { const d = Math.hypot(a.x - p.x, a.y - p.y); if (d < bd) { bd = d; best = a; } }
