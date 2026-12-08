@@ -47,7 +47,7 @@ function clearKeys() {
 const GAME_KEYS = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab']);
 addEventListener('keydown', e => {
   if (e.metaKey) { clearKeys(); return; }
-  if (input.active && GAME_KEYS.has(e.code)) e.preventDefault();
+  if (input.active && (GAME_KEYS.has(e.code) || (e.ctrlKey && /^Key[A-Z]$/.test(e.code)))) e.preventDefault(); // Ctrl is the dive key: Ctrl+S/D/A/F mid-fight must not open browser dialogs
   const was = keys[e.code];
   keys[e.code] = true;
   if (!was && input.onDown) input.onDown(e.code, e);

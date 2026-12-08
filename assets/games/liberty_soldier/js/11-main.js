@@ -29,6 +29,8 @@ input.onDown = (code, e) => {
 };
 input.onUp = code => { if (code === 'Space' && CM.open) closeMenu(); };
 input.onClear = () => { if (CM.open) closeMenu(); };
+// Ctrl+W (Ctrl is the dive key, W walks) or a stray close would end a mission silently: ask first while one is running
+addEventListener('beforeunload', e => { if (G.state === 'play' || G.state === 'pause') { e.preventDefault(); e.returnValue = ''; } });
 input.onHide = () => { if (G.state === 'play') pauseGame(); };
 
 addEventListener('mousemove', e => { mouse.sx = e.clientX; mouse.sy = e.clientY; mouse.moved = true; });
