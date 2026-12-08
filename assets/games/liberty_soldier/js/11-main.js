@@ -62,10 +62,12 @@ cv.addEventListener('wheel', e => {
    Judges the median of the last 120 frame times, never single frames. Ignores 4 s after a mission
    starts, after resuming and after the tab comes back, and skips clamped (hitch) frames.
    Steps: median > 26 ms for 4 s lowers resolution (min 0.5); then median > 30 ms for 6 s turns
-   lighting off (FX.autoLow). If it then runs < 14 ms for 10 s, lighting comes back once per mission. */
-const AQ = { buf: new Float32Array(120), tmp: new Float32Array(120), n: 0, i: 0, grace: 4, med: 0, tick: 0, slow: 0, vslow: 0, fast: 0, retried: false, warned: false };
+   lighting off (FX.autoLow). If it then runs < 14 ms for 10 s, lighting comes back once per mission.
+   A resolution that proved too slow is never climbed back to (AQ.ceil) until the window is resized. */
+const AQ = { buf: new Float32Array(120), tmp: new Float32Array(120), n: 0, i: 0, grace: 4, med: 0, tick: 0, slow: 0, vslow: 0, fast: 0, retried: false, warned: false, ceil: 1 };
 function aqReset(newMission) { AQ.n = 0; AQ.i = 0; AQ.grace = 4; AQ.slow = AQ.vslow = AQ.fast = 0; if (newMission) AQ.retried = false; }
 document.addEventListener('visibilitychange', () => aqReset(false));
+addEventListener('resize', () => { AQ.ceil = 1; }); // a different window size: let every resolution be tried again
 function autoQuality(rawDt, dt, work) {
   if (work != null) AQ.work = (AQ.work == null ? work : AQ.work * 0.95 + work * 0.05) ; // ms of CPU work per frame (smoothed)
   if (G.state !== 'play' || document.hidden) return;
@@ -78,12 +80,13 @@ function autoQuality(rawDt, dt, work) {
   AQ.slow = med > 0.026 ? AQ.slow + dt : 0;
   AQ.vslow = med > 0.030 && QUALITY <= 0.5 ? AQ.vslow + dt : 0;
   AQ.fast = med < 0.014 || (AQ.work != null && AQ.work < 7 && med < 0.0185) ? AQ.fast + dt : 0; // a 60 Hz screen never reports < 14 ms, so cheap frames count as fast
-  if (AQ.slow > 4 && QUALITY > 0.5) { QUALITY = Math.max(0.5, QUALITY - 0.25); resize(); aqReset(false); AQ.grace = 1; }
+  if (AQ.slow > 4 && QUALITY > 0.5) { AQ.ceil = QUALITY - 0.25; QUALITY = Math.max(0.5, QUALITY - 0.25); resize(); aqReset(false); AQ.grace = 1; } // remember: this resolution was too slow
   else if (AQ.vslow > 6 && fxOn()) {
     FX.autoLow = true; AQ.vslow = 0;
     if (!AQ.warned) { AQ.warned = true; msg('Lighting reduced for speed. Esc to change.', '#ffd23c'); }
   } else if (AQ.fast > 10 && FX.autoLow && !AQ.retried && SAVE.gfx !== 'low') { FX.autoLow = false; AQ.retried = true; AQ.fast = 0; }
-  else if (AQ.fast > 8 && QUALITY < 1 && !FX.autoLow) { QUALITY = Math.min(1, QUALITY + 0.25); resize(); aqReset(false); AQ.grace = 1; }
+  // never climb back to a resolution that was already too slow (a GPU-bound laptop looked fast at the lower one and flipped back and forth)
+  else if (AQ.fast > 8 && QUALITY < AQ.ceil && !FX.autoLow) { QUALITY = Math.min(AQ.ceil, QUALITY + 0.25); resize(); aqReset(false); AQ.grace = 1; }
 }
 
 /* ---------- loop ---------- */
