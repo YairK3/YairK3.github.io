@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-08
+- New objectives: from mission 2 the main goal changes from planet to planet. Besides uploading data at 3 uplinks you may have to **power a generator** (carry 3 power cells to it, you can't shoot while carrying, then hold it while it spins up) or **hunt the alpha** (a huge armoured brute that roams with a guard; follow its signal on the map and hit its back). Two new optional goals: an **egg clutch** to destroy before it hatches into a breach, and a **listening post** to plant near a nest without being hunted, which shows every bug on the minimap.
 - Briefing: hovering stratagems near the bottom of the Loadout tab (support weapons especially) no longer makes the cards jump around. The tooltip now floats over the page and opens above the card when there is no room below.
 - New stratagem icons: every stratagem has a bold, flat icon in its category colour on a near-black field inside a thick frame, with cream highlights. Shown in the briefing loadout, the bottom bar, the HUD and the pause screen.
 - Speed: automatic graphics quality no longer flips the resolution up and down every few seconds on laptops with a slow graphics chip. A resolution that proved too slow stays off until the window is resized.

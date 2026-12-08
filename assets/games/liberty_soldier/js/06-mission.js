@@ -66,6 +66,7 @@ function startMission(level) {
     const a = spawnAlien(i === 0 && level > 1 ? 'spitter' : 'skitter', n.x + rand(-90, 90), n.y + rand(-90, 90), false);
     if (a) { a.emerge = 0; pushOut(a, a.r); }
   }
+  objStart();
   buildMinimapBase();
 }
 
@@ -92,12 +93,12 @@ function spawnGroup(cx, cy, n, minR, maxR, aggro) {
 }
 /* fewer and smaller breaches as hive nests die: 1 with all nests alive, 0.3 with none left */
 function hiveFactor() { const n = G.world.nests.length; return n ? 0.3 + 0.7 * nestsLeft() / n : 1; }
-function doneCount() { return G.world.terminals.filter(t => t.done).length; }
+function doneCount() { const w = G.world; return w.main === 'cells' ? w.gen.cells : w.main === 'alpha' ? (w.alphaDead ? 3 : 0) : w.terminals.filter(t => t.done).length; } // main objective progress out of 3
 function nestsLeft() { return G.world.nests.filter(n => !n.dead).length; }
 
 function checkObjectives() {
   if (G.phase !== 'obj') return;
-  if (doneCount() === G.world.terminals.length && nestsLeft() === 0) {
+  if (mainDone() && nestsLeft() === 0) {
     G.phase = 'exfil';
     msg('Objectives complete. Go to extraction!', '#ffd23c');
     AU.play('done');
@@ -170,6 +171,7 @@ function updateMission(dt) {
     if (G.extractT <= 0) { G.extractT = -1; G.shuttle.state = 'wait'; msg('Heron landed. Board the ramp!', '#ffd23c'); }
   }
   if (G.shuttle) updateHeron(dt);
+  updateObjectives(dt);
   updateBreaches(dt);
   if (w.tower && !w.tower.dead && Math.random() < dt * 5) { const q = part(w.tower.x + 12 + rand(-6, 6), w.tower.y - 46, rand(-15, 15), -rand(20, 45), rand(1.5, 2.5), rand(5, 9), 'rgba(255,140,40,.35)', 0.97, 12); q.kind = 3; }
   // patrols pick a new point when they reach theirs
@@ -185,7 +187,7 @@ function updateMission(dt) {
     const bb = w.blackbox; // optional: carry the black box to the landing pad
     if (bb && !bb.delivered) {
       if (bb.carried) { bb.x = p.x; bb.y = p.y; if (d2(p.x, p.y, w.extract.x, w.extract.y) < 96 * 96) { bb.carried = false; bb.delivered = true; G.optDone = true; G.carried.c += 3; G.carried.r += 1; msg('Black box delivered (+3 samples, +1 rare)', '#7dff8a'); AU.play('sting'); } }
-      else if (p.diveT <= 0 && p.ragT <= 0 && d2(p.x, p.y, bb.x, bb.y) < 26 * 26 && !bb.cool) { bb.carried = true; msg('Black box picked up: carry it to the landing pad (E to drop)', '#ffd23c'); AU.play('pickup'); }
+      else if (p.diveT <= 0 && p.ragT <= 0 && d2(p.x, p.y, bb.x, bb.y) < 26 * 26 && !bb.cool && !carrying()) { bb.carried = true; msg('Black box picked up: carry it to the landing pad (E to drop)', '#ffd23c'); AU.play('pickup'); }
       if (bb.cool) bb.cool = Math.max(0, bb.cool - dt);
     }
   }

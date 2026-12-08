@@ -149,11 +149,11 @@ function updateHUD(dt) {
   const card = (cls, text, cnt, sub, f) => '<div class="oc ' + cls + '"><i></i><span>' + text + '</span>' + (cnt ? '<b>' + cnt + '</b>' : '') + (sub ? '<small>' + sub + '</small>' : '') + (f != null ? '<q><u style="width:' + (clamp(f, 0, 1) * 100).toFixed(1) + '%"></u></q>' : '') + '</div>';
   const pips = (n, of) => { let h = '<span class="opips">'; for (let i = 0; i < of; i++) h += '<i' + (i < n ? ' class="on"' : '') + '></i>'; return h + '</span>'; };
   if (G.phase === 'obj') {
-    obj += card('b' + (done === 3 ? ' ok' : ''), 'UPLOAD DATA', done + '/3', pips(done, 3));
-    for (const t of w.terminals) if (t.inside && !t.done && t.unlocked) obj += card('b sub up', 'UPLOADING ' + t.label, Math.floor(t.progress * 100) + '%', '', t.progress);
+    obj += mainCards(card, pips);
     obj += card('o' + (nl === 0 ? ' ok' : ''), 'DESTROY NESTS', (w.nests.length - nl) + '/' + w.nests.length, w.nests.length <= 8 ? pips(w.nests.length - nl, w.nests.length) : '');
     if (w.optional === 'tower') obj += card('o opt' + (G.optDone ? ' ok' : ''), 'SPORE TOWER', G.optDone ? '✔' : '', 'Optional · jams stratagems nearby');
     else if (w.blackbox) obj += card('y opt' + (G.optDone ? ' ok' : ''), 'BLACK BOX', G.optDone ? '✔' : w.blackbox.carried ? 'CARRYING' : '', 'Optional · carry it to the landing pad');
+    else obj += extraOptCard(card);
   } else if (G.result === 'win') obj += card('y ok', 'EXTRACTED', '');
   else if (G.shuttle && G.shuttle.state === 'wait') obj += card('y act', 'BOARD THE HERON', '', 'Stand on the ramp', G.shuttle.board || 0);
   else if (G.shuttle) obj += card('y act', 'HOLD THE PAD', '', 'The Heron is landing');
@@ -241,6 +241,7 @@ function drawCompass() {
   add(w.extract.x, w.extract.y, G.phase === 'exfil' ? '#ffd23c' : 'rgba(255,210,60,.45)', G.phase === 'exfil' ? 3 : 0);
   if (w.tower && !w.tower.dead) add(w.tower.x, w.tower.y, '#ff6a3a', 1);
   if (w.blackbox && !w.blackbox.delivered && !w.blackbox.carried) add(w.blackbox.x, w.blackbox.y, 'rgba(255,210,60,.8)', 1);
+  for (const q of objPoints()) add(q[0], q[1], q[2], q[4]);
   for (const sd of G.sampleDrops) add(sd.x, sd.y, '#7dff8a', 1);
   let near = null; for (const m of CMP_MARKS) if (m.pri > 0 && (!near || m.dist < near.dist)) near = m;
   CMP_MARKS.sort((a, b) => a.sx - b.sx);
@@ -384,9 +385,9 @@ function showStart() {
         '<nav class="br-tabs">' + BRIEF_TABS.map(([id, n], i) => '<button data-tab="' + id + '"><em>' + (i + 1) + '</em>' + n + (id === 'ship' ? '<b id="shipCount"></b>' : id === 'loadout' ? '<b id="loCount"></b>' : '') + '</button>').join('') + '</nav>' +
         '<section class="br-tab" data-tab="mission">' +
           '<h3 class="br-h">Objectives</h3><div class="br-objs">' +
-            objRow('b', '▲', 'Upload data at 3 uplinks', 'Type each uplink\'s code, then hold it for 16 s') +
+            mainBrief(objRow) +
             objRow('o', '◆', 'Destroy ' + w.nests.length + ' hive nests', 'Grenades and explosives seal the holes') +
-            (w.optional === 'tower' ? objRow('o opt', '✦', 'Optional: spore tower', 'It jams stratagems nearby. Explosives or heavy rounds') : objRow('y opt', '■', 'Optional: black box', 'Carry it to the landing pad')) +
+            optBrief(objRow) +
             objRow('y', '⬆', 'Extract', 'Call the Heron at the pad and hold for 60 s') +
           '</div>' +
           '<p class="br-time">Destroyer leaves orbit in <b>' + (MISSION_LIMIT / 60) + ' min</b></p>' +
@@ -676,7 +677,7 @@ function pauseGame() {
       '<div class="pz-r">' +
         '<h3 class="br-h">Mission status</h3><div class="pz-stats">' +
           stat('Destroyer', G.departed ? 'GONE' : fmtTime(Math.ceil(left)), G.departed || left < 180 ? 'bad' : '') +
-          (G.phase === 'obj' ? stat('Uplinks', doneCount() + '/3', 'b') + stat('Nests', (w.nests.length - nestsLeft()) + '/' + w.nests.length, 'o') : stat('Objective', 'EXTRACT', 'y')) +
+          (G.phase === 'obj' ? stat(mainStat()[0], mainStat()[1], 'b') + stat('Nests', (w.nests.length - nestsLeft()) + '/' + w.nests.length, 'o') : stat('Objective', 'EXTRACT', 'y')) +
           stat('Kills', G.kills) + stat('Reinforcements', G.lives) + stat('Samples', G.carried.c + (G.carried.r ? ' + ' + G.carried.r + 'R' : ''), 'g') +
         '</div>' +
         '<h3 class="br-h">Your stratagems</h3>' + codesTable(G.active) +

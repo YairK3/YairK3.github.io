@@ -376,7 +376,8 @@ function pickUpPack(pod, i) {
 function interact() {
   const p = G.player;
   if (p.dead) return;
-  const bb = G.world.blackbox; if (bb && bb.carried) { bb.carried = false; bb.cool = 1; msg('Black box dropped'); return; }
+  { const c = carrying(); if (c) { dropCarried(p, true); msg(c === G.world.blackbox ? 'Black box dropped' : 'Power cell dropped'); return; } }
+  if (objInteract(p)) return;
   for (const c of G.world.caches) if (!c.open && d2(p.x, p.y, c.x, c.y) < 40 * 40) { openCache(c); return; }
   for (const t of G.world.terminals) if (t.inside && !t.unlocked && !t.done) { G.termPanel = { t, input: '', err: 0 }; AU.play('beep', 0); return; } // uplink code panel
   for (let i = 0; i < G.pods.length; i++) {
