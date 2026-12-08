@@ -11,11 +11,22 @@ const HUD = (() => {
     else if (prop === 'width') el.style.width = val;
     else if (prop === 'cls') el.className = val;
   }
-  function reset() { for (const k in cache) delete cache[k]; H.trail = 100; H.trailT = 0; H.lastHp = null; H.kills = 0; H.streak = 0; H.streakT = 0; const s = $('streak'); if (s) s.className = ''; }
+  function reset() { for (const k in cache) delete cache[k]; cardsHtml = null; H.trail = 100; H.trailT = 0; H.lastHp = null; H.kills = 0; H.streak = 0; H.streakT = 0; const s = $('streak'); if (s) s.className = ''; }
   const H = { set, reset, trail: 100, trailT: 0, lastHp: null, kills: 0, streak: 0, streakT: 0 };
   return H;
 })();
 
+/* objective cards: update the cards in place (matched by title) instead of rewriting the list, so a ticking timer
+   doesn't restart every card's fade-in animation (that made the lower cards flash and look see-through) */
+let cardsHtml = null;
+function setCards(html) {
+  if (html === cardsHtml) return;
+  cardsHtml = html;
+  const box = $('objectives'), t = document.createElement('template'); t.innerHTML = html;
+  const nw = [...t.content.children], old = [...box.children], title = el => (el.querySelector('span') || el).textContent;
+  if (nw.length !== old.length || nw.some((el, i) => title(el) !== title(old[i]))) { box.replaceChildren(...nw); return; }
+  nw.forEach((el, i) => { const o = old[i]; if (o.className !== el.className) o.className = el.className; if (o.innerHTML !== el.innerHTML) o.innerHTML = el.innerHTML; });
+}
 /* ---------- icons (inline SVG, drawn for this game) ---------- */
 const ARROW_SVG = '<path d="M6 .5 11.5 6.5H8.2V11.5H3.8V6.5H.5Z"/>';
 function arrowsHtml(code, typed, dim) {
@@ -76,6 +87,29 @@ const WSIL = {
   rocket: '<path d="M1 5.5h55l6 3.5-6 3.5H1zM17 12.5h5.5v6H17zM29 12.5h4.5v4H29z"/>',
 };
 const SKULL = '<svg viewBox="0 0 16 16"><path fill-rule="evenodd" d="M8 1a6 6 0 0 0-6 6c0 2 1 3.4 2 4.2V14h2v-1.5h1V14h2v-1.5h1V14h2v-2.8c1-.8 2-2.2 2-4.2a6 6 0 0 0-6-6zM5.5 6.2a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2zm5 0a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2z"/></svg>';
+const OBJ_ICON = { // 48×48 objective glyphs in the stratagem icon style (fill = the objective colour, class h = cream highlight)
+  uplink: '<path d="M21 26h6l5 19H16z"/><path d="M8 8a20 20 0 0 0 26 26z"/><path class="h" d="M12 13a14 14 0 0 0 16 16l-4 3a18 18 0 0 1-15-15z"/><path d="M22 20l4-4 3 3-4 4z"/><path class="h" d="M33 6a12 12 0 0 1 9 9l-4 1a8 8 0 0 0-6-6zM31 1a17 17 0 0 1 16 16h-3a14 14 0 0 0-13-13z"/>',
+  nest: '<path d="M3 42c3-14 10-24 21-24s18 10 21 24z"/><path class="h" d="M15 42c1-7 4-12 9-12s8 5 9 12z"/><path d="M12 22l-4-9 6 6zM36 22l4-9-6 6zM24 18v-9l2 9z"/>',
+  relay: '<path d="M14 9h20v34H14z"/><path d="M19 4h10v5H19z"/><path class="h" d="M26 13l-7 12h5l-2 12 8-14h-5l3-10z"/>',
+  cantor: '<path d="M24 6c11 0 18 8 18 18 0 8-5 15-12 18v-6h-4v6h-4v-6h-4v6C11 39 6 32 6 24 6 14 13 6 24 6z"/><path class="h" d="M12 22l9 3-1 5-8-3zM36 22l-9 3 1 5 8-3z"/><path d="M8 10L2 2l10 5zM40 10l6-8-10 5z"/>',
+  tower: '<path d="M18 45l3-30h6l3 30z"/><path d="M24 2l7 13H17z"/><path class="h" d="M21 22h6v4h-6zM20 32h8v4h-8z"/><path class="h" d="M8 12a3 3 0 1 1 0 .1zM40 9a3 3 0 1 1 0 .1zM38 22a2.5 2.5 0 1 1 0 .1zM9 25a2.5 2.5 0 1 1 0 .1z"/>',
+  eggs: '<path d="M15 44c-6 0-9-4-9-10s4-14 9-14 9 8 9 14-3 10-9 10z"/><path d="M33 44c-6 0-9-4-9-10s4-14 9-14 9 8 9 14-3 10-9 10z"/><path d="M24 26c-5 0-8-4-8-9s3-13 8-13 8 8 8 13-3 9-8 9z"/><path class="h" d="M20 12c1-3 2-4 3-4l-1 6zM11 30c1-3 2-4 3-4l-1 6zM29 30c1-3 2-4 3-4l-1 6z"/>',
+  post: '<path d="M20 4h8a6 6 0 0 1 6 6v12a6 6 0 0 1-6 6h-8a6 6 0 0 1-6-6V10a6 6 0 0 1 6-6z"/><path class="h" d="M19 10h10v3H19zM19 16h10v3H19z"/><path d="M8 20h4a12 12 0 0 0 24 0h4a16 16 0 0 1-14 16v6h7v4H15v-4h7v-6A16 16 0 0 1 8 20z"/>',
+  blackbox: '<path d="M5 16h38v28H5z"/><path d="M16 8h16v8h-4v-4h-8v4h-4z"/><path class="h" d="M5 26h38v4H5z"/><path class="h" d="M20 33h8v6h-8z"/>',
+  extract: '<path d="M24 2l9 12v18l6 6v6l-9-4H18l-9 4v-6l6-6V14z"/><path class="h" d="M21 16h6v6h-6z"/><path class="h" d="M20 40h8l-4 7z"/>',
+  hazard: '<path d="M24 3l22 40H2z"/><path class="h" d="M21 16h6l-1 14h-4zM21 34h6v5h-6z"/>',
+  order: '<path d="M24 2l6.5 14 15.5 1.7-11.6 10.4 3.3 15.3L24 35.5l-13.7 7.9 3.3-15.3L2 17.7l15.5-1.7z"/><path class="h" d="M24 9l3.8 8.5-3.8.5-3.8-.5z"/>',
+  samples: '<path d="M17 3h14v5h-2v11l11 20c2 4 0 6-4 6H12c-4 0-6-2-4-6l11-20V8h-2z"/><path class="h" d="M13 33h22l3 6c1 2 0 3-2 3H12c-2 0-3-1-2-3z"/>',
+};
+const EMBLEM = '<svg class="emblem" viewBox="0 0 64 64"><use href="#emblem"/></svg>'; // the Liberty Command badge (symbol in index.html)
+const objIcon = k => '<svg viewBox="0 0 48 48">' + (OBJ_ICON[k] || OBJ_ICON.order) + '</svg>';
+/* which glyph a HUD objective card shows, from its colour class and title */
+function ocIcon(cls, text) {
+  if (/\bhz\b/.test(cls)) return 'hazard';
+  const t = text.toUpperCase();
+  for (const [re, k] of [[/UPLOAD/, 'uplink'], [/NEST|BREACH|BROOD|HIVE/, t.includes('BROOD') ? 'eggs' : 'nest'], [/RELAY|CORE/, 'relay'], [/CANTOR/, 'cantor'], [/TOWER/, 'tower'], [/BLACK BOX/, 'blackbox'], [/POST/, 'post'], [/EXTRACT|HERON|PAD/, 'extract'], [/ORDER/, 'order'], [/SAMPLE/, 'samples']]) if (re.test(t)) return k;
+  return 'order';
+}
 const SMALL = {
   nade: '<svg class="sm" viewBox="0 0 16 16"><path d="M8 4.2a5.4 5.4 0 1 1 0 10.8A5.4 5.4 0 0 1 8 4.2zM6.2 1h3.6v2.6H6.2zM10.5 1.6l3 1.4-.8 1.4-2.6-1z"/></svg>',
   mag: '<svg class="sm" viewBox="0 0 16 16"><path d="M5 1h6.5v4.5L12.5 15H6L5 5.5z"/></svg>',
@@ -146,24 +180,24 @@ function updateHUD(dt) {
   const done = doneCount(), nl = nestsLeft();
   let obj = '';
   // a card: diamond, text, count, optional sub line and progress bar (0..1)
-  const card = (cls, text, cnt, sub, f) => '<div class="oc ' + cls + '"><i></i><span>' + text + '</span>' + (cnt ? '<b>' + cnt + '</b>' : '') + (sub ? '<small>' + sub + '</small>' : '') + (f != null ? '<q><u style="width:' + (clamp(f, 0, 1) * 100).toFixed(1) + '%"></u></q>' : '') + '</div>';
+  const card = (cls, text, cnt, sub, f) => '<div class="oc ' + cls + '">' + objIcon(ocIcon(cls, text)) + '<span>' + text + '</span>' + (cnt ? '<b>' + cnt + '</b>' : '') + (sub ? '<small>' + sub + '</small>' : '') + (f != null ? '<q><u style="width:' + (clamp(f, 0, 1) * 100).toFixed(1) + '%"></u></q>' : '') + '</div>';
   const pips = (n, of) => { let h = '<span class="opips">'; for (let i = 0; i < of; i++) h += '<i' + (i < n ? ' class="on"' : '') + '></i>'; return h + '</span>'; };
   if (G.phase === 'obj') {
     obj += mainCards(card, pips);
     obj += card('o' + (nl === 0 ? ' ok' : ''), 'DESTROY NESTS', (w.nests.length - nl) + '/' + w.nests.length, w.nests.length <= 8 ? pips(w.nests.length - nl, w.nests.length) : '');
-    if (w.optional === 'tower') obj += card('o opt' + (G.optDone ? ' ok' : ''), 'SPORE TOWER', G.optDone ? '✔' : '', 'Optional · jams stratagems nearby');
-    else if (w.blackbox) obj += card('y opt' + (G.optDone ? ' ok' : ''), 'BLACK BOX', G.optDone ? '✔' : w.blackbox.carried ? 'CARRYING' : '', 'Optional · carry it to the landing pad');
+    if (w.optional === 'tower') obj += card('o opt' + (G.optDone ? ' ok' : ''), 'SPORE TOWER', G.optDone ? '✔' : '', '');
+    else if (w.blackbox) obj += card('y opt' + (G.optDone ? ' ok' : ''), 'BLACK BOX', G.optDone ? '✔' : w.blackbox.carried ? 'CARRYING' : '', '');
     else obj += extraOptCard(card);
   } else if (G.result === 'win') obj += card('y ok', 'EXTRACTED', '');
   else if (G.shuttle && G.shuttle.state === 'wait') obj += card('y act', 'BOARD THE HERON', '', 'Stand on the ramp', G.shuttle.board || 0);
   else if (G.shuttle) obj += card('y act', 'HOLD THE PAD', '', 'The Heron is landing');
   else if (G.extractT >= 0) obj += card('y act', 'HOLD THE PAD', fmtTime(G.extractT + 0.99), '', 1 - G.extractT / 60);
   else obj += card('y', 'EXTRACT', '', 'Pad terminal · <span class="code">' + arrowsHtml('ULDRU') + '</span>');
-  if (SAVE.order && !G.tut) { const o = SAVE.order, n = Math.min(o.goal, o.prog + (G.ord || 0)); obj += card('mo', 'MAJOR ORDER', n + '/' + o.goal, orderText(o), n / o.goal); }
-  if (G.hz) { const hz = HAZARDS[G.hz.k], hn = G.hz.on > 0 ? 'Storm: ' + Math.ceil(G.hz.on) + ' s' : G.hz.quake > 0 ? 'Quake!' : hz.desc; obj += card('hz' + (G.hz.on > 0 || G.hz.quake > 0 ? ' act' : ''), hz.name.toUpperCase(), '', hn); }
-  if (G.carried.c + G.carried.r > 0 || G.sampleDrops.length) obj += card('g', 'SAMPLES', G.carried.c + (G.carried.r ? ' · ' + G.carried.r + ' rare' : ''), G.sampleDrops.length ? 'Dropped samples to recover' : '');
+  if (SAVE.order && !G.tut) { const o = SAVE.order, n = Math.min(o.goal, o.prog + (G.ord || 0)); obj += card('mo', 'MAJOR ORDER', n + '/' + o.goal, '', n / o.goal); }
+  if (G.hz) { const hz = HAZARDS[G.hz.k], hn = G.hz.on > 0 ? 'Storm: ' + Math.ceil(G.hz.on) + ' s' : G.hz.quake > 0 ? 'Quake!' : ''; obj += card('hz' + (G.hz.on > 0 || G.hz.quake > 0 ? ' act' : ''), hz.name.toUpperCase(), '', hn); }
+  if (G.carried.c + G.carried.r > 0 || G.sampleDrops.length) obj += card('g', 'SAMPLES', G.carried.c + (G.carried.r ? ' · ' + G.carried.r + ' rare' : ''), G.sampleDrops.length ? 'Recover dropped samples' : '');
   if ((G.breachBanner || 0) > 0) obj = card('o act', G.breachName || 'BUG BREACH', '') + obj;
-  HUD.set('objectives', 'html', obj);
+  setCards(obj);
   drawCompass();
 
   // messages
@@ -336,10 +370,14 @@ function bindLoadout() {
     saveGame(); buildActive(); bindLoadout();
   };
 }
-function controlsHtml() {
-  return '<div class="ctrls"><div><kbd>WASD</kbd> move</div><div><kbd>Mouse</kbd> aim · <kbd>Click</kbd> shoot</div><div><kbd>Shift</kbd> sprint</div><div><kbd>R</kbd> reload</div>' +
-    '<div><kbd>G</kbd> grenade</div><div><kbd>F</kbd> stim (heal)</div><div><kbd>1</kbd><kbd>2</kbd> / <kbd>Q</kbd> switch weapon</div><div><kbd>E</kbd> use: uplinks, caches, weapons</div>' +
-    '<div><kbd>V</kbd> / middle mouse: melee</div><div><kbd>X</kbd> use backpack</div><div><kbd>C</kbd> dive</div><div><kbd>Space</kbd> hold + arrows: stratagem</div><div><kbd>Tab</kbd> hold: map</div><div><kbd>Esc</kbd> pause</div></div>';
+function controlsHtml() { // grouped key cards: Move, Fight, Stratagems & more
+  const k = (...keys) => keys.map(x => '<kbd>' + x + '</kbd>').join('');
+  const grp = (t, rows) => '<div class="ctl-g"><h4>' + t + '</h4>' + rows.map(([keys, what]) => '<div><span>' + keys + '</span><em>' + what + '</em></div>').join('') + '</div>';
+  return '<div class="ctrls">' +
+    grp('Move', [[k('W', 'A', 'S', 'D'), 'Move'], [k('Shift'), 'Sprint'], [k('C'), 'Dive'], [k('Tab'), 'Map (hold)']]) +
+    grp('Fight', [[k('Mouse'), 'Aim'], [k('Click'), 'Shoot'], [k('R'), 'Reload'], [k('G'), 'Grenade'], [k('V'), 'Melee'], [k('1', '2') + ' ' + k('Q'), 'Switch weapon']]) +
+    grp('Stratagems & more', [[k('Space') + ' + ' + k('↑', '↓', '←', '→'), 'Call stratagem'], [k('E'), 'Use'], [k('F'), 'Stim (heal)'], [k('X'), 'Backpack'], [k('Esc'), 'Pause']]) +
+  '</div>';
 }
 /* menu tooltips: any element with data-tip shows it in one floating box (fixed, so it never moves the layout); '&#10;' breaks lines */
 const MTIP = (() => {
@@ -381,10 +419,10 @@ function showStart() {
   G.state = 'menu';
   const w = G.world, med = SAVE.medals && SAVE.medals[SAVE.level];
   if (!G.briefTab) G.briefTab = 'mission';
-  const objRow = (cls, icon, title, tip, tag) => '<div class="br-obj ' + cls + '" data-tip="' + tip + '"><i>' + icon + '</i><b>' + title + '</b>' + (tag ? '<em>' + tag + '</em>' : '') + '</div>';
+  const objRow = (cls, icon, title, tip, tag) => '<div class="br-obj ' + cls + '" data-tip="' + tip + '"><i>' + objIcon(icon) + '</i><b>' + title + '</b>' + (tag ? '<em>' + tag + '</em>' : '') + '</div>';
   showScreen(
     '<div class="br-head">' +
-      '<div><div class="ship">' + SHIP_NAME.toUpperCase() + ' · LIBERTY COMMAND</div><h1>LIBERTY <span>SOLDIER</span></h1></div>' +
+      '<div class="br-logo">' + EMBLEM + '<div><div class="ship">' + SHIP_NAME.toUpperCase() + ' · LIBERTY COMMAND</div><h1>LIBERTY <span>SOLDIER</span></h1></div></div>' +
       '<div class="br-bank"><span class="lo-samples" id="bankSamples" data-tip="Sample bank: common and rare samples to spend on unlocks and ship modules."></span><span class="br-stats"><span data-tip="Missions won">🏆 ' + SAVE.wins + '</span><span data-tip="Bugs killed">' + SKULL + ' ' + SAVE.kills + '</span></span></div>' +
     '</div>' +
     '<div class="war">' +
@@ -403,9 +441,9 @@ function showStart() {
         '<section class="br-tab" data-tab="mission">' +
           '<h3 class="br-h">Objectives</h3><div class="br-objs">' +
             mainBrief(objRow) +
-            objRow('o', '◆', w.nests.length + ' Nests', 'Destroy every hive nest. Grenades and explosives seal the holes.') +
+            objRow('o', 'nest', w.nests.length + ' Nests', 'Destroy every hive nest. Grenades and explosives seal the holes.') +
             optBrief(objRow) +
-            objRow('y', '⬆', 'Extract', 'Call the Heron at the pad and hold for 60 s.') +
+            objRow('y', 'extract', 'Extract', 'Call the Heron at the pad and hold for 60 s.') +
           '</div>' +
           '<div class="br-chips"><span class="chip" data-tip="The Super Destroyer leaves orbit after ' + (MISSION_LIMIT / 60) + ' minutes. After that: no stratagems, and dying ends the mission.">⏱ ' + (MISSION_LIMIT / 60) + ' MIN</span>' +
             (w.hazard ? '<span class="chip hz" style="--hz:' + HAZARDS[w.hazard].col + '" data-tip="' + HAZARDS[w.hazard].desc + '">⚠ ' + HAZARDS[w.hazard].name.toUpperCase() + '</span>' : '') + '</div>' +
@@ -447,7 +485,7 @@ addEventListener('keydown', e => {
 });
 function orderHtml() {
   ensureOrder(); const o = SAVE.order;
-  return '<div class="mo-card"><div class="mo-h">MAJOR ORDER #' + o.n + '</div><div class="mo-t">' + orderText(o) + '</div><small>' + (ORDER_FLAVOR[o.k] || '') + '</small><div class="lib-bar"><i style="width:' + Math.round(o.prog / o.goal * 100) + '%"></i></div><small>' + o.prog + '/' + o.goal + ' · Reward ' + o.reward.c + '<i class="smp"></i>' + o.reward.r + '<i class="smp r"></i></small></div>';
+  return '<div class="mo-card"' + (ORDER_FLAVOR[o.k] ? ' data-tip="' + ORDER_FLAVOR[o.k].replace(/"/g, '&quot;') + '"' : '') + '><div class="mo-h">' + objIcon('order') + 'MAJOR ORDER #' + o.n + '</div><div class="mo-t">' + orderText(o) + '</div><div class="lib-bar"><i style="width:' + Math.round(o.prog / o.goal * 100) + '%"></i></div><small>' + o.prog + '/' + o.goal + ' · Reward ' + o.reward.c + '<i class="smp"></i>' + o.reward.r + '<i class="smp r"></i></small></div>';
 }
 /* Super Destroyer modules: permanent upgrades bought with samples */
 function bindShip() {
@@ -683,7 +721,7 @@ function pauseGame() {
   showScreen(
     '<div class="pz">' +
       '<div class="pz-l">' +
-        '<h2>PAUSED</h2><div class="pz-sub">' + w.name.toUpperCase() + ' · MISSION ' + G.level + ' · ' + DIFFS[di].name.toUpperCase() + '</div>' +
+        '<h2>' + EMBLEM + 'PAUSED</h2><div class="pz-sub">' + w.name.toUpperCase() + ' · MISSION ' + G.level + ' · ' + DIFFS[di].name.toUpperCase() + '</div>' +
         '<button class="big" id="resumeBtn">Resume <kbd>Esc</kbd></button>' +
         '<div class="pz-opt"><span>Sound</span><span class="seg"><button id="sOn" class="' + (SAVE.sound ? 'on' : '') + '">On</button><button id="sOff" class="' + (SAVE.sound ? '' : 'on') + '">Off</button></span></div>' +
         volHtml() +
@@ -734,14 +772,14 @@ function showResult(win) {
   G.state = 'over'; input.active = false; clearKeys();
   const acc = G.shots ? Math.round(G.hits / G.shots * 100) : 0, w = G.world, di = clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1);
   const rows = [['Bugs killed', G.kills, ''], ['Accuracy', Math.min(100, acc), '%'], ['Stratagems used', G.stratUsed, ''], ['Reinforcements used', G.deaths, ''], ['Killed by own fire', G.ffDeaths || 0, ''],
-    win ? ['Samples extracted', G.earn ? G.earn.c + G.earn.r : 0, ''] : ['Samples lost', G.samples || 0, ''], ['Mission time', Math.round(G.clock || 0), 'time']];
+    win ? ['Samples extracted', G.earn ? G.earn.c + G.earn.r : 0, ''] : ['Samples lost', G.samples || 0, ''], ['Mission time', Math.round(G.clock || 0), 'time']].filter(r => r[0] !== 'Killed by own fire' || r[1]); // only show friendly-fire deaths when there were some
   const medal = G.medal || '';
   const why = win ? '<p class="lib-res' + (G.earn && G.earn.mult > 1 ? ' up' : '') + '">' + (G.earn && G.earn.mult !== 1 ? 'Difficulty pay ×' + G.earn.mult + ' · ' : '') + 'Bank <i class="smp"></i>' + SAVE.samples.c + ' <i class="smp r"></i>' + SAVE.samples.r + '</p>'
     : '<p class="lib-res down">' + (G.failWhy || 'Mission failed') + (G.lastCause ? ' · last killed by ' + G.lastCause : '') + (G.salvage ? ' · ' + G.salvage + ' samples salvaged' : G.samples ? ' · samples lost' : '') + '</p>';
   const libFrom = G.libDone ? 0 : clamp((SAVE.lib || 0) - (G.libGain || 0), 0, 100), libTo = G.libDone ? 100 : (SAVE.lib || 0);
   const o = SAVE.order;
   showScreen(
-    '<div class="res-head"><small>' + w.name.toUpperCase() + ' · MISSION ' + G.level + ' · ' + DIFFS[di].name.toUpperCase() + '</small>' +
+    '<div class="res-head">' + EMBLEM + '<small>' + w.name.toUpperCase() + ' · MISSION ' + G.level + ' · ' + DIFFS[di].name.toUpperCase() + '</small>' +
     '<h2 class="big-res ' + (win ? 'win' : 'lose') + '">' + (win ? 'MISSION COMPLETE' : 'MISSION FAILED') + '</h2></div>' +
     '<div class="res-grid">' +
       '<div class="rrows">' + rows.map((r, i) => '<div class="rrow" id="rr' + i + '"><span>' + r[0] + '</span><b>–</b></div>').join('') + '</div>' +
@@ -754,8 +792,7 @@ function showResult(win) {
     '</div>' +
     '<button class="big" id="againBtn">' + (win ? 'Next mission (' + SAVE.level + ')' : 'Retry mission') + ' <kbd>Enter</kbd></button>' +
     (G.libDone ? '<p class="debrief end"><b>' + storyEnd().sub.toUpperCase() + ' COMPLETE · ' + storyEnd().title.toUpperCase() + '</b> ' + storyEnd().end + '</p>' : '') +
-    '<p class="debrief">' + storyDebrief(win) + '</p>' +
-    '<p class="note">\u201C' + SLOGANS[(Math.random() * SLOGANS.length) | 0] + '\u201D · ' + SAVE.wins + ' missions won · ' + SAVE.kills + ' bugs killed</p>'
+    '<p class="debrief">' + storyDebrief(win) + '</p>'
   , 'wide result', 'war-bg');
   rows.forEach((r, i) => setTimeout(() => { // count each row up in turn
     const el = $('rr' + i); if (!el) return;

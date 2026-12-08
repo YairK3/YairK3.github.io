@@ -235,8 +235,8 @@ function mainCards(card, pips) {
 }
 function extraOptCard(card) {
   const w = G.world;
-  if (w.clutch) { const cl = w.clutch, left = cl.hatchAt - (G.clock || 0); return card('g opt' + (cl.done ? ' ok' : ''), 'BROOD FARM', cl.done ? '✔' : cl.hatched ? '✖' : fmtTime(Math.max(0, Math.ceil(left))), cl.hatched ? 'Hatched' : 'Optional · Tollmen eggs: destroy them'); }
-  if (w.post) { const po = w.post; return card('b opt' + (po.done ? ' ok' : ''), 'LISTENING POST', po.done ? '✔' : po.planting ? Math.floor(po.prog * 100) + '%' : '', 'Optional · plant it unseen (E)', po.planting ? po.prog : null); }
+  if (w.clutch) { const cl = w.clutch, left = cl.hatchAt - (G.clock || 0); return card('g opt' + (cl.done ? ' ok' : ''), 'BROOD FARM', cl.done ? '✔' : cl.hatched ? '✖' : fmtTime(Math.max(0, Math.ceil(left))), cl.hatched ? 'Hatched' : ''); }
+  if (w.post) { const po = w.post; return card('b opt' + (po.done ? ' ok' : ''), 'LISTENING POST', po.done ? '✔' : po.planting ? Math.floor(po.prog * 100) + '%' : '', po.planting ? '' : 'Plant it unseen · E', po.planting ? po.prog : null); }
   return '';
 }
 function mainShort() { // tactical map header
@@ -253,16 +253,16 @@ function mainStat() { // pause screen tile: [label, value]
 }
 function mainBrief(objRow) {
   const w = G.world;
-  if (w.main === 'cells') return objRow('b', '▲', 'Warden relay', 'Carry 3 Warden cores to the old relay, then hold it while it wakes. You can\'t shoot while carrying a core.');
-  if (w.main === 'alpha') return objRow('o', '✸', 'The Cantor', 'Kill the Cantor, the huge brute that leads the Chorus here. Follow its song on the map and hit its back.');
-  return objRow('b', '▲', '3 Uplinks', 'Upload data at 3 uplinks: type each one\'s code, then hold it for 16 s.');
+  if (w.main === 'cells') return objRow('b', 'relay', 'Warden relay', 'Carry 3 Warden cores to the old relay, then hold it while it wakes. You can\'t shoot while carrying a core.');
+  if (w.main === 'alpha') return objRow('o', 'cantor', 'The Cantor', 'Kill the Cantor, the huge brute that leads the Chorus here. Follow its song on the map and hit its back.');
+  return objRow('b', 'uplink', '3 Uplinks', 'Upload data at 3 uplinks: type each one\'s code, then hold it for 16 s.');
 }
 function optBrief(objRow) {
   const w = G.world;
-  if (w.optional === 'tower') return objRow('o opt', '✦', 'Spore tower', 'Optional. It jams stratagems nearby; explosives or heavy rounds bring it down.', 'Optional');
-  if (w.optional === 'eggs') return objRow('g opt', '●', 'Brood farm', 'Optional. Tollmen bait eggs. Destroy them before they hatch into a breach.', 'Optional');
-  if (w.optional === 'post') return objRow('b opt', '◉', 'Listening post', 'Optional. Plant it near a nest without being hunted. Oath Actual then tracks every bug.', 'Optional');
-  return objRow('y opt', '■', 'Black box', 'Optional. Carry it to the landing pad.', 'Optional');
+  if (w.optional === 'tower') return objRow('o opt', 'tower', 'Spore tower', 'Optional. It jams stratagems nearby; explosives or heavy rounds bring it down.', 'Optional');
+  if (w.optional === 'eggs') return objRow('g opt', 'eggs', 'Brood farm', 'Optional. Tollmen bait eggs. Destroy them before they hatch into a breach.', 'Optional');
+  if (w.optional === 'post') return objRow('b opt', 'post', 'Listening post', 'Optional. Plant it near a nest without being hunted. Oath Actual then tracks every bug.', 'Optional');
+  return objRow('y opt', 'blackbox', 'Black box', 'Optional. Carry it to the landing pad.', 'Optional');
 }
 
 /* ---------- markers: [x, y, colour, label, compass priority] for the minimap, tactical map, edge markers and compass ---------- */

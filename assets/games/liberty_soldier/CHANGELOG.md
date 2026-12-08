@@ -1,6 +1,10 @@
 # Changelog
 
 ## 2026-12-08
+- Fixed: the lower objective cards (Major Order, hazard, Samples) no longer flash or look see-through while a timer runs, for example while holding the pad. The cards now sit on a darker plate that stays readable over lava and bright ground.
+- New look: a Liberty Command emblem (winged shield and star) on the loading screen, the briefing title, pause, results, the browser tab icon and the Mac app icon. The loading screen has a progress bar.
+- Objectives have their own icons (uplink, nest, relay, Cantor, spore tower, brood farm, listening post, black box, extract) in the briefing tiles and the HUD cards. HUD cards lost their description lines, and optional goals get a small OPT tag.
+- Controls tab: three key cards (Move, Fight, Stratagems & more). Results: stats as big number tiles, and "killed by own fire" only shows when it happened. The Major Order card's flavour line moved into its tooltip.
 <<<<<<< HEAD
 - New objectives that fit the Chorus story: from mission 2 the main goal changes from planet to planet. Besides uploading data at 3 uplinks you may have to **wake a Warden relay** (carry 3 Warden cores to the old relay, you can't shoot while carrying one, then hold it while it wakes) or **kill the Cantor** (a huge armoured brute that leads the Chorus, roaming with a guard; follow its song on the map and hit its back). Two new optional goals: a **Tollmen brood farm** to destroy before its eggs hatch into a breach, and a **listening post** to plant near a nest without being hunted, after which Oath Actual shows every bug on the minimap. Varga and Oath Actual comment on each one.
 =======
