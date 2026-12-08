@@ -671,3 +671,4 @@ button[data-tip], .lo-card[data-tip], input[data-tip] { cursor: pointer; }
 #objectives .oc { background: rgba(10,13,18,.86); }
 #objectives .oc.mo, #objectives .oc.hz { opacity: 1; }
 #objectives .oc.ok { opacity: .8; }
+.mo-why { margin: 2px 0 4px; font-size: 13px; color: #cfd8e3; }

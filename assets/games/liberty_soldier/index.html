@@ -8,7 +8,7 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><g transform='translate%280 3.5%29'> <g fill='%23ffd23c' stroke='%230d0f12' stroke-width='2.4' stroke-linejoin='round'> <path d='M20 16L1 12l3 6-2 1 4 5-2 1 5 5-1 1 6 4 8-3z'/> <path d='M44 16l19-4-3 6 2 1-4 5 2 1-5 5 1 1-6 4-8-3z'/> </g> <path fill='%23f7f0da' d='M18.5 17.5L5 15l1.6 2.6zM45.5 17.5L59 15l-1.6 2.6z'/> <path fill='%23ffd23c' stroke='%230d0f12' stroke-width='3' stroke-linejoin='round' d='M32 4l17 5v19c0 12-7 21-17 27C22 49 15 40 15 28V9z'/> <path fill='%2314171c' d='M32 9l12.5 3.7V28c0 9-5.2 16.5-12.5 21.3C24.7 44.5 19.5 37 19.5 28V12.7z'/> <path fill='%23ffd23c' stroke='%230d0f12' stroke-width='1.8' stroke-linejoin='round' d='M32 13l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L32 27.8l-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9z'/> <path fill='%23ffd23c' stroke='%230d0f12' stroke-width='1.8' stroke-linejoin='round' d='M21 32.5l11 6.5 11-6.5v5.5L32 44.5 21 38z'/> <path fill='%23f7f0da' d='M32 15.2l1.9 3.9-1.9.3-1.9-.3zM22.6 35.4L32 41v2l-9.4-5.6z'/> </g></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2026-12-08u1">
+<link rel="stylesheet" href="style.css?v=2026-12-08u2">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><!-- the Liberty Command emblem: use it with <svg><use href="#emblem"/></svg> (also drawn into the favicon above and desktop/src/icon_1024.png) -->
@@ -76,7 +76,7 @@ const $=id=>document.getElementById(id);
 let failed=false;
 window.addEventListener('error',e=>{failed=true;const l=$('loading');if(l&&l.isConnected)l.textContent='Something went wrong: '+e.message;});
 (async function(){
- const BASE='js/',VER='2026-12-08u1';/* bump VER (and the style.css tag) whenever any js/ or css file changes */
+ const BASE='js/',VER='2026-12-08u2';/* bump VER (and the style.css tag) whenever any js/ or css file changes */
  const FILES=[['01-core.js'],['01a-audio.js'],['02-data.js'],['02b-story.js'],['03-world.js','Scanning planet…'],['04-entities.js'],['05-callins.js'],['06-mission.js'],['06b-objectives.js'],['07-art.js'],['08-fx.js'],['09-render.js'],['10-hud.js'],['11-main.js','Preparing drop…']];
  for(const[f]of FILES){const l=document.createElement('link');l.rel='preload';l.as='script';l.href=BASE+f+'?v='+VER;document.head.appendChild(l);}
  let n=0;
