@@ -44,7 +44,19 @@ cv.addEventListener('mousedown', e => {
 addEventListener('mouseup', e => { if (e.button === 0) { mouse.down = false; mouse.consumed = false; } });
 cv.addEventListener('contextmenu', e => e.preventDefault());
 $('tut').addEventListener('click', e => { if (e.target.id === 'tutSkip') { endTutorial(true); e.stopPropagation(); } });
-cv.addEventListener('wheel', e => { if (G.state === 'play') { swapWeapon(); e.preventDefault(); } }, { passive: false });
+/* wheel: one swap per scroll gesture. A trackpad swipe (and its momentum) sends dozens of small events, so add them up
+   to a notch's worth, swap once, then ignore the wheel until it has been still for 200 ms. */
+const WHEEL = { acc: 0, last: 0, locked: false };
+cv.addEventListener('wheel', e => {
+  if (G.state !== 'play') return;
+  e.preventDefault();
+  const now = performance.now();
+  if (now - WHEEL.last > 200) { WHEEL.acc = 0; WHEEL.locked = false; }
+  WHEEL.last = now;
+  if (WHEEL.locked) return;
+  WHEEL.acc += Math.abs(e.deltaY || e.deltaX) * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 600 : 1);
+  if (WHEEL.acc >= 40) { swapWeapon(); WHEEL.locked = true; }
+}, { passive: false });
 
 /* ---------- auto quality ----------
    Judges the median of the last 120 frame times, never single frames. Ignores 4 s after a mission

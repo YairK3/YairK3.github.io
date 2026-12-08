@@ -296,10 +296,13 @@ function updateHeron(dt) {
 }
 function endMission() {
   const win = G.result === 'win';
-  G.samples = G.carried.c + G.carried.r;
+  // a loss always comes from dying, which drops the carried samples on the ground: count those too
+  let lostC = G.carried.c, lostR = G.carried.r;
+  if (!win) for (const sd of G.sampleDrops) { lostC += sd.c; lostR += sd.r; }
+  G.samples = win ? G.carried.c + G.carried.r : lostC + lostR;
   const di0 = clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1), mult = [1, 1, 1.4, 1.8][di0] || 1;
   G.earn = win ? { c: Math.round(G.carried.c * mult), r: Math.round(G.carried.r * mult), mult } : null; // harder difficulty pays more
-  G.salvage = win ? 0 : Math.floor(G.carried.c / 2);
+  G.salvage = win ? 0 : Math.floor(lostC / 2);
   if (win) { SAVE.samples.c += G.earn.c; SAVE.samples.r += G.earn.r; } // extracted samples count in full
   else SAVE.samples.c += G.salvage; // a failed mission still salvages half the common samples
   if (win) { // medals: gold = no deaths and quick for the map size; the best one per mission is kept
