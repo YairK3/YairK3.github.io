@@ -494,7 +494,7 @@ function queryAliens(x, y, rad) {
 function spawnAlien(type, x, y, aggro, force) {
   if (G.aliens.length >= G.maxAliens && !force) return null;
   const d = ALIENS[type];
-  const hp = d.hp * (1 + (G.level - 1) * 0.08) * G.diff.hp;
+  const hp = d.hp * (1 + (lvlScale(G.level) - 1) * 0.08) * G.diff.hp;
   const a = {
     type, d, x, y, vx: 0, vy: 0, r: d.r, hp, max: hp, atkT: Math.random() * d.atk, aggro: !!aggro,
     ang: Math.random() * TAU, wanderT: 0, wx: x, wy: y, state: 0, stT: 0, chx: 0, chy: 0, flash: 0, emerge: 0.5, leg: Math.random() * 10, side: Math.random() < 0.5 ? 1 : -1,
@@ -672,7 +672,7 @@ function updateAliens(dt) {
     if (a.calling > 0) { // calling for help: stands still in an orange spore plume
       a.calling -= dt; spd = 0;
       if (Math.random() < dt * 20) { const q = part(a.x + rand(-8, 8), a.y + rand(-8, 8), rand(-15, 15), -rand(30, 60), rand(1, 1.6), rand(6, 10), 'rgba(255,140,40,.45)', 0.96, 14); q.kind = 3; }
-      if (a.calling <= 0) { startBreach(a.x, a.y, Math.round((10 + G.level * 1.5) * hiveFactor() * G.diff.group)); }
+      if (a.calling <= 0) { startBreach(a.x, a.y, Math.round((10 + lvlScale(G.level) * 1.5) * hiveFactor() * G.diff.group)); }
     } else if (!a.aggro) { // wander
       a.wanderT -= dt;
       if (a.patrol) { a.wx = a.patrol.wx + a.offX; a.wy = a.patrol.wy + a.offY; a.wanderT = 1; }

@@ -114,6 +114,9 @@ const ORDER_TYPES = [
   { k: 'extract', text: n => 'Extract ' + n + ' times', goal: 3 },
   { k: 'samples', text: n => 'Extract with ' + n + ' samples', goal: 20 },
 ];
+/* balance stops growing with the mission number here; past it the difficulty slider is the knob (the planet itself still changes) */
+const SCALE_CAP = 10;
+function lvlScale(level) { return Math.min(level, SCALE_CAP); }
 const MISSION_LIMIT = 25 * 60; // seconds until the destroyer leaves orbit
 
 /* Difficulty multipliers. "Hard" is the original balance; "Normal" is the default. */

@@ -41,7 +41,7 @@ function genWorld(level) {
   const nNests = Math.min(2 + level, 8);
   for (let i = 0; i < nNests; i++) {
     const p = place(560, 800, 300);
-    const hp = 650 + level * 60;
+    const hp = 650 + lvlScale(level) * 60;
     const creepR = 230 + rnd() * 70;
     const eggs = [];
     for (let k = 0; k < 5; k++) { const a = rnd() * TAU, r = 80 + rnd() * (creepR - 110); eggs.push({ x: Math.cos(a) * r, y: Math.sin(a) * r, rot: rnd() * TAU }); }
@@ -58,7 +58,7 @@ function genWorld(level) {
     for (let tries = 0; holes.length < nh && tries < 200; tries++) {
       const a = rnd() * TAU, d = 20 + rnd() * 80, hx = p.x + Math.cos(a) * d, hy = p.y + Math.sin(a) * d;
       if (holes.some(o => d2(o.x, o.y, hx, hy) < 60 * 60)) continue;
-      const hhp = 300 + level * 30;
+      const hhp = 300 + lvlScale(level) * 30;
       holes.push({ x: hx, y: hy, r: 22, hp: hhp, max: hhp, dead: false, flash: 0, rot: rnd() * TAU });
     }
     const stalks = [];
