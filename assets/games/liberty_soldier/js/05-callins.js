@@ -339,6 +339,9 @@ function updatePods(dt) {
     pod.near = near;
     if (!near) continue;
     if (pod.kind === 'supply') {
+      const k = p.pack, need = p.weapons.some(w => w && w.mags < w.def.maxMags) || p.nades < maxNades() || p.stims < maxStims() || (hasModule('logistics', 2) && p.hp < 100) ||
+        (k && ((k.maxAmmo && k.ammo < k.maxAmmo) || (k.def.charges && k.charges < k.def.charges + (hasModule('engineering', 2) ? 1 : 0))));
+      if (!need) { if (!pod.fullMsg) { pod.fullMsg = true; msg('Resupply: already full. It waits here', '#9fd8a8'); } continue; } // don't waste the box when you're full
       pod.used = true; pod.life = 0;
       p.weapons[0].mags = p.weapons[0].def.maxMags;
       if (p.weapons[1]) p.weapons[1].mags = Math.max(p.weapons[1].mags, p.weapons[1].def.maxMags); // keeps an Engineering Bay extra
