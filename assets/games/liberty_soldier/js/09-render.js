@@ -25,7 +25,7 @@ function updateZoom(dt) {
   let target = 1;
   if (G.state === 'play' && p) {
     if (G.intro) target = p.dropT > 0 ? 0.7 : 1;
-    else if (G.menu.ready) target = 0.8;
+    else if (G.menu.ready) target = throwRange(G.menu.ready) > 400 ? 0.65 : 0.8;
     else if (p.sprint || G.extractT >= 0 || G.shuttle) target = 0.88;
   }
   G.zoom = lerp(G.zoom || 1, target, 1 - Math.exp(-dt * 3));
@@ -70,6 +70,9 @@ function drawMinimap() {
     mctx.fillStyle = t.done ? '#3a8a5a' : '#4fc3ff';
     mctx.fillRect(t.x * k - 4, t.y * k - 4, 8, 8);
   }
+  for (const t of G.turrets) { mctx.fillStyle = '#7dff6a'; mctx.fillRect(t.x * k - 2, t.y * k - 2, 4, 4); }
+  for (const s of G.shields) { mctx.strokeStyle = 'rgba(160,230,255,.8)'; mctx.lineWidth = 1; mctx.beginPath(); mctx.arc(s.x * k, s.y * k, Math.max(2.5, s.r * k), 0, TAU); mctx.stroke(); }
+  for (const pod of G.pods) if (pod.landed && (pod.kind === 'weapon' || pod.kind === 'pack')) { mctx.fillStyle = '#4fc3ff'; mctx.save(); mctx.translate(pod.x * k, pod.y * k); mctx.rotate(Math.PI / 4); mctx.fillRect(-2.5, -2.5, 5, 5); mctx.restore(); }
   const e = w.extract;
   mctx.strokeStyle = G.phase === 'exfil' ? '#ffd23c' : 'rgba(255,210,60,.4)'; mctx.lineWidth = 2;
   mctx.beginPath(); mctx.arc(e.x * k, e.y * k, 7, 0, TAU); mctx.stroke();
@@ -140,7 +143,7 @@ function draw(dt) {
   // pods
   for (const pod of G.pods) {
     if (!vis(pod.x, pod.y, 40) && pod.landed) continue;
-    if (!pod.landed) { drawPod(pod.x, pod.y, pod.fall / 1.0, pod.kind === 'supply' ? '255,210,80' : pod.kind === 'sentry' || pod.kind === 'mortar' || pod.kind === 'shield' ? '120,255,110' : '90,190,255'); continue; }
+    if (!pod.landed) { drawPod(pod.x, pod.y, pod.fall / 1.0, pod.kind === 'supply' ? '255,210,80' : pod.kind === 'sentry' || pod.kind === 'mortar' || pod.kind === 'rsentry' || pod.kind === 'shield' ? '120,255,110' : '90,190,255'); continue; }
     if (pod.kind === 'weapon') {
       ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(pod.x - 14, pod.y - 4, 32, 14);
       ctx.save(); ctx.translate(pod.x, pod.y); ctx.rotate(-0.3);
@@ -150,7 +153,7 @@ function draw(dt) {
       ctx.strokeStyle = 'rgba(79,195,255,' + (0.5 + 0.4 * Math.sin(G.t * 5)) + ')'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(pod.x, pod.y, 24, 0, TAU); ctx.stroke();
       ctx.fillStyle = '#bfe8ff'; ctx.font = 'bold 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText(pod.weap.def.short + (pod.near && p.weapons[1] ? ' [E]' : ''), pod.x, pod.y - 30);
+      ctx.fillText(pod.weap.def.short + ' ' + (pod.weap.ammo + pod.weap.mags * pod.weap.def.mag) + (pod.near && p.weapons[1] ? ' [E]' : ''), pod.x, pod.y - 30);
     } else if (pod.kind === 'pack') { // a backpack waiting to be picked up
       ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(pod.x - 8, pod.y - 6, 20, 18);
       ctx.fillStyle = '#3a5a7a'; ctx.fillRect(pod.x - 10, pod.y - 9, 20, 18); ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 1; ctx.strokeRect(pod.x - 10, pod.y - 9, 20, 18);
@@ -168,6 +171,7 @@ function draw(dt) {
   for (const t of G.turrets) if (vis(t.x, t.y, 30)) drawTurret(t);
   // beacons
   for (const b of G.beacons) drawBeacon(b);
+  for (const z of G.zones) drawFootprint(z.c, z.x, z.y, z.ang, Math.min(1, z.life / z.max * 2));
   // grenades
   for (const n of G.nades) {
     if (n.hole) continue; // dropped into a bug hole
@@ -335,7 +339,22 @@ function bar(x, y, w, f, col) {
   ctx.fillStyle = col; ctx.fillRect(x - w / 2, y, w * clamp(f, 0, 1), 4);
 }
 
-const BEACON_RADIUS = { nuke: 330, napalm2: 170, barrage: 190, cluster: 140, precision: 75, heavy: 150, laser: 60, stun: 180, mines: 140, shield: 115 };
+/* a stratagem's real danger area (strikeShape): a circle or a lane across the throw. Red and pulsing when you stand in it. */
+function drawFootprint(c, x, y, ang, alpha, dashed) {
+  const sh = strikeShape(c); if (!sh) return false;
+  const p = G.player, hostile = c.cat === 'strike' || c.kind === 'mines' || c.kind === 'nuke' || c.cat === 'bonus';
+  const danger = hostile && c.kind !== 'stun' && !p.dead && inShape(sh, x, y, ang, p.x, p.y, p.r);
+  const rgb = danger ? '255,60,40' : catRgb(c), pulse = 0.75 + 0.25 * Math.sin(G.t * (danger ? 14 : 8));
+  ctx.save(); ctx.translate(x, y);
+  if (!sh.r) ctx.rotate(ang + Math.PI / 2);
+  ctx.beginPath();
+  if (sh.r) ctx.arc(0, 0, sh.r, 0, TAU); else ctx.rect(-sh.len / 2, -sh.half, sh.len, sh.half * 2);
+  ctx.fillStyle = 'rgba(' + rgb + ',' + (danger ? 0.14 : 0.09) * alpha + ')'; ctx.fill();
+  if (dashed) ctx.setLineDash([10, 8]);
+  ctx.strokeStyle = 'rgba(' + rgb + ',' + (danger ? 0.8 : 0.55) * pulse * alpha + ')'; ctx.lineWidth = 2.5 / Math.max(0.6, G.zoom || 1); ctx.stroke(); ctx.setLineDash([]);
+  ctx.restore();
+  return danger;
+}
 
 function drawDeadSoldier(p) { // the fallen soldier lies where they died until the pod comes
   const k = Math.min(1, (G.t - p.deadT) / 0.25);
@@ -470,7 +489,8 @@ function drawPlayer(p) {
   if (p.stam < 1) { ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(p.x - 16, p.y + 20, 32, 3); ctx.fillStyle = '#9fe8ff'; ctx.fillRect(p.x - 16, p.y + 20, 32 * p.stam, 3); }
   // beacon throw preview
   if (CM.ready) {
-    const t = aimPoint(380);
+    const t = aimPoint(throwRange(CM.ready));
+    if (drawFootprint(CM.ready, t.x, t.y, Math.atan2(t.y - p.y, t.x - p.x), 0.8, true)) { ctx.fillStyle = 'rgba(255,90,60,' + (0.6 + 0.4 * Math.sin(G.t * 14)) + ')'; ctx.font = '700 ' + (13 / SCALE * BASE_SCALE) + 'px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('DANGER CLOSE', p.x, p.y - 34); }
     ctx.strokeStyle = CM.ready.tint; ctx.lineWidth = 2; ctx.setLineDash([6, 6]);
     ctx.beginPath(); ctx.moveTo(p.x, p.y);
     ctx.quadraticCurveTo((p.x + t.x) / 2, (p.y + t.y) / 2 - 60, t.x, t.y); ctx.stroke(); ctx.setLineDash([]);
@@ -482,15 +502,7 @@ function drawPlayer(p) {
 function drawBeacon(b) {
   const rgb = catRgb(b.c);
   if (b.landed) {
-    const rad = BEACON_RADIUS[b.c.kind] || BEACON_RADIUS[b.c.pod] || 0, pulse = 0.75 + 0.25 * Math.sin(G.t * 8);
-    if (rad) {
-      ctx.fillStyle = 'rgba(' + rgb + ',.06)'; ctx.beginPath(); ctx.arc(b.x, b.y, rad, 0, TAU); ctx.fill();
-      ctx.strokeStyle = 'rgba(' + rgb + ',' + 0.3 * pulse + ')'; ctx.lineWidth = 2.5; ctx.stroke();
-    } else if (b.c.kind === 'strafe' || b.c.kind === 'napalm') {
-      const pa = b.ang + Math.PI / 2, x1 = b.x - Math.cos(pa) * 230, y1 = b.y - Math.sin(pa) * 230, x2 = b.x + Math.cos(pa) * 230, y2 = b.y + Math.sin(pa) * 230;
-      ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(' + rgb + ',.07)'; ctx.lineWidth = 90; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-      ctx.strokeStyle = 'rgba(' + rgb + ',' + 0.3 * pulse + ')'; ctx.lineWidth = 2.5; ctx.stroke();
-    }
+    if (drawFootprint(b.c, b.x, b.y, b.ang, 1) && Math.sin(G.t * 14) > -0.3) { const p = G.player; ctx.fillStyle = '#ff5a3c'; ctx.font = '700 ' + (13 / SCALE * BASE_SCALE) + 'px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('DANGER CLOSE', p.x, p.y - 34); }
     drawBeam(b.x, b.y, rgb, 1);
     const prog = b.delay > 0 ? clamp(1 - b.timer / b.delay, 0, 1) : 1;
     ctx.strokeStyle = 'rgba(' + rgb + ',.9)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(b.x, b.y, 16, -Math.PI / 2, -Math.PI / 2 + prog * TAU); ctx.stroke();

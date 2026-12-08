@@ -2,7 +2,7 @@
 const G = {
   state: 'menu', // menu | play | pause | over
   t: 0, time: 0, level: 1, world: null, player: null,
-  aliens: [], beacons: [], pods: [], turrets: [], strikes: [], booms: [], nades: [], jets: [], breaches: [],
+  aliens: [], beacons: [], pods: [], turrets: [], strikes: [], zones: [], booms: [], nades: [], jets: [], breaches: [],
   fires: [], gas: [], arcs: [], beams: [], lasers: [], mines: [], shields: [], active: [],
   shake: 0, cam: { x: 0, y: 0 }, kills: 0, deaths: 0, lives: 5, maxLives: 5,
   phase: 'obj', waveT: 45, extractT: -1, extractSpawnT: 0, shuttle: null, overT: -1, result: null,
@@ -19,7 +19,7 @@ function fireBullet(x, y, ang, speed, dmg, from, life, blast, color) {
     bulletIdx = (bulletIdx + 1) % BULLETS.length;
     if (b.on) continue;
     b.on = true; b.x = x; b.y = y; b.vx = Math.cos(ang) * speed; b.vy = Math.sin(ang) * speed;
-    b.life = b.max = life; b.dmg = dmg; b.from = from; b.blast = blast || null; b.color = color || '#fff'; b.flame = false; b.pierce = false; b.hits = null; b.pen = 1;
+    b.life = b.max = life; b.dmg = dmg; b.from = from; b.blast = blast || null; b.color = color || '#fff'; b.flame = false; b.pierce = false; b.hits = null; b.pen = 1; b.impact = 0; b.ff = null; b.src = null;
     return b;
   }
   return null;
@@ -93,7 +93,7 @@ function usePack() {
     let mx = 0, my = 0;
     if (keys.KeyW || keys.ArrowUp) my -= 1; if (keys.KeyS || keys.ArrowDown) my += 1; if (keys.KeyA || keys.ArrowLeft) mx -= 1; if (keys.KeyD || keys.ArrowRight) mx += 1;
     const l = Math.hypot(mx, my), a = l > 0 ? Math.atan2(my, mx) : p.ang;
-    p.jumpT = p.jumpMax = 0.55; p.jvx = Math.cos(a) * k.def.dist / 0.55; p.jvy = Math.sin(a) * k.def.dist / 0.55; k.cd = k.def.cd; p.diveT = 0; p.proneT = 0; p.reloadT = 0;
+    p.jumpT = p.jumpMax = 0.55; p.jvx = Math.cos(a) * k.def.dist / 0.55; p.jvy = Math.sin(a) * k.def.dist / 0.55; k.cd = k.def.cd; p.diveT = 0; p.proneT = 0; // a reload in progress keeps going
     for (let i = 0; i < 10; i++) { const q = part(p.x, p.y, rand(-80, 80), rand(-80, 80), 0.8, 9, 'rgba(160,150,140,.4)', 0.92, 16); q.kind = 3; }
     AU.play('rocket'); addLight(p.x, p.y, 200, '255,170,90', 0.2, 1);
   } else if (k.id === 'supplypack') {
@@ -120,7 +120,7 @@ function screenToWorld(sx, sy) { return { x: (sx - VW / 2) / SCALE + G.cam.x, y:
 function startReload() {
   const p = G.player, w = curWeapon();
   if (p.reloadT > 0 || p.dead || w.ammo >= w.def.mag || w.mags <= 0) return;
-  p.reloadT = p.reloadMax = w.def.reload * (p.cur === 1 && hasModule('engineering', 3) ? 0.75 : 1); AU.play('reload'); bark('reload');
+  p.reloadT = p.reloadMax = w.def.reload * (p.cur === 1 && hasModule('engineering', 3) ? 0.75 : 1); AU.play('reload'); if (w.def.mag > 1) bark('reload'); // single-shot weapons reload every shot: no bark spam
   if (w.def.mag > 1) { const md = decal(p.x + rand(-6, 6), p.y + rand(-6, 6), 3, '#25272b', 6); md.rot = p.ang + rand(-1, 1); } // the old magazine drops, with whatever was left in it
   if (G.tut) G.tut.reloaded = true;
 }
@@ -180,7 +180,7 @@ function startDive() {
   let mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), my = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
   if (!mx && !my) { mx = Math.cos(p.ang); my = Math.sin(p.ang); }
   const l = Math.hypot(mx, my) || 1;
-  p.stam -= 0.25; p.diveA = Math.atan2(my, mx); p.dvx = mx / l * 165 * 1.6; p.dvy = my / l * 165 * 1.6; p.diveT = 0.45; p.reloadT = 0;
+  p.stam -= 0.25; p.diveA = Math.atan2(my, mx); p.dvx = mx / l * 165 * 1.6; p.dvy = my / l * 165 * 1.6; p.diveT = 0.45;
   AU.play('swing');
 }
 
@@ -253,6 +253,16 @@ function respawn() {
   if (hasBooster('packed')) { p.weapons[0].mags = p.weapons[0].def.maxMags; p.stims = Math.max(p.stims, maxStims()); p.nades = Math.max(p.nades, maxNades()); }
 }
 
+function jumpStomp(p) { // landing a jump knocks small bugs away and stuns them, and dents the big ones
+  queryAliens(p.x, p.y, 100); const hit = [];
+  for (let n = 0; n < nearN; n++) { const a = G.aliens[NEAR[n]]; if (a.hp > 0 && a.emerge <= 0 && d2(a.x, a.y, p.x, p.y) < (60 + a.r) ** 2) hit.push(a); }
+  for (const a of hit) {
+    const dx = a.x - p.x, dy = a.y - p.y, l = Math.hypot(dx, dy) || 1;
+    if (a.r <= 15) { a.stun = Math.max(a.stun || 0, 0.8); a.x += dx / l * 20; a.y += dy / l * 20; pushOut(a, a.r); damageAlien(a, 25, dx / l * 200, dy / l * 200, true, 3); }
+    else damageAlien(a, 40, dx / l * 100, dy / l * 100, true, 3);
+  }
+  G.booms.push({ x: p.x, y: p.y, r: 60, t: 0.05, max: 0.35, color: '255,200,140', stun: 1 }); G.shake = Math.max(G.shake, 4);
+}
 function footprint(p) { // boot prints every 26 units walked, stamped into the ground for good
   if (p.fpX == null || d2(p.x, p.y, p.fpX, p.fpY) > 80 * 80) { p.fpX = p.x; p.fpY = p.y; return; }
   const dx = p.x - p.fpX, dy = p.y - p.fpY;
@@ -301,6 +311,7 @@ function updatePlayer(dt) {
     if (p.ragT <= 0) for (let i = 0; i < 8; i++) { const q = part(p.x, p.y, rand(-90, 90), rand(-90, 90), 1, 8, 'rgba(150,130,110,.4)', 0.92, 14); q.kind = 3; }
     return;
   }
+  if (p.reloadT > 0 && (p.diveT > 0 || p.jumpT > 0 || p.proneT > 0)) { p.reloadT -= dt; if (p.reloadT <= 0) { const rw = curWeapon(); rw.ammo = rw.def.mag; rw.mags--; p.reloadT = 0; } } // reloading carries on through dives and jumps
   if (p.diveT > 0) {
     p.diveT -= dt; p.x += p.dvx * dt; p.y += p.dvy * dt; p.vx = p.dvx * 0.3; p.vy = p.dvy * 0.3; pushOut(p, p.r, 380);
     if (p.diveT <= 0) { p.proneT = 0.35; for (let i = 0; i < 6; i++) { const q = part(p.x, p.y, rand(-70, 70), rand(-70, 70), 0.8, 7, 'rgba(150,130,110,.4)', 0.92, 12); q.kind = 3; } }
@@ -310,17 +321,21 @@ function updatePlayer(dt) {
   if (p.jumpT > 0) { // jump pack: flies over bugs and rocks, lands where it can
     p.jumpT -= dt; p.x += p.jvx * dt; p.y += p.jvy * dt; p.vx = p.jvx * 0.2; p.vy = p.jvy * 0.2;
     if (Math.random() < dt * 40) part(p.x - p.jvx * 0.02, p.y - p.jvy * 0.02 + 6, rand(-30, 30), rand(10, 60), 0.3, rand(3, 5), Math.random() < 0.5 ? '#ffb04a' : '#ffe08a', 0.9);
-    if (p.jumpT <= 0) { pushOut(p, p.r, 380); for (let i = 0; i < 8; i++) { const q = part(p.x, p.y, rand(-90, 90), rand(-90, 90), 0.9, 8, 'rgba(150,130,110,.4)', 0.92, 14); q.kind = 3; } AU.play('podland'); }
+    if (p.jumpT <= 0) { pushOut(p, p.r, 380); for (let i = 0; i < 8; i++) { const q = part(p.x, p.y, rand(-90, 90), rand(-90, 90), 0.9, 8, 'rgba(150,130,110,.4)', 0.92, 14); q.kind = 3; } AU.play('podland'); jumpStomp(p); }
     return;
   }
 
   // move
   let mx = 0, my = 0;
-  if (!G.menu.open && !G.termPanel) {
-    if (keys.KeyW || keys.ArrowUp) my -= 1;
-    if (keys.KeyS || keys.ArrowDown) my += 1;
-    if (keys.KeyA || keys.ArrowLeft) mx -= 1;
-    if (keys.KeyD || keys.ArrowRight) mx += 1;
+  const mu = CM.mute || {}; for (const k in mu) if (!keys[k]) delete mu[k];
+  const kd = k => keys[k] && !mu[k], typingArrows = G.menu.open && CM.via === 'arrows';
+  if ((!G.menu.open || typingArrows) && !G.termPanel) { // while typing a code with the arrows, WASD still moves (slower)
+    const ar = !typingArrows;
+    if (kd('KeyW') || (ar && kd('ArrowUp'))) my -= 1;
+    if (kd('KeyS') || (ar && kd('ArrowDown'))) my += 1;
+    if (kd('KeyA') || (ar && kd('ArrowLeft'))) mx -= 1;
+    if (kd('KeyD') || (ar && kd('ArrowRight'))) mx += 1;
+    if (typingArrows) { mx *= 0.6; my *= 0.6; }
   }
   const len = Math.hypot(mx, my);
   if (len > 1) { mx /= len; my /= len; }
@@ -356,7 +371,7 @@ function updatePlayer(dt) {
         else for (let pi = 0; pi < (d.pellets || 1); pi++) { // the scattergun fires several pellets
           a = p.ang + (Math.random() - 0.5) * d.spread;
           const nb = fireBullet(mx2, my2, a, d.speed * (d.flame ? rand(0.8, 1.1) : d.pellets ? rand(0.85, 1.1) : 1), d.dmg, 0, d.range / d.speed, d.blast, d.color);
-          if (nb) { nb.flame = !!d.flame; nb.inc = !!d.incendiary; nb.pierce = !!d.pierce; nb.pen = d.pen; if (d.pierce) nb.hits = []; }
+          if (nb) { nb.flame = !!d.flame; nb.inc = !!d.incendiary; nb.pierce = !!d.pierce; nb.pen = d.pen; nb.impact = d.impact || 0; if (d.pierce) nb.hits = []; }
           if (!d.flame) G.shots++;
         }
         part(mx2, my2, Math.cos(a) * 60, Math.sin(a) * 60, 0.06, d.blast ? 9 : 6, '#ffd27a', 0.8);
@@ -418,11 +433,14 @@ function updatePack(p, dt) {
   k.dogA += dt * 1.6; k.fireT -= dt; k.retarget -= dt;
   const dx = p.x + Math.cos(k.dogA) * 34, dy = p.y + Math.sin(k.dogA) * 34;
   if (k.target && (k.target.hp <= 0 || d2(dx, dy, k.target.x, k.target.y) > (k.def.range + 30) ** 2)) k.target = null;
-  if (!k.target && k.retarget <= 0) { k.retarget = 0.25; const t = nearestAlien(dx, dy, 0, k.def.range); k.target = t && lineOfSight(dx, dy, t.x, t.y) ? t : null; }
+  if (!k.target && k.retarget <= 0) { // only bugs that are onto you (keeps stealth), and not an armoured front it can't dent
+    k.retarget = 0.25; const t = nearestAlien(dx, dy, 0, k.def.range);
+    k.target = t && (t.aggro || d2(t.x, t.y, p.x, p.y) < 120 * 120) && armorFrom(t, dx, dy) <= 2 && lineOfSight(dx, dy, t.x, t.y) ? t : null;
+  }
   if (k.target && k.fireT <= 0) {
     k.fireT = k.def.rate; k.ammo--;
     const a = Math.atan2(k.target.y + k.target.vy * 0.15 - dy, k.target.x + k.target.vx * 0.15 - dx) + rand(-0.02, 0.02); // leads the target a little
-    const b = fireBullet(dx, dy, a, 1000, k.def.dmg, 2, k.def.range / 1000 + 0.05, null, '#9fe8ff'); if (b) b.pen = 1;
+    const b = fireBullet(dx, dy, a, 1000, k.def.dmg, 2, k.def.range / 1000 + 0.05, null, '#9fe8ff'); if (b) b.pen = 2;
     addLight(dx, dy, 90, '160,220,255', 0.05, 1);
     if (k.ammo % 3 === 0) AU.play('shot');
     if (k.ammo <= 0) msg('Guard Dog out of ammo: resupply', '#ff9a3a');
@@ -566,7 +584,7 @@ function updateBreaches(dt) {
 /* brutes and chargers turn slowly (rad/s), so you can get round to their unarmoured back */
 const HEAVY_TURN = 1.1;
 function heavyTurn(a, dx, dy, dt, rate) { const d = angDiff(a.ang, Math.atan2(dy, dx)); a.ang += clamp(d, -rate * dt, rate * dt); }
-function bugHit(dmg, a) { if (G.player.diveT > 0.2 || G.player.jumpT > 0) return; hurtPlayer(dmg, false, a.x, a.y); }
+function bugHit(dmg, a) { const p = G.player; if (p.diveT > 0.2 || p.jumpT > 0) return; for (const sh of G.shields) if (d2(p.x, p.y, sh.x, sh.y) < sh.r * sh.r && d2(a.x, a.y, sh.x, sh.y) >= sh.r * sh.r) return; hurtPlayer(dmg, false, a.x, a.y); }
 /* bile spewer artillery: an arcing glob with a ground marker, splash damage and a lingering puddle */
 function lobBile(x, y, tx, ty) { G.lobs.push({ sx: x, sy: y, tx, ty, t: 0, flight: 1.1 }); AU.play('acid'); }
 /* armour: pen below armour bounces off with sparks, equal pen does half damage, higher pen full. pen undefined = ignores armour (fire, lasers, crushing). */
@@ -711,9 +729,12 @@ function updateAliens(dt) {
         if (a.state === 1) { if (a.stT <= 0) { a.state = 2; a.stT = 1.6; } }
         else {
           const ca = Math.cos(a.beamA), sa = Math.sin(a.beamA), mx0 = a.x + ca * a.r, my0 = a.y + sa * a.r;
-          const t2 = clamp((p.x - mx0) * ca + (p.y - my0) * sa, 0, 380), qx = mx0 + ca * t2, qy = my0 + sa * t2;
+          let bl = 380; // the beam stops at a shield dome
+          for (const sh of G.shields) { const fx = sh.x - mx0, fy = sh.y - my0, tc = fx * ca + fy * sa, dq = fx * fx + fy * fy - tc * tc; if (tc > 0 && dq < sh.r * sh.r && d2(mx0, my0, sh.x, sh.y) > sh.r * sh.r) bl = Math.min(bl, Math.max(0, tc - Math.sqrt(sh.r * sh.r - dq))); }
+          a.beamL = bl;
+          const t2 = clamp((p.x - mx0) * ca + (p.y - my0) * sa, 0, bl), qx = mx0 + ca * t2, qy = my0 + sa * t2;
           if (pAlive && d2(p.x, p.y, qx, qy) < (28 + p.r) ** 2) hurtPlayer(45 * dt, true, a.x, a.y);
-          if (Math.random() < 0.8) { const tt = Math.random() * 380; part(mx0 + ca * tt, my0 + sa * tt, rand(-40, 40), rand(-40, 40), 0.4, rand(3, 6), '#ffb21e', 0.9); }
+          if (Math.random() < 0.8) { const tt = Math.random() * bl; part(mx0 + ca * tt, my0 + sa * tt, rand(-40, 40), rand(-40, 40), 0.4, rand(3, 6), '#ffb21e', 0.9); }
           if (a.stT <= 0) { a.state = 0; a.stT = 6; }
         }
       }
@@ -829,7 +850,7 @@ function updateBullets(dt) {
     if (b.life <= 0) dead = true;
     if (dead) {
       b.on = false;
-      if (b.blast) explode(b.x, b.y, b.blast.r, b.blast.dmg, true);
+      if (b.blast) { if (hitA && b.impact) damageAlien(hitA, b.impact, b.vx, b.vy, false, 5); if (b.src) G.blastSrc = b.src; explode(b.x, b.y, b.blast.r, b.blast.dmg, true, false, b.ff); G.blastSrc = null; } // rockets: a direct hit first
       else if (hitA) { const hk = damageAlien(hitA, b.dmg, b.vx, b.vy, false, b.pen); if ((b.inc || b.flame) && b.from === 0 && hitA.hp > 0) hitA.burn = Math.max(hitA.burn || 0, b.inc ? 3 : 2); /* set on fire */ if (b.from === 0) { if (!b.flame) G.hits++; G.hitMark.t = 0.18; G.hitMark.kill = hitA.hp <= 0; G.hitMark.kind = hk; } }
       else if (b.from === 1) burst(b.x, b.y, 5, '#c8ff3a', 50, 0.3, 2.5);
     }
@@ -883,7 +904,7 @@ function holeNear(x, y, r) { // nearest living bug hole within r (or null)
 
 /* ---------- explosions ---------- */
 function hexRgb(h) { const n = parseInt(h.slice(1), 16); return ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255); }
-function explode(x, y, r, dmg, friendly, quiet) {
+function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale on the damage to the player (mortar shells 0.5)
   G.booms.push({ x, y, r, t: 0, max: 0.5 });
   const nfb = r > 70 ? 8 : 5; // rising fireball: white -> yellow -> orange -> dark red (see the particle renderer)
   for (let i = 0; i < nfb; i++) { const q = part(x + rand(-r, r) * 0.35, y + rand(-r, r) * 0.35, rand(-20, 20), -rand(40, 80), rand(0.45, 0.75), r * rand(0.26, 0.4), '#fff4d6', 0.93, r * 0.45); q.kind = 2; }
@@ -920,10 +941,10 @@ function explode(x, y, r, dmg, friendly, quiet) {
   if (friendly !== false && !p.dead) {
     const d = Math.sqrt(d2(x, y, p.x, p.y));
     if (d < r + p.r) {
-      const dealt = dmg * (1 - 0.5 * d / (r + p.r)) * 0.45 * (p.diveT > 0 || p.proneT > 0 ? 0.5 : 1); // diving halves blast damage
-      G.hitBy = G.blastSrc || 'your own explosion'; hurtPlayer(dealt, false, x, y); G.hitBy = null;
+      const dealt = dmg * (1 - 0.5 * d / (r + p.r)) * 0.45 * (p.diveT > 0 || p.proneT > 0 ? 0.5 : 1) * (ffMul == null ? 1 : ffMul); // diving halves blast damage
+      const hp0 = p.hp; G.hitBy = G.blastSrc || 'your own explosion'; hurtPlayer(dealt, false, x, y); G.hitBy = null;
       p.vx += (p.x - x) / (d || 1) * 300; p.vy += (p.y - y) / (d || 1) * 300;
-      if (dealt >= 15 && !p.dead) { // ragdoll: flung away, spinning
+      if (dealt >= 15 && hp0 - p.hp >= 8 && !p.dead) { // ragdoll: flung away, spinning (not when the shield pack soaked it)
         p.ragT = 0.6; p.diveT = 0; p.proneT = 0; p.ragAng = p.ang;
         p.rvx = (p.x - x) / (d || 1) * 520; p.rvy = (p.y - y) / (d || 1) * 520; p.spin = (Math.random() < 0.5 ? -1 : 1) * rand(10.5, 21);
       }
@@ -964,6 +985,7 @@ function updateEffects(dt) {
   for (let i = G.lobs.length - 1; i >= 0; i--) {
     const l = G.lobs[i]; l.t += dt;
     if (l.t < l.flight) continue;
+    if (shieldBlocks(l.tx, l.ty)) { burst(l.tx, l.ty, 12, '#9fe8ff', 120, 0.4, 3); AU.play('ping'); G.lobs.splice(i, 1); continue; } // splashes on the dome
     if (!pl.dead && d2(pl.x, pl.y, l.tx, l.ty) < (60 + pl.r) ** 2) hurtPlayer(28, false, l.tx, l.ty);
     G.puddles.push({ x: l.tx, y: l.ty, r: 52, life: 4, max: 4 });
     burst(l.tx, l.ty, 14, '#ffb21e', 140, 0.5, 3); decal(l.tx, l.ty, 40, 'rgba(230,150,20,.4)', 1); AU.play('acid');

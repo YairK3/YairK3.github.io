@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-15
+- Aiming: a ready stratagem shows its real blast area (a circle, or the lane a jet will bomb) and turns red with DANGER CLOSE when you're standing in it. Thrown strikes keep their area marked on the ground until the last bomb lands. Big strikes (Barrage, Heavy Bomb, Napalm Barrage, Nuke) throw farther and zoom the view out further.
+- Calling: typing a full code for a stratagem that isn't ready now tells you why (cooldown time, out of uses, jammed) instead of just buzzing. Codes stay visible on cooldown, jammed stratagems are greyed out with a red slash, and you can keep walking with WASD while typing codes on the arrow keys. The last code key no longer walks your soldier off.
+- New: Rocket Sentry (8 samples, 1 rare): fires rockets at armoured bugs for 60 s and cracks brutes and chargers.
+- Sentries pick targets smarter: they shoot bugs hunting you first, look past rocks, leave unaware bugs alone, and the Machine Gun Sentry no longer wastes ammo on Bile Titans. The Mortar never aims near you and does half damage to you. Sentries show an ammo bar and range ring and beep when nearly spent.
+- Heavy Bomb: 2 uses, 1500 damage, stuns what survives. Orbital Laser: shorter cooldown and keeps away from you. Orbital Barrage now really lasts 6 s. Shield Dome: cheaper, lasts 30 s, heals you 6 HP/s, and acid, bile and titan beams can't get through. Minefield: only bugs set off mines.
+- Ship modules: Robotics now also improves shield domes and minefields; the Targeting Computer also widens Gas and Stun Field.
+- Weapons and packs: rockets do 700 extra damage on a direct hit, and you carry 8. The jump pack recharges in 5 s and landing knocks small bugs away. The guard dog only shoots bugs it can hurt that are after you. Reloads keep going through jumps and dives. A weapon pod picks itself up when your support slot is empty, and dropped gear shows on the minimap.
+- Progression: Easy now pays like Normal, a lost mission salvages half your common samples, and Precision Strike is in the starting loadout.
+- Fixed: Stun Field no longer ignites gas. Stunned chargers no longer finish their charge. The Nuke and Barrage no longer stick to bugs. The ion storm no longer eats beacons that were already thrown. Death messages name your own fire, gas, laser, mines and sentries. The shield pack now stops the ragdoll when it soaks a blast. Resupply no longer removes the Engineering Bay's extra magazine.
+
 ## 2026-12-14
 - Terrain: scorch marks, blast craters and your footprints now stay on the ground for the whole mission, and fresh craters glow as they cool.
 - Terrain: each planet has its own ground: snow drifts and ice sheets on frost worlds, dark basalt flows with glowing embers on ash worlds, dry grass and amber resin on hive worlds. Frost nests sit in dark churned earth.

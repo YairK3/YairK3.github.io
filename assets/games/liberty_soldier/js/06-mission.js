@@ -3,7 +3,7 @@ function startMission(level) {
   G.level = level;
   G.world = genWorld(level);
   const w = G.world;
-  G.aliens.length = 0; G.beacons.length = 0; G.pods.length = 0; G.turrets.length = 0; G.strikes.length = 0;
+  G.aliens.length = 0; G.beacons.length = 0; G.pods.length = 0; G.turrets.length = 0; G.strikes.length = 0; G.zones = [];
   G.booms.length = 0; G.nades.length = 0; G.jets.length = 0; G.breaches.length = 0;
   G.lobs.length = 0; G.puddles.length = 0; G.patrols.length = 0; G.breachEv.length = 0; G.sampleDrops.length = 0;
   G.carried = { c: 0, r: 0 }; G.optDone = false; G.kick.x = G.kick.y = 0; G.bloom = 0;
@@ -239,7 +239,7 @@ function updateHazard(dt) {
       if (Math.random() < dt * 1.2) { G.flash = Math.max(G.flash || 0, 0.12); AU.play('zap'); } // lightning
       if (Math.random() < dt * 20) part(p.x + rand(-300, 300), p.y + rand(-220, 220), 0, 0, 0.2, 2, '#9fd0ff', 0.9);
       if (h.on <= 0) { h.t = rand(60, 90); msg('Ion storm passed. Stratagems online.', '#7ab8ff'); }
-    } else if (h.t <= 0) { const lost = CM.ready || G.beacons.length; h.on = 15; h.warned = false; CM.ready = null; closeMenu(); msg('Ion storm! Stratagems offline for 15 s', '#7ab8ff'); if (lost) msg('Beacon lost to the storm', '#ff9a6a'); AU.play('alarm'); }
+    } else if (h.t <= 0) { const lost = CM.ready; h.on = 15; h.warned = false; CM.ready = null; closeMenu(); msg('Ion storm! Stratagems offline for 15 s', '#7ab8ff'); if (lost) msg('Beacon lost to the storm', '#ff9a6a'); AU.play('alarm'); }
     else if (h.t <= 6 && !h.warned) { h.warned = true; msg('Ion storm in 5 s: call stratagems now!', '#7ab8ff'); AU.play('beep'); }
   } else if (h.k === 'meteor') {
     if (h.t <= 0 && alive) {
@@ -297,9 +297,11 @@ function updateHeron(dt) {
 function endMission() {
   const win = G.result === 'win';
   G.samples = G.carried.c + G.carried.r;
-  const di0 = clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1), mult = [0.75, 1, 1.4, 1.8][di0] || 1;
+  const di0 = clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1), mult = [1, 1, 1.4, 1.8][di0] || 1;
   G.earn = win ? { c: Math.round(G.carried.c * mult), r: Math.round(G.carried.r * mult), mult } : null; // harder difficulty pays more
-  if (win) { SAVE.samples.c += G.earn.c; SAVE.samples.r += G.earn.r; } // samples only count if you extract with them
+  G.salvage = win ? 0 : Math.floor(G.carried.c / 2);
+  if (win) { SAVE.samples.c += G.earn.c; SAVE.samples.r += G.earn.r; } // extracted samples count in full
+  else SAVE.samples.c += G.salvage; // a failed mission still salvages half the common samples
   if (win) { // medals: gold = no deaths and quick for the map size; the best one per mission is kept
     const nests = (G.world.nests || []).length, gold = (8 + nests) * 60, silver = (12 + nests) * 60;
     G.medal = G.deaths === 0 && G.time < gold ? 'gold' : G.deaths <= 2 && G.time < silver ? 'silver' : 'bronze';

@@ -4,7 +4,7 @@ const ARW = { U: '↑', D: '↓', L: '←', R: '→' };
 const WEAPONS = {
   rifle: { name: 'AR-7 Rifle', short: 'RIFLE', mag: 30, mags: 8, maxMags: 10, recoil: 2, rate: 0.1, dmg: 22, spread: 0.05, speed: 950, reload: 1.5, range: 700, sound: 'shot', color: '#ffe27a', pen: 1 },
   mg: { name: 'M-90 Machine Gun', short: 'MG', recoil: 3, heavy: true, mag: 100, mags: 2, maxMags: 3, rate: 0.065, dmg: 30, spread: 0.09, speed: 1000, reload: 3.2, range: 800, sound: 'mg', color: '#ffcf5a', pen: 2 },
-  rocket: { name: 'RL-4 Rocket Launcher', short: 'ROCKET', recoil: 12, heavy: true, mag: 1, mags: 6, maxMags: 6, rate: 0.6, dmg: 0, blast: { r: 85, dmg: 320 }, spread: 0, speed: 560, reload: 2.0, range: 900, sound: 'rocket', color: '#ff8a3a', backblast: true, pen: 4 },
+  rocket: { name: 'RL-4 Rocket Launcher', short: 'ROCKET', recoil: 12, heavy: true, mag: 1, mags: 8, maxMags: 8, rate: 0.6, dmg: 0, impact: 700, blast: { r: 85, dmg: 320 }, spread: 0, speed: 560, reload: 1.6, flags: 'A direct hit does 700 and pierces any armour', range: 900, sound: 'rocket', color: '#ff8a3a', backblast: true, pen: 4 },
   flame: { name: 'F-12 Flamethrower', short: 'FLAME', recoil: 0, mag: 150, mags: 2, maxMags: 3, rate: 0.035, dmg: 9, spread: 0.3, speed: 430, reload: 2.6, range: 270, sound: 'flame', color: '#ff9a3a', flame: true, pen: null, flags: 'Ignores armour and sets bugs on fire' }, // fire ignores armour
   rail: { name: 'RG-2 Railgun', short: 'RAIL', recoil: 8, heavy: true, mag: 1, mags: 14, maxMags: 20, rate: 0.8, dmg: 420, spread: 0, speed: 3200, reload: 1.0, range: 1000, sound: 'rail', color: '#9fe8ff', pierce: true, pen: 4, flags: 'Pierces every bug in a line' },
   arc: { name: 'AT-3 Arc Thrower', short: 'ARC', recoil: 3, mag: 24, mags: 4, maxMags: 6, rate: 0.5, dmg: 70, spread: 0, speed: 1, reload: 2.2, range: 300, sound: 'arc', color: '#9fe8ff', pen: 3, arc: { chain: 5, hop: 150 }, flags: 'Chains through up to 5 bugs, stuns small ones' }, // lightning chains from bug to bug
@@ -21,15 +21,16 @@ const CALLINS = [
   { id: 'precision', name: 'Precision Strike', code: 'RRU', cd: 25, delay: 0.8, kind: 'precision', icon: 'precision', cat: 'strike', tint: '#ff5a3c', desc: 'One heavy orbital shell. Kills brutes and nests.' },
   { id: 'cluster', name: 'Cluster Bomb', code: 'URDDR', cd: 30, delay: 0.5, kind: 'cluster', icon: 'cluster', cat: 'strike', falcon: 2, tint: '#ff5a3c', desc: 'Scatters bomblets over a wide area.' },
   { id: 'napalm', name: 'Napalm Strike', code: 'URDU', cd: 35, delay: 0.4, kind: 'napalm', icon: 'napalm', cat: 'strike', falcon: 2, tint: '#ff5a3c', desc: 'Firebombs a line; the ground burns for 8 s.' },
-  { id: 'heavy', name: 'Heavy Bomb', code: 'URDLD', cd: 45, delay: 0.5, kind: 'heavy', icon: 'heavy', cat: 'strike', falcon: 1, tint: '#ff5a3c', desc: 'One huge bomb. Stand well back.' },
-  { id: 'barrage', name: 'Orbital Barrage', code: 'RDLUU', cd: 70, delay: 1.0, kind: 'barrage', icon: 'barrage', cat: 'strike', tint: '#ff5a3c', desc: 'Shells rain on a big area for 6 s.' },
-  { id: 'laser', name: 'Orbital Laser', code: 'RDURD', cd: 110, delay: 0.8, kind: 'laser', icon: 'laser', cat: 'strike', tint: '#ff5a3c', desc: 'A beam that hunts nearby aliens for 8 s.' },
+  { id: 'heavy', name: 'Heavy Bomb', code: 'URDLD', cd: 45, delay: 0.5, kind: 'heavy', icon: 'heavy', cat: 'strike', falcon: 2, tint: '#ff5a3c', desc: 'Breaks Bile Titans and whole nests, and stuns what survives. Stand well back.' },
+  { id: 'barrage', name: 'Orbital Barrage', code: 'RDLUU', cd: 70, delay: 1.0, kind: 'barrage', icon: 'barrage', cat: 'strike', tint: '#ff5a3c', desc: 'Shells rain on a big area for 6 s. Throw it far.' },
+  { id: 'laser', name: 'Orbital Laser', code: 'RDURD', cd: 90, delay: 0.8, kind: 'laser', icon: 'laser', cat: 'strike', tint: '#ff5a3c', desc: 'A beam that hunts nearby aliens for 8 s. It keeps away from you.' },
   { id: 'gas', name: 'Gas Strike', code: 'RRDL', cd: 45, delay: 0.5, kind: 'gas', icon: 'gas', cat: 'strike', tint: '#9dff6a', desc: 'A toxic cloud for 10 s. Bugs inside choke and slow down. Don\'t stand in it.' },
   { id: 'stun', name: 'Stun Field', code: 'RUDLR', cd: 40, delay: 0.4, kind: 'stun', icon: 'stun', cat: 'strike', tint: '#9fe8ff', desc: 'Freezes every alien in the area for 6 s.' },
   { id: 'sentry', name: 'Sentry Turret', code: 'DURRU', cd: 75, delay: 1.2, kind: 'pod', pod: 'sentry', icon: 'sentry', cat: 'defense', tint: '#7dd65a', desc: 'Automatic machine gun for 45 s.' },
-  { id: 'mortar', name: 'Mortar Sentry', code: 'DURRR', cd: 90, delay: 1.2, kind: 'pod', pod: 'mortar', icon: 'mortar', cat: 'defense', tint: '#7dd65a', desc: 'Shells distant aliens for 60 s. Friendly fire!' },
-  { id: 'mines', name: 'Minefield', code: 'DLUR', cd: 60, delay: 0.6, kind: 'mines', icon: 'mines', cat: 'defense', tint: '#7dd65a', desc: '14 mines. They go off under you too.' },
-  { id: 'shield', name: 'Shield Dome', code: 'DULRR', cd: 80, delay: 1.0, kind: 'pod', pod: 'shield', icon: 'shield', cat: 'defense', tint: '#7dd65a', desc: 'Aliens and acid cannot pass it for 20 s.' },
+  { id: 'mortar', name: 'Mortar Sentry', code: 'DURRR', cd: 90, delay: 1.2, kind: 'pod', pod: 'mortar', icon: 'mortar', cat: 'defense', tint: '#7dd65a', desc: 'Shells distant aliens for 60 s. Won\'t aim near you, but keep clear.' },
+  { id: 'rsentry', name: 'Rocket Sentry', code: 'DURRL', cd: 100, delay: 1.2, kind: 'pod', pod: 'rsentry', icon: 'rsentry', cat: 'defense', tint: '#7dd65a', desc: 'Fires rockets at armoured bugs for 60 s. Cracks brutes and chargers.' },
+  { id: 'mines', name: 'Minefield', code: 'DLUR', cd: 60, delay: 0.6, kind: 'mines', icon: 'mines', cat: 'defense', tint: '#7dd65a', desc: '14 mines that only bugs set off. Keep clear of the blasts.' },
+  { id: 'shield', name: 'Shield Dome', code: 'DULRR', cd: 80, delay: 1.0, kind: 'pod', pod: 'shield', icon: 'shield', cat: 'defense', tint: '#7dd65a', desc: 'Aliens, acid and bile cannot pass it for 30 s. Heals you while you stand inside.' },
   { id: 'mg', name: 'Machine Gun', code: 'DLDUR', cd: 120, delay: 1.5, kind: 'pod', pod: 'mg', icon: 'mg', cat: 'weapon', tint: '#4fc3ff', desc: '100-round belt, high fire rate.' },
   { id: 'rocket', name: 'Rocket Launcher', code: 'DLRRL', cd: 120, delay: 1.5, kind: 'pod', pod: 'rocket', icon: 'rocket', cat: 'weapon', tint: '#4fc3ff', desc: 'Big blasts for brutes and nests.' },
   { id: 'flame', name: 'Flamethrower', code: 'DLUDU', cd: 110, delay: 1.5, kind: 'pod', pod: 'flame', icon: 'flame', cat: 'weapon', tint: '#4fc3ff', desc: 'Short-range fire stream that melts swarms.' },
@@ -37,7 +38,7 @@ const CALLINS = [
   { id: 'gl', name: 'Grenade Launcher', code: 'DLULD', cd: 110, delay: 1.5, kind: 'pod', pod: 'gl', icon: 'gl', cat: 'weapon', tint: '#4fc3ff', desc: 'Explosive rounds, 8 per magazine.' },
   { id: 'arc', name: 'Arc Thrower', code: 'DRULR', cd: 110, delay: 1.5, kind: 'pod', pod: 'arc', icon: 'arc', cat: 'weapon', tint: '#4fc3ff', desc: 'Lightning that chains through up to 5 bugs. Great against swarms.' },
   /* backpacks: one on your back at a time (X uses it); dropped where you die */
-  { id: 'jump', name: 'Jump Pack', code: 'DUUDU', cd: 90, delay: 1.5, kind: 'pod', pod: 'jump', icon: 'jump', cat: 'pack', tint: '#4fc3ff', desc: 'X: leap over bugs and rocks. Recharges in 6 s.' },
+  { id: 'jump', name: 'Jump Pack', code: 'DUUDU', cd: 90, delay: 1.5, kind: 'pod', pod: 'jump', icon: 'jump', cat: 'pack', tint: '#4fc3ff', desc: 'X: leap over bugs and rocks; landing knocks small bugs away. Recharges in 5 s.' },
   { id: 'dog', name: 'Guard Dog', code: 'DUULR', cd: 120, delay: 1.5, kind: 'pod', pod: 'dog', icon: 'dog', cat: 'pack', tint: '#4fc3ff', desc: 'A drone circles you and shoots nearby bugs.' },
   { id: 'supplypack', name: 'Supply Pack', code: 'DLDDR', cd: 120, delay: 1.5, kind: 'pod', pod: 'supplypack', icon: 'supplypack', cat: 'pack', tint: '#4fc3ff', desc: 'X: refill ammo, a grenade and a stim. 4 uses.' },
   { id: 'shieldpack', name: 'Shield Pack', code: 'DULRL', cd: 120, delay: 1.5, kind: 'pod', pod: 'shieldpack', icon: 'shieldpack', cat: 'pack', tint: '#4fc3ff', desc: 'A bubble soaks up 150 damage and recharges when you stop getting hit.' },
@@ -54,11 +55,11 @@ const SLOGANS = [ // our own lines for the briefing and results
   'If it bleeds bile, it can be liberated.', 'A clean extraction is a patriotic extraction.', 'The ship is proud of you. Statistically.',
 ];
 const SHIP_NAME = 'SDV Unbroken Oath'; // our own destroyer, not a name from the inspiration
-const DEFAULT_LOADOUT = ['strafe', 'barrage', 'sentry', 'mg', 'resupply'];
-const FALCON_REARM = 45; // seconds, once every equipped jet strike is used up
+const DEFAULT_LOADOUT = ['strafe', 'precision', 'sentry', 'mg', 'resupply'];
+const FALCON_REARM = 45; // seconds, once a jet strike's uses are spent (each strike rearms on its own)
 /* requisition: 8 stratagems start unlocked; the rest cost samples (c = common, r = rare) */
 const START_UNLOCKED = ['strafe', 'barrage', 'sentry', 'mg', 'resupply', 'precision', 'cluster', 'mines'];
-const UNLOCK_COST = { napalm: { c: 6, r: 0 }, heavy: { c: 8, r: 1 }, laser: { c: 10, r: 2 }, stun: { c: 6, r: 0 }, mortar: { c: 8, r: 0 }, shield: { c: 8, r: 1 },
+const UNLOCK_COST = { napalm: { c: 6, r: 0 }, heavy: { c: 6, r: 0 }, laser: { c: 10, r: 2 }, stun: { c: 6, r: 0 }, mortar: { c: 8, r: 0 }, shield: { c: 5, r: 0 }, rsentry: { c: 8, r: 1 },
   rocket: { c: 6, r: 0 }, flame: { c: 6, r: 0 }, rail: { c: 8, r: 1 }, gl: { c: 6, r: 0 },
   smg: { c: 4, r: 0 }, dmr: { c: 6, r: 1 }, // primaries too (rifle and scattergun are free)
   jump: { c: 5, r: 0 }, dog: { c: 8, r: 1 }, shieldpack: { c: 6, r: 1 } }; // backpacks (the supply pack is free)
@@ -81,8 +82,8 @@ const HAZARDS = {
   tremor: { name: 'Tremors', desc: 'Quakes slow you down and shake bugs out of the ground.', col: '#c8a070' },
 };
 const PACKS = { // backpack stats (Engineering Bay adds the bonus in brackets)
-  jump: { name: 'Jump Pack', short: 'JUMP', cd: 6, dist: 270 },
-  dog: { name: 'Guard Dog', short: 'DOG', ammo: 300, range: 280, rate: 0.12, dmg: 20 }, // (+100 ammo)
+  jump: { name: 'Jump Pack', short: 'JUMP', cd: 5, dist: 270 },
+  dog: { name: 'Guard Dog', short: 'DOG', ammo: 400, range: 280, rate: 0.12, dmg: 20 }, // (+100 ammo)
   supplypack: { name: 'Supply Pack', short: 'SUPPLY', charges: 4 }, // (+1)
   shieldpack: { name: 'Shield Pack', short: 'SHIELD', hp: 150, delay: 4, regen: 60 }, // (+50 hp)
 };
@@ -95,7 +96,7 @@ const SHIP_MODULES = [
   { id: 'hangar', name: 'Expanded Hangar', tiers: ['Falcon-1 jet strikes get +1 use.', 'Falcon-1 jet strikes get +2 uses.', 'Falcon-1 rearms 30% faster.'] },
   { id: 'armory', name: 'Armory', tiers: ['Carry 1 more grenade and stim.', 'Carry 2 more grenades and stims.', 'Grenades blast 30% wider.'] },
   { id: 'engineering', name: 'Engineering Bay', tiers: ['Support weapons drop with +1 magazine.', 'Backpacks get more charges, ammo and shield.', 'Support weapons reload 25% faster.'] },
-  { id: 'robotics', name: 'Robotics Workshop', tiers: ['Sentries last 50% longer.', 'Sentries carry 50% more ammo.', 'Sentries fire 30% faster.'] },
+  { id: 'robotics', name: 'Robotics Workshop', tiers: ['Sentries and shield domes last 50% longer; minefields drop 20 mines.', 'Sentries carry 50% more ammo; mine blasts are 25% wider.', 'Sentries fire 30% faster and carry 30% more ammo.'] },
   { id: 'hellpod', name: 'Hellpod Bay', tiers: ['Stratagem pods land 40% sooner.', 'Your reinforcement pod crushes a wider area.', 'Reinforce in 2 s instead of 4 s.'] },
   { id: 'medical', name: 'Medical Bay', tiers: ['Stims also refill your stamina, even at full health.', 'Slowly heal to 50 HP after 5 s without damage.', 'Carry 1 more stim.'] },
   { id: 'logistics', name: 'Logistics Deck', tiers: ['Resupply cooldown −25%.', 'Resupply pods also heal you to full.', 'Supply caches give double.'] },

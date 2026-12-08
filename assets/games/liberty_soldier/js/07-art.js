@@ -525,7 +525,7 @@ function drawAlien(a) {
     bar(a.x, a.y - a.r - 24, 140, a.hp / a.max, '#ffb21e');
     ctx.fillStyle = '#ffb21e'; ctx.font = '700 13px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('BILE TITAN', a.x, a.y - a.r - 30);
     if (a.state === 2) { // bile beam
-      const ca = Math.cos(a.beamA), sa = Math.sin(a.beamA), x0 = a.x + ca * a.r, y0 = a.y + sa * a.r, x1 = x0 + ca * 380, y1 = y0 + sa * 380;
+      const ca = Math.cos(a.beamA), sa = Math.sin(a.beamA), x0 = a.x + ca * a.r, y0 = a.y + sa * a.r, bl = a.beamL == null ? 380 : a.beamL, x1 = x0 + ca * bl, y1 = y0 + sa * bl;
       ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
       ctx.strokeStyle = 'rgba(255,160,30,.3)'; ctx.lineWidth = 30 + Math.sin(G.t * 40) * 4; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
       ctx.strokeStyle = 'rgba(255,210,90,.8)'; ctx.lineWidth = 11; ctx.stroke();
@@ -554,6 +554,14 @@ function alienFace(hx, hr, R, k) { // pale mandibles and glowing yellow eyes
 
 /* ---------- sentries ---------- */
 function drawTurret(t) {
+  const p = G.player, D = TURRET_DEF[t.type], showRing = t.ringT > 0 || (!p.dead && d2(p.x, p.y, t.x, t.y) < 60 * 60);
+  if (showRing) { // range: shown for a few seconds after landing, and while you stand next to it
+    const a = t.ringT > 0 ? Math.min(1, t.ringT) : 0.7;
+    ctx.setLineDash([8, 10]); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(120,255,110,' + 0.35 * a + ')';
+    ctx.beginPath(); ctx.arc(t.x, t.y, D.range, 0, TAU); ctx.stroke();
+    if (D.minR) { ctx.strokeStyle = 'rgba(255,120,80,' + 0.3 * a + ')'; ctx.beginPath(); ctx.arc(t.x, t.y, D.minR, 0, TAU); ctx.stroke(); }
+    ctx.setLineDash([]);
+  }
   ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(t.x + 5, t.y + 7, 20, 16, 0, 0, TAU); ctx.fill();
   ctx.strokeStyle = '#2e3034'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath();
   for (let k = 0; k < 3; k++) { const a = k * 2.1 + 0.5; ctx.moveTo(t.x, t.y); ctx.lineTo(t.x + Math.cos(a) * 22, t.y + Math.sin(a) * 22); }
@@ -564,6 +572,12 @@ function drawTurret(t) {
     ctx.fillStyle = '#2a2c30'; ctx.fillRect(2, -6, 20, 12);
     ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(22, 0, 5, 0, TAU); ctx.fill();
     ctx.fillStyle = (Math.sin(G.t * 4) > 0) ? '#7dff5a' : '#2a6a1a'; ctx.beginPath(); ctx.arc(-7, 0, 3, 0, TAU); ctx.fill();
+  } else if (t.type === 'rsentry') {
+    ctx.fillStyle = '#5c6066'; ctx.fillRect(-12, -12, 22, 24);
+    ctx.fillStyle = '#7c8086'; ctx.fillRect(-12, -12, 22, 7);
+    ctx.fillStyle = '#3a3d42'; ctx.fillRect(4, -10, 20, 8); ctx.fillRect(4, 2, 20, 8); // twin launch tubes
+    ctx.fillStyle = '#ff8a3a'; ctx.fillRect(22, -9, 3, 6); ctx.fillRect(22, 3, 3, 6);
+    ctx.fillStyle = (Math.sin(G.t * 4) > 0) ? '#ffb070' : '#7a3a10'; ctx.beginPath(); ctx.arc(-6, 0, 3, 0, TAU); ctx.fill();
   } else {
     ctx.fillStyle = '#5c6066'; ctx.fillRect(-11, -11, 22, 22);
     ctx.fillStyle = '#7c8086'; ctx.fillRect(-11, -11, 22, 7);
@@ -572,7 +586,9 @@ function drawTurret(t) {
     ctx.fillStyle = '#ff3a32'; ctx.beginPath(); ctx.arc(4, -4, 2.5, 0, TAU); ctx.fill();
   }
   ctx.restore();
-  bar(t.x, t.y - 28, 34, Math.min(t.life / t.maxLife, t.ammo / t.maxAmmo), t.type === 'mortar' ? '#7dff5a' : '#4fc3ff');
+  const low = (t.life < 5 || t.ammo <= Math.ceil(t.maxAmmo * 0.1)) && Math.sin(G.t * 14) > 0; // ammo bar (colour) over time bar (grey); blinks near the end
+  bar(t.x, t.y - 31, 34, t.ammo / t.maxAmmo, low ? '#ff5a3c' : t.type === 'mortar' ? '#7dff5a' : t.type === 'rsentry' ? '#ff9a3a' : '#4fc3ff');
+  ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(t.x - 18, t.y - 25, 36, 3); ctx.fillStyle = low ? '#ff9a7a' : '#aab4c0'; ctx.fillRect(t.x - 17, t.y - 24.5, 34 * clamp(t.life / t.maxLife, 0, 1), 2);
 }
 
 /* ---------- stratagem area effects ---------- */
@@ -639,6 +655,7 @@ function drawAreaOver(vis) { // drawn over the aliens
     ctx.strokeStyle = 'rgba(160,230,255,' + 0.25 * blink + ')'; ctx.lineWidth = 1; ctx.setLineDash([12, 10]); ctx.lineDashOffset = G.t * 20;
     ctx.beginPath(); ctx.arc(s.x, s.y, s.r * 0.8, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
     ctx.fillStyle = 'rgba(255,255,255,' + 0.12 * blink + ')'; ctx.beginPath(); ctx.ellipse(s.x - s.r * 0.35, s.y - s.r * 0.4, s.r * 0.35, s.r * 0.15, -0.6, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(200,245,255,' + 0.8 * blink + ')'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(s.x, s.y, s.r + 5, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(s.life / s.max, 0, 1)); ctx.stroke(); // time left
   }
   for (const L of G.lasers) {
     ctx.strokeStyle = 'rgba(255,70,50,.3)'; ctx.lineWidth = 16; ctx.lineCap = 'round';

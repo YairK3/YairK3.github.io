@@ -367,3 +367,9 @@ button.big, .ship-card { clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px)
 .brief-foot .lo-samples { white-space: nowrap; }
 .brief-foot button.deploy { margin: 0; flex: none; }
 @media (max-width: 620px) { .brief-foot { flex-wrap: wrap; justify-content: center; } .brief-foot .bf-slots { flex-basis: 100%; justify-content: center; } }
+
+/* stratagem panel: unavailable and jammed icons read as such even when collapsed */
+#callins .ci.na .ib, #callins .ci.jam .ib { filter: grayscale(.85) brightness(.55); }
+#callins .ci.jam .ib::after { content: ''; position: absolute; left: -2px; right: -2px; top: 50%; height: 3px; background: #ff3a2a; transform: rotate(-35deg); box-shadow: 0 0 4px #ff3a2a; }
+#strat:not(.open) #callins .ci:not(.cd) .ib { box-shadow: 0 0 0 1px var(--c); }
+#callins .sq .ar.dim { opacity: .55; }

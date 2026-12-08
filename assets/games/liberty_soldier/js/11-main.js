@@ -12,7 +12,7 @@ input.onDown = (code, e) => {
   if (code === 'Enter' && G.tut) { G.tut.next = true; return; }
   if (G.termPanel && ARROW_OF[code]) { termArrow(ARROW_OF[code]); return; }
   if (code === 'Space') { openMenu(); return; }
-  if (CM.open && ARROW_OF[code]) { menuArrow(ARROW_OF[code]); return; }
+  if (CM.open && ARROW_OF[code]) { menuArrow(ARROW_OF[code], code); if (!(CM.via === 'arrows' && !code.startsWith('Arrow'))) return; }
   if (code === 'KeyR') startReload();
   else if (code === 'KeyG') throwGrenade();
   else if (code === 'KeyF') useStim();

@@ -35,6 +35,7 @@ const ICON = {
   strafe: '<path d="M12 1.5 14 8.5 22.5 12.5V15L14 13 13.5 18.5 16.5 20.8V22.5L12 21.3 7.5 22.5V20.8L10.5 18.5 10 13 1.5 15V12.5L10 8.5Z"/>',
   cluster: '<circle cx="7" cy="7" r="3"/><circle cx="16.5" cy="5.5" r="2.6"/><circle cx="12" cy="13.5" r="3.2"/><circle cx="19" cy="15" r="2.4"/><circle cx="5.5" cy="17.5" r="2.4"/><circle cx="13" cy="21" r="1.8"/>',
   barrage: '<path d="M5 1h3v9.5L6.5 13 5 10.5zM10.5 1h3v12.5L12 16l-1.5-2.5zM16 1h3v9.5L17.5 13 16 10.5zM2 18.5h20V22H2z"/>',
+  rsentry: '<path d="M5 20h14v2.5H5zM8 15h8v5H8zM8.5 8h7v7h-7zM15.5 8h5l2 1.6-2 1.6h-5zM15.5 12.2h5l2 1.6-2 1.6h-5zM10.5 5h3v3h-3z"/>',
   sentry: '<path d="M5 20h14v2.5H5zM8 15h8v5H8zM8.5 8h7v7h-7zM15.5 9h7v2h-7zM15.5 12h7v1.6h-7zM10.5 5h3v3h-3z"/>',
   mg: '<path d="M1.5 8.5h15V12h-15zM16.5 9.2h6v2h-6zM4.5 12h4l-1 6.5h-3.5zM10.5 12h3.5v3.5h-3.5zM6 6.5h6v2H6z"/>',
   rocket: '<path d="M20.5 2 22 3.5 21 8l-9.5 9.5-5-5L16 3zM6 13.5l4.5 4.5-2 2-1.5-.5-3 3-1-1 3-3-.5-1.5zM3 13l4-1-2 3zM11 21l1-4-3 2z"/>',
@@ -163,18 +164,18 @@ function updateHUD(dt) {
       let sq;
       if (isReady) sq = '<span class="go">Click to throw · RMB cancels</span>';
       else if (jammed() && c.kind !== 'extract') sq = '<span class="cdt">JAMMED</span>';
-      else if (c.falcon && G.falcon.re[c.id]) sq = '<span class="cdt">Rearming ' + fmtTime(cd + 0.99) + '</span>';
-      else if (cd > 0) sq = '<span class="cdt">Cooldown ' + fmtTime(cd + 0.99) + '</span>';
+      else if (c.falcon && G.falcon.re[c.id]) sq = '<span class="cdt">' + fmtTime(cd + 0.99) + '</span> ' + arrowsHtml(c.code, '', true);
+      else if (cd > 0) sq = '<span class="cdt">' + fmtTime(cd + 0.99) + '</span> ' + arrowsHtml(c.code, '', true);
       else if (!rdy && c.kind === 'extract') sq = '<span class="cdt">Go to the pad terminal</span>';
       else sq = arrowsHtml(c.code, match ? CM.input : '', false);
-      const cls = (CM.flashT > 0 && CM.flashId === c.id ? ' flash' : '') + (rdy ? '' : ' cd') + ((typing && !match) || (CM.ready && !isReady) ? ' off' : '') + (match ? ' on' : '') + (isReady ? ' rdy' : '');
+      const cls = (CM.flashT > 0 && CM.flashId === c.id ? ' flash' : '') + (rdy ? '' : ' cd') + (!rdy && cd <= 0 ? ' na' : '') + (jammed() && c.kind !== 'extract' ? ' jam' : '') + ((typing && !match) || (CM.ready && !isReady) ? ' off' : '') + (match ? ' on' : '') + (isReady ? ' rdy' : '');
       const fr = c.falcon && G.falcon.re[c.id], cdMax = fr ? falconRearm() : c.falcon ? 2 : callinCd(c), cdv = cd;
       h += '<div class="ci' + cls + '">' + iconBox(c.icon, c.cat, c.bonus ? G.bonus[c.id] : c.falcon ? (G.falcon.uses[c.id] || 0) : null, cdv > 0 && cdMax > 0 ? cdv / cdMax : 0, Math.ceil(cdv)) + '<div class="tx"><div class="nm">' + c.name + '</div><div class="sq">' + sq + '</div></div></div>';
     }
     HUD.set('callins', 'html', h);
     HUD.set('strat', 'cls', (CM.open || CM.ready ? 'open' : '') + (CM.err > 0 ? ' err' : '')); // collapsed to icons unless Space is held
   }
-  HUD.set('callHint', 'html', CM.open ? '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> / <kbd>WASD</kbd>' : '');
+  HUD.set('callHint', 'html', CM.open ? '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> / <kbd>WASD</kbd>' + (CM.via === 'arrows' && CM.input ? ' · WASD still moves' : '') : '');
   // center banner
   let c = '';
   if (p.dead && G.result == null) c = 'REINFORCING IN ' + Math.max(0, Math.ceil(p.respawnT));
@@ -248,6 +249,7 @@ function loadoutHtml() {
   h += '<div id="lo-tip" class="hidden"></div>';
   return h;
 }
+function briefCdMul() { return DIFFS[clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1)].cd / ((G.diff && G.diff.cd) || 1); } // the slider may differ from the running mission
 function bindLoadout() {
   const box = $('loadout');
   box.innerHTML = loadoutHtml();
@@ -260,7 +262,7 @@ function bindLoadout() {
     const b = e.target.closest('.lo-card'), tip = $('lo-tip'); if (!b) { tip.classList.add('hidden'); return; }
     const c = CALLIN_BY_ID[b.dataset.id];
     const cost = UNLOCK_COST[c.id], locked = !isUnlocked(c.id);
-    tip.innerHTML = '<b>' + c.name + '</b><span class="code">' + arrowsHtml(c.code) + '</span><small>' + c.desc + '</small><small>' + (c.falcon ? 'Falcon-1: ' + c.falcon + ' uses, then a ' + FALCON_REARM + ' s rearm' : c.cd + ' s cooldown') + '</small>' + (locked ? '<small class="lk">Locked · click to unlock for ' + cost.c + ' samples' + (cost.r ? ' + ' + cost.r + ' rare' : '') + '</small>' : '') + (c.pod && WEAPONS[c.pod] ? weaponPreviewHtml(c.pod, false) : '');
+    tip.innerHTML = '<b>' + c.name + '</b><span class="code">' + arrowsHtml(c.code) + '</span><small>' + c.desc + '</small><small>' + (c.falcon ? 'Falcon-1: ' + falconMax(c) + ' uses, then a ' + Math.round(falconRearm() * briefCdMul()) + ' s rearm' : Math.round(callinCd(c) * briefCdMul()) + ' s cooldown') + '</small>' + (locked ? '<small class="lk">Locked · click to unlock for ' + cost.c + ' samples' + (cost.r ? ' + ' + cost.r + ' rare' : '') + '</small>' : '') + (c.pod && WEAPONS[c.pod] ? weaponPreviewHtml(c.pod, false) : '');
     tip.classList.remove('hidden');
     const r = b.getBoundingClientRect(), br = box.getBoundingClientRect();
     tip.style.left = Math.min(r.left - br.left, br.width - 270) + 'px'; tip.style.top = (r.bottom - br.top + 6) + 'px';
@@ -418,13 +420,13 @@ function startPlanet() {
 /* weapon preview: silhouette, a small firing demo and stat bars (primary picker and support-weapon tooltips) */
 const PEN_NAME = ['None', 'Light', 'Medium', 'Heavy', 'Anti-tank'];
 function weaponStats(d) {
-  const shot = d.blast ? d.blast.dmg : d.dmg * (d.pellets || 1);
+  const shot = d.blast ? d.blast.dmg + (d.impact || 0) : d.dmg * (d.pellets || 1);
   return [
     ['Damage', shot + (d.pellets ? ' (' + d.pellets + '×' + d.dmg + ')' : d.arc ? ' ×' + d.arc.chain + ' bugs' : ''), Math.min(1, Math.sqrt(shot / 450))],
     ['Fire rate', Math.round(60 / d.rate) + '/min', Math.min(1, 1 / d.rate / 15)],
     ['Magazine', d.mag + ' · ' + d.mags + ' spare', Math.min(1, d.mag / 100)],
     ['Range', Math.round(d.range / 10) + ' m', d.range / 1000],
-    ['Armour pen', d.pen == null ? 'Ignores armour' : PEN_NAME[d.pen], d.pen == null ? 1 : d.pen / 4],
+    ['Armour pen', d.pen == null ? 'Ignores armour' : d.impact ? 'Anti-tank (direct hit)' : PEN_NAME[d.blast ? (d.blast.r < 60 ? 3 : d.blast.r < 100 ? 4 : 5) : d.pen], d.pen == null || d.impact ? 1 : (d.blast ? (d.blast.r < 60 ? 3 : 4) : d.pen) / 4],
   ];
 }
 function weaponPreviewHtml(id, demo) {
@@ -579,7 +581,7 @@ function showResult(win) {
     win ? ['Samples extracted', G.earn ? G.earn.c + G.earn.r : 0, ''] : ['Samples lost', G.samples || 0, ''], ['Time', Math.round(G.time), 'time']];
   const medal = G.medal || '';
   const why = win ? (G.earn && G.earn.mult !== 1 ? '<p class="lib-res' + (G.earn.mult > 1 ? ' up' : '') + '">Difficulty pay ×' + G.earn.mult + ' · bank ' + SAVE.samples.c + ' samples, ' + SAVE.samples.r + ' rare</p>' : '<p class="lib-res">Bank: ' + SAVE.samples.c + ' samples, ' + SAVE.samples.r + ' rare</p>')
-    : '<p class="lib-res down">' + (G.failWhy || 'Mission failed') + (G.lastCause ? ' · last killed by ' + G.lastCause : '') + (G.samples ? ' · samples lost' : '') + '</p>';
+    : '<p class="lib-res down">' + (G.failWhy || 'Mission failed') + (G.lastCause ? ' · last killed by ' + G.lastCause : '') + (G.salvage ? ' · ' + G.salvage + ' samples salvaged' : G.samples ? ' · samples lost' : '') + '</p>';
   showScreen(
     '<h2 class="big-res ' + (win ? 'win' : 'lose') + '">' + (win ? 'MISSION COMPLETE' : 'MISSION FAILED') + '</h2>' +
     '<div class="rrows">' + rows.map((r, i) => '<div class="rrow" id="rr' + i + '"><span>' + r[0] + '</span><b>–</b></div>').join('') + '</div>' +
