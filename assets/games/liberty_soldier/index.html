@@ -7,7 +7,7 @@
 <title>Liberty Soldier</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2026-12-08y">
+<link rel="stylesheet" href="style.css?v=2026-12-08z1">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -61,7 +61,7 @@ const $=id=>document.getElementById(id);
 let failed=false;
 window.addEventListener('error',e=>{failed=true;const l=$('loading');if(l&&l.isConnected)l.textContent='Something went wrong: '+e.message;});
 (async function(){
- const BASE='js/',VER='2026-12-08y';/* bump VER (and the style.css tag) whenever any js/ or css file changes */
+ const BASE='js/',VER='2026-12-08z1';/* bump VER (and the style.css tag) whenever any js/ or css file changes */
  const FILES=[['01-core.js'],['01a-audio.js'],['02-data.js'],['03-world.js','Scanning planet…'],['04-entities.js'],['05-callins.js'],['06-mission.js'],['07-art.js'],['08-fx.js'],['09-render.js'],['10-hud.js'],['11-main.js','Preparing drop…']];
  for(const[f]of FILES){const l=document.createElement('link');l.rel='preload';l.as='script';l.href=BASE+f+'?v='+VER;document.head.appendChild(l);}
  for(const[f,msg]of FILES){
