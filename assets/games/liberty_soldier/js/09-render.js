@@ -675,6 +675,21 @@ function drawBugAlerts() {
   }
   ctx.globalAlpha = 1;
 }
+/* screen rects of the HUD panels, so edge markers don't hide under them (refreshed a few times a second; the stratagem panel grows while Space is held) */
+const HUD_RECTS = { t: -1, list: [] };
+function hudRects() {
+  if (G.t - HUD_RECTS.t < 0.25 && HUD_RECTS.t >= 0) return HUD_RECTS.list;
+  HUD_RECTS.t = G.t; HUD_RECTS.list.length = 0;
+  for (const id of ['strat', 'wpn', 'mini', 'mission', 'objectives']) {
+    const el = $(id); if (!el) continue;
+    const r = el.getBoundingClientRect(); if (r.width > 0 && r.height > 0) HUD_RECTS.list.push(r);
+  }
+  return HUD_RECTS.list;
+}
+function walkFrame(ca, sa, f) { // where a ray from the screen centre meets the frame inset by f = [left, right, top, bottom]
+  const tx = ca > 0 ? (VW - f[1] - VW / 2) / ca : ca < 0 ? (f[0] - VW / 2) / ca : 1e9, ty = sa > 0 ? (VH - f[3] - VH / 2) / sa : sa < 0 ? (f[2] - VH / 2) / sa : 1e9, t = Math.max(0, Math.min(tx, ty));
+  return [VW / 2 + ca * t, VH / 2 + sa * t];
+}
 function drawMarkers() {
   const w = G.world;
   const pts = [];
@@ -697,9 +712,23 @@ function drawMarkers() {
     const sx = (x - G.cam.x) * SCALE + VW / 2, sy = (y - G.cam.y) * SCALE + VH / 2;
     if (sx > 30 && sx < VW - 30 && sy > 30 && sy < VH - 30) continue;
     const a = Math.atan2(sy - VH / 2, sx - VW / 2), ca = Math.cos(a), sa = Math.sin(a);
-    // walk out from the centre to the frame edge
-    const tx = ca > 0 ? (VW - mR - VW / 2) / ca : ca < 0 ? (mL - VW / 2) / ca : 1e9, ty = sa > 0 ? (VH - mB - VH / 2) / sa : sa < 0 ? (mT - VH / 2) / sa : 1e9, t = Math.min(tx, ty);
-    const ex = VW / 2 + ca * t, ey = VH / 2 + sa * t;
+    // walk out from the centre to the frame edge; if that spot is under a HUD panel, pull one side of the frame in past the panel
+    // (the side or the top/bottom, whichever moves the marker less) and walk again
+    let f = [mL, mR, mT, mB], e = walkFrame(ca, sa, f);
+    for (let it = 0; it < 4; it++) {
+      const o = hudRects().find(r => e[0] > r.left - 22 && e[0] < r.right + 22 && e[1] > r.top - 18 && e[1] < r.bottom + 18); if (!o) break;
+      const side = f.slice(), vert = f.slice();
+      if (ca < 0) side[0] = o.right + 34; else side[1] = VW - o.left + 34;
+      if (sa < 0) vert[2] = o.bottom + 30; else vert[3] = VH - o.top + 30;
+      let best = null, bd = 1e9;
+      for (const g of [side, vert]) {
+        if (g[0] > VW / 2 - 30 || g[1] > VW / 2 - 30 || g[2] > VH / 2 - 30 || g[3] > VH / 2 - 30) continue; // would cross the middle
+        const q = walkFrame(ca, sa, g), d = Math.hypot(q[0] - e[0], q[1] - e[1]); if (d < bd) { bd = d; best = [g, q]; }
+      }
+      if (!best) break; // panels everywhere (tiny window): keep this spot
+      f = best[0]; e = best[1];
+    }
+    const ex = e[0], ey = e[1];
     const dist = Math.round(Math.hypot(x - p.x, y - p.y) / 10);
     ctx.save(); ctx.translate(ex, ey); ctx.rotate(a);
     ctx.globalAlpha = 0.9; ctx.fillStyle = col; ctx.strokeStyle = 'rgba(0,0,0,.65)'; ctx.lineWidth = 2;
