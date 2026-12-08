@@ -152,7 +152,6 @@ function meleeAttack() {
   if (p.dead || p.dropT > 0 || p.meleeT > 0 || G.menu.open) return;
   const m = MELEE[SAVE.melee] || MELEE.knife;
   p.meleeT = m.cd; p.swing = 0.2; p.swingSide = -p.swingSide;
-  if (G.tut) G.tut.melee = (G.tut.melee || 0) + 1;
   MELEE_HITS.length = 0;
   queryAliens(p.x, p.y, m.range + p.r + ALIEN_REACH); // hit test is d < range + a.r + p.r
   for (let n = 0; n < nearN; n++) {
@@ -163,6 +162,7 @@ function meleeAttack() {
     if (d > a.r + 6 && Math.abs(angDiff(p.ang, Math.atan2(dy, dx))) > m.arc / 2) continue;
     MELEE_HITS.push(a);
   }
+  if (G.tut && MELEE_HITS.some(a => a.tut)) G.tut.melee = (G.tut.melee || 0) + 1; // the tutorial's melee step wants a hit on its target
   for (const a of MELEE_HITS) { // act after the NEAR loop (damageAlien never queries, but keep the rule)
     const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy) || 1;
     damageAlien(a, m.dmg, dx / d * m.knock, dy / d * m.knock, false, m.pen);

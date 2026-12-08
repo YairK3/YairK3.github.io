@@ -351,8 +351,12 @@ const TUT_STEPS = [
   { text: () => 'Dive: <kbd>C</kbd> while moving. Dodges bites and blasts', done: () => G.player.diveT > 0 },
   { text: () => 'Aim with the mouse, <b>click</b> to shoot the 3 frozen aliens', start: t => { t.targets = [tutTarget(210, -1), tutTarget(240, 0), tutTarget(210, 1)].filter(Boolean); },
     done: t => t.targets.every(a => a.hp <= 0) },
-  { text: () => 'Melee: <kbd>V</kbd> the alien next to you', start: t => { t.targets = [tutTarget(48, 0)].filter(Boolean); },
-    done: t => t.targets.every(a => a.hp <= 0) },
+  { text: () => 'Melee: <kbd>V</kbd> the alien next to you', start: t => { t.melee = 0; t.targets = [tutTarget(48, 0)].filter(Boolean); },
+    done: t => { // it has to be a melee kill: shooting it brings a new one
+      if (!t.targets.every(a => a.hp <= 0)) return false;
+      if (t.melee > 0) return true;
+      t.targets = [tutTarget(48, 0)].filter(Boolean); msg('Press V to melee it', '#ffd23c'); return !t.targets.length;
+    } },
   { text: () => 'Reload: <kbd>R</kbd>', done: t => G.player.reloadT > 0 || t.reloaded },
   { text: () => 'Grenade: <kbd>G</kbd>', done: t => G.player.nades < t.nades0 },
   { text: () => { const c = tutCallin(); return 'Stratagem: hold <kbd>Space</kbd>, type <span class="code">' + arrowsHtml(c.code) + '</span> (' + c.name + ')'; },
