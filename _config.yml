@@ -11,3 +11,4 @@ exclude:
   - assets/games/liberty_soldier/CLAUDE.md
   - assets/games/liberty_soldier/CHANGELOG.md
   - assets/games/NEW_GAME.md
+  - desktop
