@@ -69,7 +69,7 @@ function buildSprites(pal) {
 function buildWorldArt(w) {
   const pal = w.pal;
   buildSprites(pal);
-  ART.world = w;
+  ART.world = w; GT.w = null; // baked ground tiles are stale
   for (const n of w.nests) {
     if (!pal.creep) { bakeNestDirt(n, pal); continue; }
     const K = 1.25, R = n.creepR, S = (R * 1.1 + 20) * 2, cv2 = makeCanvas(S * K, S * K), g = cv2.getContext('2d'), rr = mulberry32((n.x * 7 + n.y) | 0);
@@ -135,22 +135,50 @@ function bakeNestDirt(n, pal) {
 }
 
 /* ---------- ground layer: texture, haze, craters, cracks, pools, bones, maws, creep ---------- */
+/* ---------- baked ground tiles ----------
+   The static ground (pattern, haze blobs, pebbles, craters) is drawn once into 256-unit world tiles and reused; only
+   animated or changing layers (lava cracks, pools, bones, maws, creep) are drawn live on top. Tiles are baked at
+   GT.k pixels per world unit (screen density without the zoom, 1–2.5), kept in an LRU map and rebuilt when the world
+   or the density changes. A few tiles bake per frame; a tile not baked yet shows the bare ground pattern. */
+const GT = { S: 256, P: 2, k: 0, w: null, map: new Map(), free: [], frame: 0 };
+function groundReset(w, k) { for (const t of GT.map.values()) GT.free.push(t.cv); GT.map.clear(); GT.w = w; GT.k = k; if (GT.free.length > 8) GT.free.length = 8; }
+function bakeGroundTile(w, tx, ty) {
+  const S = GT.S, P = GT.P, k = GT.k, px = Math.ceil((S + P * 2) * k);
+  let cv = GT.free.pop();
+  if (!cv) cv = document.createElement('canvas');
+  if (cv.width !== px) { cv.width = px; cv.height = px; }
+  const g = cv.getContext('2d'), x0 = tx * S - P, y0 = ty * S - P, x1 = x0 + S + P * 2, y1 = y0 + S + P * 2;
+  const near = (x, y, r) => x + r > x0 && x - r < x1 && y + r > y0 && y - r < y1;
+  g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  g.fillStyle = ART.groundPat; g.fillRect(x0, y0, S + P * 2, S + P * 2); // the pattern is anchored to world space, so tiles line up
+  for (const h of w.haze) { if (!near(h.x, h.y, h.r)) continue; g.globalAlpha = h.a * (h.warm ? 1 : 0.8); g.drawImage(h.warm ? ART.hazeWarm : ART.hazeTint, h.x - h.r, h.y - h.r, h.r * 2, h.r * 2); }
+  g.globalAlpha = 1;
+  g.fillStyle = w.pal.pebble;
+  for (const p of w.pebbles) { if (!near(p.x, p.y, p.r)) continue; g.beginPath(); g.ellipse(p.x, p.y, p.r, p.r * 0.7, p.rot, 0, TAU); g.fill(); }
+  g.fillStyle = 'rgba(170,166,158,.6)';
+  for (const p of w.pebbles) { if (!near(p.x, p.y, p.r)) continue; g.beginPath(); g.ellipse(p.x - p.r * 0.2, p.y - p.r * 0.25, p.r * 0.55, p.r * 0.35, p.rot, 0, TAU); g.fill(); }
+  for (const c of w.craters) { if (!near(c.x, c.y, c.r * 1.3)) continue; const s = c.r / 94 * 128; g.drawImage(ART.crater, c.x - s, c.y - s, s * 2, s * 2); }
+  return cv;
+}
 function drawGround(w, vis, L, T, R, B) {
   if (ART.world !== w) buildWorldArt(w);
-  ctx.fillStyle = ART.groundPat;
-  ctx.fillRect(L, T, R - L, B - T); // ground continues past the map edge; outside is darkened by drawOutside()
-  for (const h of w.haze) {
-    if (!vis(h.x, h.y, h.r)) continue;
-    ctx.globalAlpha = h.a * (h.warm ? 1 : 0.8);
-    ctx.drawImage(h.warm ? ART.hazeWarm : ART.hazeTint, h.x - h.r, h.y - h.r, h.r * 2, h.r * 2);
+  const k = clamp(Math.round(BASE_SCALE * DPR * 4) / 4, 1, 2.5);
+  if (GT.w !== w || GT.k !== k) groundReset(w, k);
+  const S = GT.S, P = GT.P, tx0 = Math.floor(L / S), tx1 = Math.floor(R / S), ty0 = Math.floor(T / S), ty1 = Math.floor(B / S);
+  let budget = GT.map.size === 0 ? 999 : 3; // first frame bakes everything in view, then a few per frame
+  GT.frame++;
+  for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+    const key = tx * 100003 + ty; let t = GT.map.get(key);
+    if (!t && budget > 0) { budget--; t = { cv: bakeGroundTile(w, tx, ty), used: 0 }; GT.map.set(key, t); }
+    if (t) { t.used = GT.frame; ctx.drawImage(t.cv, (P - 0.5) * k, (P - 0.5) * k, (S + 1) * k, (S + 1) * k, tx * S - 0.5, ty * S - 0.5, S + 1, S + 1); } // 0.5-unit overlap hides seams
+    else { ctx.fillStyle = ART.groundPat; ctx.fillRect(tx * S, ty * S, S, S); }
   }
-  ctx.globalAlpha = 1;
-  // pebbles
-  ctx.fillStyle = w.pal.pebble;
-  for (const p of w.pebbles) { if (!vis(p.x, p.y, p.r)) continue; ctx.beginPath(); ctx.ellipse(p.x, p.y, p.r, p.r * 0.7, p.rot, 0, TAU); ctx.fill(); }
-  ctx.fillStyle = 'rgba(170,166,158,.6)';
-  for (const p of w.pebbles) { if (!vis(p.x, p.y, p.r)) continue; ctx.beginPath(); ctx.ellipse(p.x - p.r * 0.2, p.y - p.r * 0.25, p.r * 0.55, p.r * 0.35, p.rot, 0, TAU); ctx.fill(); }
-  for (const c of w.craters) { if (!vis(c.x, c.y, c.r * 1.3)) continue; const s = c.r / 94 * 128; ctx.drawImage(ART.crater, c.x - s, c.y - s, s * 2, s * 2); }
+  const nv = (tx1 - tx0 + 1) * (ty1 - ty0 + 1), cap = nv + Math.max(8, nv >> 1); // what's in view plus a margin (memory ≈ 1.5 screens)
+  if (GT.map.size > cap) { // evict the least recently used tiles
+    const arr = [...GT.map.entries()].sort((a, b) => a[1].used - b[1].used);
+    for (let i = 0; i < GT.map.size - cap; i++) { GT.free.push(arr[i][1].cv); GT.map.delete(arr[i][0]); }
+    if (GT.free.length > 8) GT.free.length = 8;
+  }
   // glowing lava cracks
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (const cr of w.cracks) {

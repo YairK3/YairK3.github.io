@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-14
+- Faster: the ground is now drawn once into cached tiles instead of being redrawn every frame (about 5× less ground drawing work).
 - Graphics: jet strikes now drop their bombs as the jet passes overhead, and every incoming strike shows a falling streak and a growing shadow just before it hits. Meteors glow as they fall.
 - Graphics: explosions throw a dust ring across the ground and hot debris; napalm and other fires leave rising smoke columns; smoke fades in softly.
 - Graphics: burning bugs look charred and flicker orange, gassed bugs turn green (they no longer flash solid white), bug legs step at the speed they move, and the weak spot on brutes and chargers glows. Rock tops match each planet.
