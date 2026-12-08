@@ -59,6 +59,10 @@ function genObjectives(w, level) {
   }
 }
 
+/* story lines for the new objectives (the Chorus campaign, 02b-story), shown like the uplink lines */
+const RELAY_LINES = ['Oath Actual: "Warden script on the relay: it was built to answer the Chorus."', 'Varga: "Whoever built this heard the tone long before we did."', 'Oath Actual: "Last core. The relay is listening. I recommend we let it."'];
+function storyLine(t) { setTimeout(() => { if (G.state === 'play' && t) msg(t, '#9ad8ff'); }, 1800); }
+
 /* runtime setup, called at the end of startMission */
 function objStart() {
   const w = G.world;
@@ -115,24 +119,24 @@ function updateObjectives(dt) {
         c.x = p.x; c.y = p.y;
         if (d2(p.x, p.y, g.x, g.y) < g.r * g.r) {
           c.carried = false; c.delivered = true; c.x = g.x; c.y = g.y; g.cells++;
-          msg(g.cells < 3 ? 'Power cell installed (' + g.cells + '/3)' : 'All power cells installed', '#4fc3ff'); AU.play('done');
+          msg(g.cells < 3 ? 'Warden core installed (' + g.cells + '/3)' : 'All Warden cores installed', '#4fc3ff'); AU.play('done'); storyLine(RELAY_LINES[g.cells - 1]);
           if (g.cells < 3) { grantBonus('napalm2', 2); spawnGroup(g.x, g.y, (2 + L * 0.6) * hiveFactor(), 480, 680, true); }
         }
       } else if (alive && !carrying() && p.diveT <= 0 && p.ragT <= 0 && !c.cool && d2(p.x, p.y, c.x, c.y) < 28 * 28) {
-        c.carried = true; msg('Power cell picked up: carry it to the generator (E to drop)', '#ffd23c'); AU.play('pickup');
+        c.carried = true; msg('Warden core picked up: carry it to the relay (E to drop)', '#ffd23c'); AU.play('pickup');
         if (!c.touched) { c.touched = true; spawnGroup(c.x, c.y, (2 + L * 0.8) * hiveFactor(), 480, 680, true); } // the bugs feel it move
       }
     }
     if (g.cells >= 3 && !g.done) {
       const inside = alive && d2(p.x, p.y, g.x, g.y) < 150 * 150;
-      if (!g.active) { g.active = true; msg('Generator spinning up: hold the area', '#4fc3ff'); AU.play('alarm'); spawnGroup(g.x, g.y, (3 + L * 1.5) * hiveFactor(), 500, 700, true); }
+      if (!g.active) { g.active = true; msg('The relay is waking: hold the area', '#4fc3ff'); AU.play('alarm'); spawnGroup(g.x, g.y, (3 + L * 1.5) * hiveFactor(), 500, 700, true); }
       if (inside) {
         const before = g.spin; g.spin = Math.min(1, g.spin + dt / 20);
         if (((before * 20) | 0) !== ((g.spin * 20) | 0)) AU.play('upload');
       }
       g.spawnT -= dt;
       if (g.spawnT <= 0) { g.spawnT = Math.max(5, 9 - L * 0.4) * G.diff.wave / hiveFactor(); spawnGroup(g.x, g.y, (2 + L * 0.7) * hiveFactor(), 480, 680, true); }
-      if (g.spin >= 1) { g.done = true; msg('Generator online', '#4fc3ff'); grantBonus('nuke', 1); AU.play('done'); checkObjectives(); }
+      if (g.spin >= 1) { g.done = true; msg('Warden relay online', '#4fc3ff'); storyLine('Oath Actual: "The relay is answering the Chorus. In a voice I do not know."'); grantBonus('nuke', 1); AU.play('done'); checkObjectives(); }
     }
   }
   // the alpha: signal pings until you get close, a roar for help at half health, samples when it dies
@@ -141,7 +145,7 @@ function updateObjectives(dt) {
     if (!a || a.hp <= 0) alphaDown(a);
     else {
       const d = Math.hypot(a.x - p.x, a.y - p.y);
-      if (!G.alphaSeen && alive && d < 600) { G.alphaSeen = true; msg('Alpha located: kill it!', '#ff6a3a'); AU.play('roar'); grantBonus('napalm2', 2); }
+      if (!G.alphaSeen && alive && d < 600) { G.alphaSeen = true; msg('Cantor located: kill it!', '#ff6a3a'); AU.play('roar'); grantBonus('napalm2', 2); }
       if (!G.alphaSeen) {
         G.alphaPingT -= dt;
         if (G.alphaPingT <= 0) {
@@ -152,7 +156,7 @@ function updateObjectives(dt) {
         }
       }
       if (G.alphaPing) G.alphaPing.t += dt;
-      if (!a.roared && a.hp < a.max * 0.5) { a.roared = true; startBreach(a.x + rand(-80, 80), a.y + rand(-80, 80), Math.round((4 + L) * hiveFactor())); msg('The alpha calls the swarm!', '#ff6a3a'); }
+      if (!a.roared && a.hp < a.max * 0.5) { a.roared = true; startBreach(a.x + rand(-80, 80), a.y + rand(-80, 80), Math.round((4 + L) * hiveFactor())); msg('The Cantor calls the swarm!', '#ff6a3a'); }
     }
   }
   // egg clutch: hatches into a breach at a set mission time unless every egg is destroyed
@@ -160,12 +164,12 @@ function updateObjectives(dt) {
   if (cl && !cl.done && !cl.hatched && !G.tut) {
     for (const f of G.fires) if (d2(f.x, f.y, cl.x, cl.y) < (f.r + 60) ** 2) damageEggs(f.x, f.y, f.r, 60 * dt, true);
     const left = cl.hatchAt - (G.clock || 0);
-    if (left <= 120 && cl.warned < 1) { cl.warned = 1; msg('The egg clutch hatches in 2 minutes', '#c8ff6a'); }
-    if (left <= 30 && cl.warned < 2) { cl.warned = 2; msg('The egg clutch is about to hatch!', '#c8ff6a'); AU.play('alarm'); }
+    if (left <= 120 && cl.warned < 1) { cl.warned = 1; msg('The brood farm hatches in 2 minutes', '#c8ff6a'); }
+    if (left <= 30 && cl.warned < 2) { cl.warned = 2; msg('The brood farm is about to hatch!', '#c8ff6a'); AU.play('alarm'); }
     if (left <= 0 && !cl.done) {
       cl.hatched = true;
       for (const e of cl.eggs) if (!e.dead) { e.dead = true; burst(e.x, e.y, 10, '#b8e05a', 120, 0.6, 3); }
-      startBreach(cl.x, cl.y, Math.round(8 + L * 1.5)); msg('The egg clutch hatched', '#ff9a3a');
+      startBreach(cl.x, cl.y, Math.round(8 + L * 1.5)); msg('The brood farm hatched', '#ff9a3a');
     }
   }
   // listening post: plant it (6 s) without a hunting bug close by
@@ -178,7 +182,7 @@ function updateObjectives(dt) {
     else {
       const before = po.prog; po.prog = Math.min(1, po.prog + dt / 6);
       if (((before * 10) | 0) !== ((po.prog * 10) | 0)) AU.play('upload');
-      if (po.prog >= 1) { po.done = true; po.planting = false; G.optDone = true; G.intel = true; G.carried.c += 2; msg('Listening post online: every bug shows on the map (+2 samples)', '#7dff8a'); AU.play('sting'); }
+      if (po.prog >= 1) { po.done = true; po.planting = false; G.optDone = true; G.intel = true; G.carried.c += 2; msg('Listening post online: Oath Actual tracks every bug (+2 samples)', '#7dff8a'); AU.play('sting'); storyLine('Oath Actual: "I can hear all of them now. I wish I could not."'); }
     }
   }
 }
@@ -187,7 +191,7 @@ function alphaDown(a) {
   const x = a ? a.x : w.den.x, y = a ? a.y : w.den.y;
   w.samples.push({ x: x + 14, y, rare: true, taken: false }, { x: x - 14, y: y + 8, rare: false, taken: false }, { x, y: y - 16, rare: false, taken: false });
   G.booms.push({ x, y, r: 110, t: 0, max: 0.8 }); burst(x, y, 40, '#ff6a3a', 220, 1, 5); G.shake = Math.max(G.shake, 12);
-  msg('Alpha down! It dropped samples', '#ff6a3a'); AU.play('sting');
+  msg('Cantor down! It dropped samples', '#ff6a3a'); AU.play('sting'); storyLine('Varga: "One voice fewer. The Chorus will notice the gap."');
   if (G.phase === 'obj') grantBonus('nuke', 1);
   checkObjectives();
 }
@@ -201,7 +205,7 @@ function damageEggs(x, y, r, dmg, quiet) {
     if (e.hp <= 0) { e.dead = true; burst(e.x, e.y, 14, '#b8e05a', 140, 0.6, 3); decal(e.x, e.y, 16, 'rgba(150,200,60,.45)', 1); AU.play('die', 0, e.x, e.y); }
   }
   if (hit && !cl.touched) { cl.touched = true; spawnGroup(cl.x, cl.y, (2 + lvlScale(G.level) * 0.6) * hiveFactor(), 420, 600, true); }
-  if (hit && cl.eggs.every(e => e.dead)) { cl.done = true; G.optDone = true; G.carried.c += 2; G.carried.r += 1; msg('Egg clutch destroyed (+2 samples, +1 rare)', '#7dff8a'); AU.play('sting'); }
+  if (hit && cl.eggs.every(e => e.dead)) { cl.done = true; G.optDone = true; G.carried.c += 2; G.carried.r += 1; msg('Brood farm destroyed (+2 samples, +1 rare)', '#7dff8a'); AU.play('sting'); storyLine('Varga: "Tollmen bait, burned. Put it on their invoice."'); }
   return hit && !quiet;
 }
 function bulletEgg(b) {
@@ -215,14 +219,14 @@ function mainCards(card, pips) {
   const w = G.world;
   if (w.main === 'cells') {
     const g = w.gen, c = carrying(), held = c && c !== w.blackbox;
-    let h = card('b' + (g.done ? ' ok' : ''), 'POWER THE GENERATOR', g.cells + '/3', held ? 'Carry the cell to the generator' : pips(g.cells, 3));
-    if (g.active && !g.done) h += card('b sub up', 'SPIN-UP', Math.floor(g.spin * 100) + '%', 'Stay near the generator', g.spin);
+    let h = card('b' + (g.done ? ' ok' : ''), 'WAKE THE RELAY', g.cells + '/3', held ? 'Carry the core to the relay' : pips(g.cells, 3));
+    if (g.active && !g.done) h += card('b sub up', 'RELAY WAKING', Math.floor(g.spin * 100) + '%', 'Stay near the relay', g.spin);
     return h;
   }
   if (w.main === 'alpha') {
     const a = G.alpha;
-    if (w.alphaDead) return card('o ok', 'HUNT THE ALPHA', '✔');
-    return card('o', 'HUNT THE ALPHA', '', G.alphaSeen ? 'Its back is the weak spot' : 'Follow its signal on the map', G.alphaSeen && a ? a.hp / a.max : null);
+    if (w.alphaDead) return card('o ok', 'KILL THE CANTOR', '✔');
+    return card('o', 'KILL THE CANTOR', '', G.alphaSeen ? 'Its back is the weak spot' : 'Follow its song on the map', G.alphaSeen && a ? a.hp / a.max : null);
   }
   const done = doneCount();
   let h = card('b' + (done === 3 ? ' ok' : ''), 'UPLOAD DATA', done + '/3', pips(done, 3));
@@ -231,34 +235,34 @@ function mainCards(card, pips) {
 }
 function extraOptCard(card) {
   const w = G.world;
-  if (w.clutch) { const cl = w.clutch, left = cl.hatchAt - (G.clock || 0); return card('g opt' + (cl.done ? ' ok' : ''), 'EGG CLUTCH', cl.done ? '✔' : cl.hatched ? '✖' : fmtTime(Math.max(0, Math.ceil(left))), cl.hatched ? 'Hatched' : 'Optional · destroy it before it hatches'); }
+  if (w.clutch) { const cl = w.clutch, left = cl.hatchAt - (G.clock || 0); return card('g opt' + (cl.done ? ' ok' : ''), 'BROOD FARM', cl.done ? '✔' : cl.hatched ? '✖' : fmtTime(Math.max(0, Math.ceil(left))), cl.hatched ? 'Hatched' : 'Optional · Tollmen eggs: destroy them'); }
   if (w.post) { const po = w.post; return card('b opt' + (po.done ? ' ok' : ''), 'LISTENING POST', po.done ? '✔' : po.planting ? Math.floor(po.prog * 100) + '%' : '', 'Optional · plant it unseen (E)', po.planting ? po.prog : null); }
   return '';
 }
 function mainShort() { // tactical map header
   const w = G.world;
-  if (w.main === 'cells') return 'CELLS ' + w.gen.cells + '/3';
-  if (w.main === 'alpha') return 'ALPHA ' + (w.alphaDead ? '✓' : 'AT LARGE');
+  if (w.main === 'cells') return 'CORES ' + w.gen.cells + '/3';
+  if (w.main === 'alpha') return 'CANTOR ' + (w.alphaDead ? '✓' : 'AT LARGE');
   return 'UPLINKS ' + doneCount() + '/3';
 }
 function mainStat() { // pause screen tile: [label, value]
   const w = G.world;
-  if (w.main === 'cells') return ['Cells', w.gen.cells + '/3'];
-  if (w.main === 'alpha') return ['Alpha', w.alphaDead ? 'DOWN' : 'ALIVE'];
+  if (w.main === 'cells') return ['Cores', w.gen.cells + '/3'];
+  if (w.main === 'alpha') return ['Cantor', w.alphaDead ? 'DOWN' : 'ALIVE'];
   return ['Uplinks', doneCount() + '/3'];
 }
 function mainBrief(objRow) {
   const w = G.world;
-  if (w.main === 'cells') return objRow('b', '▲', 'Power the generator', 'Carry 3 power cells to it, then hold it while it spins up. You can\'t shoot while carrying');
-  if (w.main === 'alpha') return objRow('o', '✸', 'Hunt the alpha', 'A huge armoured brute roams with a guard. Follow its signal, hit its back');
-  return objRow('b', '▲', 'Upload data at 3 uplinks', 'Type each uplink\'s code, then hold it for 16 s');
+  if (w.main === 'cells') return objRow('b', '▲', 'Warden relay', 'Carry 3 Warden cores to the old relay, then hold it while it wakes. You can\'t shoot while carrying a core.');
+  if (w.main === 'alpha') return objRow('o', '✸', 'The Cantor', 'Kill the Cantor, the huge brute that leads the Chorus here. Follow its song on the map and hit its back.');
+  return objRow('b', '▲', '3 Uplinks', 'Upload data at 3 uplinks: type each one\'s code, then hold it for 16 s.');
 }
 function optBrief(objRow) {
   const w = G.world;
-  if (w.optional === 'tower') return objRow('o opt', '✦', 'Optional: spore tower', 'It jams stratagems nearby. Explosives or heavy rounds');
-  if (w.optional === 'eggs') return objRow('g opt', '●', 'Optional: egg clutch', 'Destroy every egg before it hatches into a breach');
-  if (w.optional === 'post') return objRow('b opt', '◉', 'Optional: listening post', 'Plant it by a nest without being hunted. Reveals every bug');
-  return objRow('y opt', '■', 'Optional: black box', 'Carry it to the landing pad');
+  if (w.optional === 'tower') return objRow('o opt', '✦', 'Spore tower', 'Optional. It jams stratagems nearby; explosives or heavy rounds bring it down.', 'Optional');
+  if (w.optional === 'eggs') return objRow('g opt', '●', 'Brood farm', 'Optional. Tollmen bait eggs. Destroy them before they hatch into a breach.', 'Optional');
+  if (w.optional === 'post') return objRow('b opt', '◉', 'Listening post', 'Optional. Plant it near a nest without being hunted. Oath Actual then tracks every bug.', 'Optional');
+  return objRow('y opt', '■', 'Black box', 'Optional. Carry it to the landing pad.', 'Optional');
 }
 
 /* ---------- markers: [x, y, colour, label, compass priority] for the minimap, tactical map, edge markers and compass ---------- */
@@ -267,15 +271,15 @@ function objPoints() {
   if (G.phase === 'obj') {
     if (w.main === 'cells') {
       const g = w.gen;
-      if (!g.done) out.push([g.x, g.y, '#4fc3ff', 'GENERATOR', 2, 'gen']);
-      for (const c of w.cells) if (!c.delivered && !c.carried) out.push([c.x, c.y, '#5affc8', 'POWER CELL', 2, 'cell']);
+      if (!g.done) out.push([g.x, g.y, '#4fc3ff', 'WARDEN RELAY', 2, 'gen']);
+      for (const c of w.cells) if (!c.delivered && !c.carried) out.push([c.x, c.y, '#5affc8', 'WARDEN CORE', 2, 'cell']);
     }
     if (w.main === 'alpha' && !w.alphaDead) {
-      if (G.alphaSeen && G.alpha) out.push([G.alpha.x, G.alpha.y, '#ff4a2a', 'ALPHA', 2, 'alpha']);
-      else if (G.alphaPing) out.push([G.alphaPing.x, G.alphaPing.y, '#ff6a3a', 'SIGNAL', 2, 'ping']);
+      if (G.alphaSeen && G.alpha) out.push([G.alpha.x, G.alpha.y, '#ff4a2a', 'CANTOR', 2, 'alpha']);
+      else if (G.alphaPing) out.push([G.alphaPing.x, G.alphaPing.y, '#ff6a3a', 'CHORUS SIGNAL', 2, 'ping']);
     }
   }
-  const cl = w.clutch; if (cl && !cl.done && !cl.hatched) out.push([cl.x, cl.y, '#c8ff6a', 'EGG CLUTCH', 1, 'eggs']);
+  const cl = w.clutch; if (cl && !cl.done && !cl.hatched) out.push([cl.x, cl.y, '#c8ff6a', 'BROOD FARM', 1, 'eggs']);
   const po = w.post; if (po && !po.done) out.push([po.x, po.y, '#9fd0ff', 'LISTENING POST', 1, 'post']);
   return out;
 }
@@ -310,7 +314,7 @@ function drawObjectives(vis) {
   if (w.cells) for (const c of w.cells) if (!c.carried && !c.delivered && vis(c.x, c.y, 30)) {
     ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(c.x + 3, c.y + 7, 10, 5, 0, 0, TAU); ctx.fill();
     drawCell(c.x, c.y, 1);
-    ctx.fillStyle = '#5affc8'; ctx.textAlign = 'center'; ctx.font = '700 11px "Barlow Condensed", sans-serif'; ctx.fillText('POWER CELL', c.x, c.y - 18);
+    ctx.fillStyle = '#5affc8'; ctx.textAlign = 'center'; ctx.font = '700 11px "Barlow Condensed", sans-serif'; ctx.fillText('WARDEN CORE', c.x, c.y - 18);
   }
   if (G.alpha && G.alpha.hp > 0 && vis(G.alpha.x, G.alpha.y, 80)) { // a red ring marks the alpha
     const a = G.alpha; ctx.strokeStyle = 'rgba(255,60,30,' + (0.45 + 0.25 * Math.sin(t * 4)) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(a.x, a.y, a.r + 12, 0, TAU); ctx.stroke();
@@ -318,6 +322,7 @@ function drawObjectives(vis) {
   const cl = w.clutch;
   if (cl && vis(cl.x, cl.y, 90)) {
     ctx.fillStyle = 'rgba(60,70,20,.35)'; ctx.beginPath(); ctx.ellipse(cl.x, cl.y, 70, 58, 0, 0, TAU); ctx.fill();
+    { const bx = cl.x + 58, by = cl.y + 30; ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(bx - 11, by - 6, 26, 18); ctx.fillStyle = '#5a4a32'; ctx.fillRect(bx - 13, by - 9, 26, 18); ctx.strokeStyle = '#2e2418'; ctx.lineWidth = 1.5; ctx.strokeRect(bx - 13, by - 9, 26, 18); ctx.strokeStyle = '#e0b040'; ctx.beginPath(); ctx.arc(bx, by, 5, 0, TAU); ctx.stroke(); } // Tollmen bait crate with its toll seal
     for (const e of cl.eggs) {
       if (e.dead) { ctx.fillStyle = 'rgba(120,150,60,.6)'; ctx.beginPath(); ctx.arc(e.x, e.y, e.r * 0.6, 0, TAU); ctx.fill(); continue; }
       const s = 1 + 0.06 * Math.sin(t * 3 + e.ph) * (cl.warned ? 2.5 : 1);
@@ -326,7 +331,7 @@ function drawObjectives(vis) {
       ctx.fillStyle = 'rgba(170,230,80,' + (0.35 + 0.25 * Math.sin(t * 4 + e.ph)) + ')'; ctx.beginPath(); ctx.ellipse(e.x, e.y, e.r * 0.45 * s, e.r * 0.6 * s, e.ph, 0, TAU); ctx.fill();
       if (e.flash > 0) e.flash -= 1 / 60;
     }
-    if (!cl.done && !cl.hatched && d2(p.x, p.y, cl.x, cl.y) < 300 * 300) { ctx.fillStyle = '#c8ff6a'; ctx.fillText('EGG CLUTCH', cl.x, cl.y - 62); }
+    if (!cl.done && !cl.hatched && d2(p.x, p.y, cl.x, cl.y) < 300 * 300) { ctx.fillStyle = '#c8ff6a'; ctx.fillText('TOLLMEN BROOD FARM', cl.x, cl.y - 62); }
   }
   const po = w.post;
   if (po && vis(po.x, po.y, 60)) {
@@ -353,9 +358,10 @@ function drawGenerator(g) {
   ctx.beginPath(); ctx.arc(g.x, g.y, g.r, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
   if (g.active && !g.done) { ctx.strokeStyle = 'rgb(' + col + ')'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(g.x, g.y, g.r + 8, -Math.PI / 2, -Math.PI / 2 + g.spin * TAU); ctx.stroke(); }
   ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(g.x + 5, g.y + 8, 40, 26, 0, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#3a4048'; ctx.beginPath(); for (let k = 0; k < 8; k++) { const a = k / 8 * TAU + Math.PI / 8; ctx.lineTo(g.x + Math.cos(a) * 34, g.y + Math.sin(a) * 28); } ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = '#20252b'; ctx.lineWidth = 2; ctx.stroke();
-  ctx.fillStyle = '#4c545e'; ctx.beginPath(); ctx.arc(g.x, g.y - 4, 16, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#4c463c'; ctx.beginPath(); for (let k = 0; k < 8; k++) { const a = k / 8 * TAU + Math.PI / 8; ctx.lineTo(g.x + Math.cos(a) * 34, g.y + Math.sin(a) * 28); } ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#26221c'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.strokeStyle = 'rgba(' + col + ',.55)'; ctx.lineWidth = 1.5; for (let k = 0; k < 8; k++) { const a = k / 8 * TAU + 0.4; ctx.beginPath(); ctx.moveTo(g.x + Math.cos(a) * 22, g.y + Math.sin(a) * 18); ctx.lineTo(g.x + Math.cos(a) * 29, g.y + Math.sin(a) * 24); ctx.stroke(); } // Warden glyphs
+  ctx.fillStyle = '#5e574a'; ctx.beginPath(); ctx.arc(g.x, g.y - 4, 16, 0, TAU); ctx.fill();
   const spin = g.done ? t * 6 : g.active ? t * (1 + g.spin * 5) : 0; // turbine blades
   ctx.strokeStyle = g.done || g.active ? 'rgb(' + col + ')' : '#7a838c'; ctx.lineWidth = 3;
   for (let k = 0; k < 3; k++) { const a = spin + k / 3 * TAU; ctx.beginPath(); ctx.moveTo(g.x, g.y - 4); ctx.lineTo(g.x + Math.cos(a) * 13, g.y - 4 + Math.sin(a) * 13); ctx.stroke(); }
@@ -364,7 +370,7 @@ function drawGenerator(g) {
     ctx.fillStyle = '#15191d'; ctx.fillRect(sx - 5, sy - 4, 10, 8);
     if (k < g.cells) { ctx.fillStyle = '#5affc8'; ctx.fillRect(sx - 3, sy - 2, 6, 4); }
   }
-  if (d2(G.player.x, G.player.y, g.x, g.y) < 260 * 260) { ctx.fillStyle = 'rgb(' + col + ')'; ctx.textAlign = 'center'; ctx.font = '700 11px "Barlow Condensed", sans-serif'; ctx.fillText(g.done ? 'GENERATOR ONLINE' : 'GENERATOR ' + g.cells + '/3', g.x, g.y - 40); }
+  if (d2(G.player.x, G.player.y, g.x, g.y) < 260 * 260) { ctx.fillStyle = 'rgb(' + col + ')'; ctx.textAlign = 'center'; ctx.font = '700 11px "Barlow Condensed", sans-serif'; ctx.fillText(g.done ? 'WARDEN RELAY ONLINE' : 'WARDEN RELAY ' + g.cells + '/3', g.x, g.y - 40); }
 }
 /* lights for renderLighting (08-fx): L = light map, E = glow map */
 function objLights(L, E) {

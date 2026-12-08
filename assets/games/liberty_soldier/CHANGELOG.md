@@ -1,7 +1,11 @@
 # Changelog
 
 ## 2026-12-08
-- New objectives: from mission 2 the main goal changes from planet to planet. Besides uploading data at 3 uplinks you may have to **power a generator** (carry 3 power cells to it, you can't shoot while carrying, then hold it while it spins up) or **hunt the alpha** (a huge armoured brute that roams with a guard; follow its signal on the map and hit its back). Two new optional goals: an **egg clutch** to destroy before it hatches into a breach, and a **listening post** to plant near a nest without being hunted, which shows every bug on the minimap.
+<<<<<<< HEAD
+- New objectives that fit the Chorus story: from mission 2 the main goal changes from planet to planet. Besides uploading data at 3 uplinks you may have to **wake a Warden relay** (carry 3 Warden cores to the old relay, you can't shoot while carrying one, then hold it while it wakes) or **kill the Cantor** (a huge armoured brute that leads the Chorus, roaming with a guard; follow its song on the map and hit its back). Two new optional goals: a **Tollmen brood farm** to destroy before its eggs hatch into a breach, and a **listening post** to plant near a nest without being hunted, after which Oath Actual shows every bug on the minimap. Varga and Oath Actual comment on each one.
+=======
+- Briefing: far fewer words. Mission objectives are four small tiles (3 Uplinks, Nests, the optional goal, Extract), the timer and hazard are short chips, and the description lines under difficulty, melee, boosters, primaries and ship modules are gone. Hover anything for the full explanation in a tooltip.
+>>>>>>> 6bac52d5728a05f85f0b9cf2989d059153ec8f15
 - Briefing: hovering stratagems near the bottom of the Loadout tab (support weapons especially) no longer makes the cards jump around. The tooltip now floats over the page and opens above the card when there is no room below.
 - New stratagem icons: every stratagem has a bold, flat icon in its category colour on a near-black field inside a thick frame, with cream highlights. Shown in the briefing loadout, the bottom bar, the HUD and the pause screen.
 - Speed: automatic graphics quality no longer flips the resolution up and down every few seconds on laptops with a slow graphics chip. A resolution that proved too slow stays off until the window is resized.

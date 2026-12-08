@@ -265,7 +265,7 @@ function drawCompass() {
 function fmtTime(t) { const m = Math.floor(t / 60), s = Math.floor(t % 60); return m + ':' + (s < 10 ? '0' : '') + s; }
 
 /* ---------- screens ---------- */
-function showScreen(html, cls, bg) { const s = $('screen'); s.innerHTML = '<div class="panel ' + (cls || '') + '">' + html + '</div>'; s.className = bg || ''; s.scrollTop = 0; }
+function showScreen(html, cls, bg) { MTIP.hide(); const s = $('screen'); s.innerHTML = '<div class="panel ' + (cls || '') + '">' + html + '</div>'; s.className = bg || ''; s.scrollTop = 0; }
 function hideScreen() { $('screen').classList.add('hidden'); }
 function codesTable(list) {
   return '<div class="codes">' + list.map(c => '<div>' + iconBox(c.icon, c.cat) + '<span>' + c.name + '</span><span class="code">' + arrowsHtml(c.code) + '</span></div>').join('') + '</div>';
@@ -341,6 +341,23 @@ function controlsHtml() {
     '<div><kbd>G</kbd> grenade</div><div><kbd>F</kbd> stim (heal)</div><div><kbd>1</kbd><kbd>2</kbd> / <kbd>Q</kbd> switch weapon</div><div><kbd>E</kbd> use: uplinks, caches, weapons</div>' +
     '<div><kbd>V</kbd> / middle mouse: melee</div><div><kbd>X</kbd> use backpack</div><div><kbd>C</kbd> dive</div><div><kbd>Space</kbd> hold + arrows: stratagem</div><div><kbd>Tab</kbd> hold: map</div><div><kbd>Esc</kbd> pause</div></div>';
 }
+/* menu tooltips: any element with data-tip shows it in one floating box (fixed, so it never moves the layout); '&#10;' breaks lines */
+const MTIP = (() => {
+  const el = document.createElement('div'); el.id = 'mtip'; el.className = 'hidden'; document.body.appendChild(el);
+  let cur = null;
+  const hide = () => { cur = null; el.classList.add('hidden'); };
+  addEventListener('mouseover', e => {
+    const t = e.target.closest && e.target.closest('#screen [data-tip]');
+    if (!t || !t.dataset.tip) { if (cur) hide(); return; }
+    if (t === cur) return;
+    cur = t; el.textContent = t.dataset.tip; el.classList.remove('hidden');
+    const r = t.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;
+    el.style.left = clamp(r.left + r.width / 2 - w / 2, 8, innerWidth - w - 8) + 'px';
+    el.style.top = (r.bottom + 8 + h <= innerHeight - 8 ? r.bottom + 8 : Math.max(8, r.top - 8 - h)) + 'px';
+  });
+  addEventListener('scroll', hide, true); addEventListener('mousedown', hide, true);
+  return { hide };
+})();
 const BRIEF_TABS = [['mission', 'Mission'], ['loadout', 'Loadout'], ['ship', 'Ship'], ['controls', 'Controls']];
 function setBriefTab(id) {
   G.briefTab = id;
@@ -364,11 +381,11 @@ function showStart() {
   G.state = 'menu';
   const w = G.world, med = SAVE.medals && SAVE.medals[SAVE.level];
   if (!G.briefTab) G.briefTab = 'mission';
-  const objRow = (cls, icon, title, sub) => '<div class="br-obj ' + cls + '"><i>' + icon + '</i><div><b>' + title + '</b><small>' + sub + '</small></div></div>';
+  const objRow = (cls, icon, title, tip, tag) => '<div class="br-obj ' + cls + '" data-tip="' + tip + '"><i>' + icon + '</i><b>' + title + '</b>' + (tag ? '<em>' + tag + '</em>' : '') + '</div>';
   showScreen(
     '<div class="br-head">' +
       '<div><div class="ship">' + SHIP_NAME.toUpperCase() + ' · LIBERTY COMMAND</div><h1>LIBERTY <span>SOLDIER</span></h1></div>' +
-      '<div class="br-bank"><small>Sample bank</small><span class="lo-samples" id="bankSamples"></span><small>' + SAVE.wins + ' won · ' + SAVE.kills + ' bugs killed</small></div>' +
+      '<div class="br-bank"><span class="lo-samples" id="bankSamples" data-tip="Sample bank: common and rare samples to spend on unlocks and ship modules."></span><span class="br-stats"><span data-tip="Missions won">🏆 ' + SAVE.wins + '</span><span data-tip="Bugs killed">' + SKULL + ' ' + SAVE.kills + '</span></span></div>' +
     '</div>' +
     '<div class="war">' +
       '<div class="war-l">' +
@@ -386,19 +403,19 @@ function showStart() {
         '<section class="br-tab" data-tab="mission">' +
           '<h3 class="br-h">Objectives</h3><div class="br-objs">' +
             mainBrief(objRow) +
-            objRow('o', '◆', 'Destroy ' + w.nests.length + ' hive nests', 'Grenades and explosives seal the holes') +
+            objRow('o', '◆', w.nests.length + ' Nests', 'Destroy every hive nest. Grenades and explosives seal the holes.') +
             optBrief(objRow) +
-            objRow('y', '⬆', 'Extract', 'Call the Heron at the pad and hold for 60 s') +
+            objRow('y', '⬆', 'Extract', 'Call the Heron at the pad and hold for 60 s.') +
           '</div>' +
-          '<p class="br-time">Destroyer leaves orbit in <b>' + (MISSION_LIMIT / 60) + ' min</b></p>' +
-          (w.hazard ? '<p class="hz-line" style="--hz:' + HAZARDS[w.hazard].col + '"><b>⚠ ' + HAZARDS[w.hazard].name + '</b> ' + HAZARDS[w.hazard].desc + '</p>' : '') +
+          '<div class="br-chips"><span class="chip" data-tip="The Super Destroyer leaves orbit after ' + (MISSION_LIMIT / 60) + ' minutes. After that: no stratagems, and dying ends the mission.">⏱ ' + (MISSION_LIMIT / 60) + ' MIN</span>' +
+            (w.hazard ? '<span class="chip hz" style="--hz:' + HAZARDS[w.hazard].col + '" data-tip="' + HAZARDS[w.hazard].desc + '">⚠ ' + HAZARDS[w.hazard].name.toUpperCase() + '</span>' : '') + '</div>' +
           (rookie ? '' : '<div class="intel"><b>' + chapter().sub.toUpperCase() + ' · ' + chapter().title.toUpperCase() + '</b><span>' + storyIntel() + '</span></div>') +
           (rookie ? '' : orderHtml()) +
           setupMissionHtml() +
           (rookie ? '' : '<button class="restart" id="restartBtn">Restart campaign</button>') +
         '</section>' +
         '<section class="br-tab" data-tab="loadout">' + setupLoadoutHtml() + '<div id="loadout"></div></section>' +
-        '<section class="br-tab" data-tab="ship">' + (rookie ? '<h3 class="br-h">Super Destroyer modules</h3><p class="br-time">Bring samples home from a mission to unlock ship upgrades. They buy permanent upgrades here.</p>' : '<div id="ship"></div>') + '</section>' +
+        '<section class="br-tab" data-tab="ship">' + (rookie ? '<h3 class="br-h">Super Destroyer modules</h3><p class="br-time">🔒 Extract with samples to unlock.</p>' : '<div id="ship"></div>') + '</section>' +
         '<section class="br-tab" data-tab="controls">' + controlsHtml() + '</section>' +
       '</div>' +
     '</div>' +
@@ -438,11 +455,12 @@ function bindShip() {
   const tiers = SHIP_MODULES.reduce((n, m) => n + moduleLvl(m.id), 0), all = SHIP_MODULES.length * 3;
   { const sc = $('shipCount'), up = SHIP_MODULES.some(m => moduleLvl(m.id) < 3 && SAVE.samples.c >= SHIP_TIER_COST[moduleLvl(m.id)].c && SAVE.samples.r >= SHIP_TIER_COST[moduleLvl(m.id)].r);
     if (sc) { sc.textContent = tiers + '/' + all; sc.className = up ? 'up' : ''; sc.title = up ? 'Upgrade available' : ''; } }
-  box.innerHTML = '<div class="lo-head"><h3>Super Destroyer modules <small>' + tiers + '/' + all + ' tiers · permanent upgrades</small></h3><span class="lo-samples"><i class="smp"></i>' + SAVE.samples.c + ' <i class="smp r"></i>' + SAVE.samples.r + '</span></div><div class="ship-grid">' +
+  box.innerHTML = '<div class="lo-head"><h3>Super Destroyer modules <small>' + tiers + '/' + all + '</small></h3><span class="lo-samples"><i class="smp"></i>' + SAVE.samples.c + ' <i class="smp r"></i>' + SAVE.samples.r + '</span></div><div class="ship-grid">' +
     SHIP_MODULES.map(m => {
       const L = moduleLvl(m.id), max = L >= 3, cost = SHIP_TIER_COST[L], afford = !max && SAVE.samples.c >= cost.c && SAVE.samples.r >= cost.r;
-      return '<button class="ship-card' + (max ? ' own' : '') + (afford ? ' can' : '') + '" data-mod="' + m.id + '"><b>' + m.name + '<span class="tp">' + [0, 1, 2].map(i => '<i' + (i < L ? ' class="on"' : '') + '></i>').join('') + '</span></b>' +
-        m.tiers.map((d, i) => '<small class="' + (i < L ? 'got' : i === L ? 'next' : '') + '">' + ['I', 'II', 'III'][i] + ' · ' + d + '</small>').join('') +
+      const tip = m.tiers.map((d, i) => (i < L ? '✔ ' : '') + ['I', 'II', 'III'][i] + ' · ' + d).join('&#10;');
+      return '<button class="ship-card' + (max ? ' own' : '') + (afford ? ' can' : '') + '" data-mod="' + m.id + '" data-tip="' + tip + '"><b>' + m.name + '<span class="tp">' + [0, 1, 2].map(i => '<i' + (i < L ? ' class="on"' : '') + '></i>').join('') + '</span></b>' +
+        '<small class="' + (max ? 'got' : 'next') + '">' + m.tiers[max ? 2 : L] + '</small>' +
         '<em>' + (max ? 'MAXED' : (L ? 'UPGRADE ' : 'INSTALL ') + cost.c + '<i class="smp"></i>' + (cost.r ? cost.r + '<i class="smp r"></i>' : '')) + '</em></button>';
     }).join('') + '</div>';
   box.onclick = e => {
@@ -584,7 +602,7 @@ function startWeaponDemo(cv, id) {
   requestAnimationFrame(loop);
 }
 function primPrevHtml(id) {
-  return '<b class="wp-name">' + WEAPONS[id].name + (isUnlocked(id) ? '' : ' <span class="lk">🔒 ' + UNLOCK_COST[id].c + ' samples' + (UNLOCK_COST[id].r ? ' + ' + UNLOCK_COST[id].r + ' rare' : '') + '</span>') + '</b><small>' + PRIMARY_DESC[id] + '</small>' + weaponPreviewHtml(id, true);
+  return '<b class="wp-name">' + WEAPONS[id].name + (isUnlocked(id) ? '' : ' <span class="lk">🔒 ' + UNLOCK_COST[id].c + ' samples' + (UNLOCK_COST[id].r ? ' + ' + UNLOCK_COST[id].r + ' rare' : '') + '</span>') + '</b>' + weaponPreviewHtml(id, true);
 }
 function showPrimaryPreview(id) {
   const box = $('primPrev'); if (!box) return;
@@ -597,43 +615,41 @@ function setupMissionHtml() {
   return '<div class="setup">' +
     '<div class="set"><div class="set-h">Difficulty <b id="diffName"></b></div>' +
     '<input type="range" id="diff" min="0" max="' + (DIFFS.length - 1) + '" step="1" value="' + clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1) + '">' +
-    '<div class="ticks">' + DIFFS.map(d => '<span>' + d.name + '</span>').join('') + '</div><small id="diffDesc"></small></div>' +
+    '<div class="ticks">' + DIFFS.map(d => '<span>' + d.name + '</span>').join('') + '</div></div>' +
     '<div class="set"><label class="chk"><input type="checkbox" id="tutChk"' + (G.wantTut ? ' checked' : '') + '> Play the tutorial</label></div>' +
     '</div>';
 }
 function setupLoadoutHtml() {
   return '<div class="setup lo-setup">' +
     '<div class="set set-prim"><div class="set-h">Primary weapon</div><span class="seg" id="primSeg">' +
-    PRIMARIES.map(k => { const c = UNLOCK_COST[k], lk = !isUnlocked(k); return '<button data-prim="' + k + '"' + (lk ? ' class="locked"' : '') + '>' + WEAPONS[k].short + (lk ? ' <small>🔒 ' + c.c + '<i class="smp"></i>' + (c.r ? c.r + '<i class="smp r"></i>' : '') + '</small>' : '') + '</button>'; }).join('') +
-    '</span><small id="primDesc"></small><div id="primPrev"></div></div>' +
+    PRIMARIES.map(k => { const c = UNLOCK_COST[k], lk = !isUnlocked(k); return '<button data-prim="' + k + '" data-tip="' + WEAPONS[k].name + ': ' + PRIMARY_DESC[k] + '"' + (lk ? ' class="locked"' : '') + '>' + WEAPONS[k].short + (lk ? ' <small>🔒 ' + c.c + '<i class="smp"></i>' + (c.r ? c.r + '<i class="smp r"></i>' : '') + '</small>' : '') + '</button>'; }).join('') +
+    '</span><small id="primDesc" class="err"></small><div id="primPrev"></div></div>' +
     '<div class="set-col">' +
     '<div class="set"><div class="set-h">Melee <kbd>V</kbd></div><span class="seg" id="meleeSeg">' +
-    Object.keys(MELEE).map(k => '<button data-melee="' + k + '">' + MELEE[k].name + '</button>').join('') + '</span><small id="meleeDesc"></small></div>' +
+    Object.keys(MELEE).map(k => '<button data-melee="' + k + '" data-tip="' + MELEE[k].desc + '">' + MELEE[k].name + '</button>').join('') + '</span></div>' +
     '<div class="set"><div class="set-h">Booster</div><span class="seg" id="boostSeg">' +
-    Object.keys(BOOSTERS).map(k => '<button data-boost="' + k + '">' + BOOSTERS[k].name + '</button>').join('') + '</span><small id="boostDesc"></small></div>' +
+    Object.keys(BOOSTERS).map(k => '<button data-boost="' + k + '" data-tip="' + BOOSTERS[k].desc + '">' + BOOSTERS[k].name + '</button>').join('') + '</span></div>' +
     '</div></div>';
 }
 function bindSetup() {
   const show = () => {
     const d = DIFFS[clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1)];
-    $('diffName').textContent = d.name; $('diffDesc').textContent = d.desc;
+    $('diffName').textContent = d.name; $('diff').dataset.tip = d.desc; $('diffName').dataset.tip = d.desc;
     { const bd = $('bfDiff'); if (bd) { bd.textContent = d.name; bd.dataset.d = clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1); } }
     for (const b of $('meleeSeg').children) b.classList.toggle('on', b.dataset.melee === SAVE.melee);
-    $('meleeDesc').textContent = (MELEE[SAVE.melee] || MELEE.knife).desc;
     const pid = primaryId();
     for (const b of $('primSeg').children) b.classList.toggle('on', b.dataset.prim === pid);
     $('primDesc').textContent = '';
     showPrimaryPreview(pid);
     if (!BOOSTERS[SAVE.booster]) SAVE.booster = 'vitals';
     for (const b of $('boostSeg').children) b.classList.toggle('on', b.dataset.boost === SAVE.booster);
-    $('boostDesc').textContent = BOOSTERS[SAVE.booster].desc;
   };
   $('primSeg').onclick = e => {
     const b = e.target.closest('[data-prim]'); if (!b) return; const id = b.dataset.prim; AU.init();
     if (!isUnlocked(id)) { // requisition with samples, like stratagems
       const c = UNLOCK_COST[id];
       if (SAVE.samples.c >= c.c && SAVE.samples.r >= c.r) { SAVE.samples.c -= c.c; SAVE.samples.r -= c.r; SAVE.unlocked.push(id); AU.play('pickup'); }
-      else { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); AU.play('err'); $('primDesc').textContent = 'Not enough samples. ' + WEAPONS[id].name + ': ' + PRIMARY_DESC[id]; return; }
+      else { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); AU.play('err'); $('primDesc').textContent = 'Not enough samples'; return; }
       b.classList.remove('locked'); b.textContent = WEAPONS[id].short; bindLoadout();
     } else AU.play('reload');
     SAVE.primary = id; saveGame(); show();
