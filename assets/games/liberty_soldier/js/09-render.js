@@ -85,13 +85,14 @@ function drawMinimap() {
 }
 
 /* ---------- world ---------- */
+const TRACE = [];
 function draw(dt) {
   const w = G.world, p = G.player;
   if (!w) return;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.fillStyle = '#111'; ctx.fillRect(0, 0, VW, VH);
   const sh = G.shake;
-  const sx = (Math.random() - 0.5) * sh + G.kick.x, sy = (Math.random() - 0.5) * sh + G.kick.y; // shake + recoil kick
+  const so = shakeOffset(sh), sx = so[0] + G.kick.x, sy = so[1] + G.kick.y; // smooth shake + recoil/blast kick
   { const kd = Math.exp(-dt * 14); G.kick.x *= kd; G.kick.y *= kd; G.bloom = Math.max(0, G.bloom - dt * 25); }
   const cx = G.cam.x, cy = G.cam.y;
   const hw = VW / 2 / SCALE, hh = VH / 2 / SCALE;
@@ -209,7 +210,7 @@ function draw(dt) {
   for (const b of BULLETS) {
     if (!b.on || !vis(b.x, b.y, 20)) continue;
     if (b.from === 1) { ctx.strokeStyle = 'rgba(200,255,58,.45)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(b.x - b.vx * 0.04, b.y - b.vy * 0.04); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.fillStyle = b.color; ctx.strokeStyle = 'rgba(20,30,0,.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(b.x, b.y, 6, 0, TAU); ctx.fill(); ctx.stroke(); continue; } // acid: green with a trail
-    if (b.blast) { ctx.fillStyle = '#ffb347'; ctx.beginPath(); ctx.arc(b.x, b.y, 5, 0, TAU); ctx.fill(); continue; }
+    if (b.blast) { const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.9; ctx.drawImage(lightSprite('255,170,70'), b.x - 16, b.y - 16, 32, 32); ctx.globalAlpha = 1; ctx.globalCompositeOperation = go; ctx.fillStyle = '#fff2c0'; ctx.beginPath(); ctx.arc(b.x, b.y, 3.5, 0, TAU); ctx.fill(); continue; }
     if (b.flame) {
       const age = 1 - b.life / b.max;
       ctx.globalAlpha = clamp(1 - age, 0, 1) * 0.8;
@@ -220,8 +221,17 @@ function draw(dt) {
       ctx.strokeStyle = 'rgba(120,220,255,.35)'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.03, b.y - b.vy * 0.03); ctx.stroke();
       ctx.strokeStyle = '#eaffff'; ctx.lineWidth = 3; ctx.stroke(); continue;
     }
-    ctx.strokeStyle = b.color; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.018, b.y - b.vy * 0.018); ctx.stroke();
+    TRACE.push(b);
+  }
+  if (TRACE.length) { // tracers: a warm glow streak, a coloured body and a white-hot head, all additive
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = 'rgba(255,170,70,.28)'; ctx.lineWidth = 5; ctx.beginPath();
+    for (const b of TRACE) { const fl = Math.min(1, (b.max - b.life) * 40); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.04 * fl, b.y - b.vy * 0.04 * fl); }
+    ctx.stroke();
+    for (const b of TRACE) { const fl = Math.min(1, (b.max - b.life) * 40); ctx.strokeStyle = b.color; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.026 * fl, b.y - b.vy * 0.026 * fl); ctx.stroke(); }
+    ctx.strokeStyle = 'rgba(255,255,240,.95)'; ctx.lineWidth = 1.3; ctx.beginPath();
+    for (const b of TRACE) { ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.009, b.y - b.vy * 0.009); }
+    ctx.stroke(); ctx.globalCompositeOperation = 'source-over'; TRACE.length = 0;
   }
   ctx.lineCap = 'butt';
   // incoming ordnance: shadow grows, a hot streak drops in
@@ -246,40 +256,9 @@ function draw(dt) {
       ctx.fillStyle = '#ffe0a0'; ctx.beginPath(); ctx.arc(hx, hy, 7, 0, TAU); ctx.fill(); ctx.lineCap = 'butt';
     }
   }
-  // particles
-  for (let pass = 0; pass < 2; pass++) { // pass 0: smoke, dust, casings; pass 1: additive sparks and fire
-    ctx.globalCompositeOperation = pass ? 'lighter' : 'source-over';
-    for (const q of PARTS) {
-      if (q.life <= 0 || !vis(q.x, q.y, q.size * 2)) continue;
-      if ((q.kind === 2 || colorInfo(q.color).add ? 1 : 0) !== pass) continue;
-      ctx.globalAlpha = clamp(q.life / q.max, 0, 1) * (q.kind === 3 ? Math.min(1, (q.max - q.life) / 0.25) : 1);
-      if (q.kind === 1) { // debris chunk with a ground shadow
-        ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(q.x - q.size, q.y - q.size * 0.4, q.size * 2, q.size * 0.8);
-        ctx.fillStyle = q.color; ctx.fillRect(q.x - q.size, q.y - q.h - q.size, q.size * 2, q.size * 1.6); continue;
-      }
-      if (q.kind === 2) { // rising fireball: white -> yellow -> orange -> dark red
-        const age = 1 - q.life / q.max, s2 = q.size * 2.4;
-        ctx.globalAlpha = Math.min(1, (1 - age) * 1.3);
-        ctx.drawImage(softSprite(age < 0.15 ? '#fff4d6' : age < 0.35 ? '#ffd25a' : age < 0.65 ? '#ff8a2a' : '#8a2a12'), q.x - s2, q.y - s2, s2 * 2, s2 * 2); continue;
-      }
-      if (q.size < 2.2 && !pass) { ctx.fillStyle = q.color; ctx.fillRect(q.x - q.size, q.y - q.size * 0.5, q.size * 2, q.size); continue; } // casings and grit
-      const s = q.size * 2.4;
-      ctx.drawImage(softSprite(q.color), q.x - s, q.y - s, s * 2, s * 2);
-    }
-  }
-  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
-  // explosions
-  ctx.globalCompositeOperation = 'lighter';
-  for (const b of G.booms) {
-    const f = b.t / b.max, k = 1 - f;
-    if (b.t < 0.035 && !b.color) { ctx.globalAlpha = 1; ctx.fillStyle = '#fffbea'; ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 0.5, 0, TAU); ctx.fill(); } // white-hot core, 2 frames
-    const s = b.r * (0.6 + f * 0.6);
-    ctx.globalAlpha = k * k * 0.75;
-    ctx.drawImage(b.color ? lightSprite(b.color) : FX.fire, b.x - s, b.y - s, s * 2, s * 2);
-    const rf = Math.min(1, b.t / 0.25); // shockwave: out to r × 2.2 in 0.25 s
-    if (rf < 1) { ctx.globalAlpha = 0.5 * (1 - rf); ctx.strokeStyle = 'rgba(' + (b.color || '255,240,220') + ',1)'; ctx.lineWidth = 2 + 3 * (1 - rf); ctx.beginPath(); ctx.arc(b.x, b.y, b.r * (0.3 + 1.9 * rf), 0, TAU); ctx.stroke(); }
-  }
-  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  const hi = fxOn();
+  drawParticles(vis, false); // smoke, dust, debris, ichor (and on low everything) (08-fx)
+  if (!hi) drawBooms(vis);
   // rocks (entities can't overlap them)
   for (const r of w.rocks) if (vis(r.x, r.y, r.r + 30)) drawRock(r);
   // jets
@@ -295,17 +274,18 @@ function draw(dt) {
   if (G.shuttle) drawHeron(G.shuttle);
   ctx.restore();
 
-  // lighting, bloom and atmosphere (graphics: high)
-  const hi = fxOn();
-  if (hi) { renderLighting(w, sx, sy, vis, dt); compositeLighting(); drawAtmosphere(sx, sy, dt); }
-  else for (const l of LIGHTS) if (l.life > 0) l.life -= dt;
+  // lighting, bloom and atmosphere (graphics: high); fire, flashes and sparks go on after the light map so dusk never dims them
+  if (hi) { renderLighting(w, sx, sy, vis, dt); compositeLighting();
+    ctx.save(); ctx.translate(VW / 2 + sx, VH / 2 + sy); ctx.scale(SCALE, SCALE); ctx.translate(-cx, -cy); drawParticles(vis, true); drawBooms(vis); ctx.restore();
+    drawAtmosphere(sx, sy, dt); fxChroma(dt); }
+  else { for (const l of LIGHTS) if (l.life > 0) l.life -= dt; G.ca = 0; }
   if (G.flash > 0) { ctx.fillStyle = 'rgba(255,238,215,' + Math.min(0.9, G.flash) + ')'; ctx.fillRect(0, 0, VW, VH); G.flash = Math.max(0, G.flash - dt * 2.2); }
 
   // screen space overlays
   if (G.oob) { ctx.globalAlpha = 0.25 + 0.2 * Math.sin(G.t * 8); ctx.fillStyle = hurtVig; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; } // leaving the mission area
   if (p.hurtT > 0) { ctx.globalAlpha = Math.min(0.55, p.hurtT * 1.6); ctx.fillStyle = hurtVig; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; }
-  ctx.fillStyle = vignette; ctx.fillRect(0, 0, VW, VH);
-  if (hi) postProcess(dt);
+  if (hi) postProcess(dt); // includes the biome-tinted vignette
+  else { ctx.fillStyle = vignette; ctx.fillRect(0, 0, VW, VH); }
   drawHitMarkers(dt); // after the grade so the red stays red at low health
   drawIntro(dt);
   G.hitMark.t = Math.max(0, G.hitMark.t - dt);

@@ -14,11 +14,26 @@ function fxOn() { return SAVE.gfx !== 'low' && !FX.autoLow; }
 
 /* short-lived lights from events (muzzle flashes, explosions) */
 const LIGHTS = [];
-for (let i = 0; i < 64; i++) LIGHTS.push({ life: 0, max: 1, x: 0, y: 0, r: 0, col: '255,255,255', a: 1 });
+for (let i = 0; i < 64; i++) LIGHTS.push({ life: 0, max: 1, x: 0, y: 0, r: 0, col: '255,255,255', a: 1, sh: false });
 let lightIdx = 0;
-function addLight(x, y, r, col, life, a) {
+function addLight(x, y, r, col, life, a, sh) { // sh: casts rock shadows (explosions)
   const L = LIGHTS[lightIdx]; lightIdx = (lightIdx + 1) % LIGHTS.length;
-  L.x = x; L.y = y; L.r = r; L.col = col; L.life = L.max = life; L.a = a == null ? 1 : a;
+  L.x = x; L.y = y; L.r = r; L.col = col; L.life = L.max = life; L.a = a == null ? 1 : a; L.sh = !!sh;
+}
+/* shadows in the light map: quads behind rocks (and big bugs) facing a light, filled with the ambient colour so that light is taken back out */
+function castShadows(lg, w, lx, ly, R, alpha, amb, vis, bugs, ca, sa, cosHalf) {
+  lg.globalCompositeOperation = 'source-over'; lg.fillStyle = amb; lg.globalAlpha = alpha;
+  lg.beginPath();
+  const quad = (ox, oy, rr, len) => {
+    const dx = ox - lx, dy = oy - ly, d = Math.hypot(dx, dy); if (d < rr + 4 || d > R + rr) return;
+    if (cosHalf != null && (dx * ca + dy * sa) / d < cosHalf - rr / d) return; // outside the flashlight cone
+    const ux = dx / d, uy = dy / d, nx = -uy * rr, ny = ux * rr, ext = Math.max(40, (R - d) * len), bx = ox + ux * rr * 0.35, by = oy + uy * rr * 0.35;
+    const sp = 1 + ext / d; // the shadow widens with distance from the light
+    lg.moveTo(bx + nx * 0.85, by + ny * 0.85); lg.lineTo(bx + ux * ext + nx * sp, by + uy * ext + ny * sp); lg.lineTo(bx + ux * ext - nx * sp, by + uy * ext - ny * sp); lg.lineTo(bx - nx * 0.85, by - ny * 0.85); lg.closePath();
+  };
+  for (const rk of w.rocks) if (vis(rk.x, rk.y, R * 0.5 + rk.r) && Math.abs(rk.x - lx) < R + rk.r && Math.abs(rk.y - ly) < R + rk.r) quad(rk.x, rk.y, rk.r * 0.82, 1);
+  if (bugs) for (const a of G.aliens) if (a.r >= 16 && a.emerge <= 0 && Math.abs(a.x - lx) < R && Math.abs(a.y - ly) < R) quad(a.x, a.y, a.r * 0.8, 0.35);
+  lg.fill(); lg.globalAlpha = 1; lg.globalCompositeOperation = 'lighter';
 }
 
 function fxCanvas(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; }
@@ -117,7 +132,8 @@ function renderLighting(w, sx, sy, vis, dt) {
   const setT = (g, k) => g.setTransform(SCALE * k, 0, 0, SCALE * k, (VW / 2 + sx - cx * SCALE) * k, (VH / 2 + sy - cy * SCALE) * k);
   lg.setTransform(1, 0, 0, 1, 0, 0); lg.globalCompositeOperation = 'source-over'; lg.globalAlpha = 1;
   if (FX.gradePal !== w.pal) { FX.gradePal = w.pal; FX.grade = ctx.createLinearGradient(0, 0, VW, VH); FX.grade.addColorStop(0, w.pal.grade[0]); FX.grade.addColorStop(0.55, w.pal.grade[1]); FX.grade.addColorStop(1, w.pal.grade[2]); }
-  lg.fillStyle = ambientNow(w.pal); lg.fillRect(0, 0, FX.light.width, FX.light.height);
+  const amb = ambientNow(w.pal);
+  lg.fillStyle = amb; lg.fillRect(0, 0, FX.light.width, FX.light.height);
   if (G.hz && G.hz.k === 'ion' && G.hz.on > 0 && G.flash > 0.05) { lg.fillStyle = 'rgba(180,200,255,' + Math.min(0.6, G.flash * 3) + ')'; lg.globalCompositeOperation = 'lighter'; lg.fillRect(0, 0, FX.light.width, FX.light.height); lg.globalCompositeOperation = 'source-over'; } // lightning lights the ground
   gg.setTransform(1, 0, 0, 1, 0, 0); gg.globalCompositeOperation = 'source-over'; gg.globalAlpha = 1;
   gg.clearRect(0, 0, FX.glow.width, FX.glow.height);
@@ -135,16 +151,20 @@ function renderLighting(w, sx, sy, vis, dt) {
     L(p.x, p.y, 210, '255,225,190', 0.6);
     lg.save(); lg.translate(p.x, p.y); lg.rotate(p.ang); lg.globalAlpha = 0.95;
     lg.drawImage(FX.cone, 0, -260, 560, 520); lg.restore();
+    castShadows(lg, w, p.x, p.y, 520, 0.75, amb, vis, true, Math.cos(p.ang), Math.sin(p.ang), Math.cos(0.62)); // rocks and big bugs block the flashlight
+    gg.save(); gg.translate(p.x, p.y); gg.rotate(p.ang); gg.globalAlpha = 0.1; gg.drawImage(FX.cone, 0, -150, 330, 300); gg.restore(); // faint beam haze for the bloom
     E(p.x + Math.cos(p.ang) * 6, p.y + Math.sin(p.ang) * 6, 14, '120,240,255', 0.8); // helmet visor
     if (G.menu.ready) E(p.x + Math.cos(p.ang - 1) * 12, p.y + Math.sin(p.ang - 1) * 12, 26, catRgb(G.menu.ready), 1); // beacon in hand
     const ld = aimPoint(700); L(ld.x, ld.y, 26, '255,60,40', 0.5); E(ld.x, ld.y, 8, '255,70,50', 0.9); // laser dot
   }
   // event lights (muzzle flashes, explosions)
+  let nSh = 0;
   for (const l of LIGHTS) {
     if (l.life <= 0) continue;
     l.life -= dt;
     const f = Math.max(0, l.life / l.max);
-    L(l.x, l.y, l.r, l.col, l.a * f); E(l.x, l.y, l.r * 0.5, l.col, l.a * f * 0.8);
+    L(l.x, l.y, l.r, l.col, l.a * f); E(l.x, l.y, Math.min(l.r * 0.5, 70), l.col, l.a * f * 0.7); // the glow stays tight: big lights only light the ground
+    if (l.sh && f > 0.15 && nSh < 2 && vis(l.x, l.y, l.r)) { nSh++; castShadows(lg, w, l.x, l.y, l.r * 0.8, Math.min(0.85, l.a * f * 0.8), amb, vis, false); }
   }
   // lava cracks glow on the ground around them
   lg.lineCap = gg.lineCap = 'round'; lg.lineJoin = gg.lineJoin = 'round';
@@ -172,7 +192,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   }
   if (w.scars) for (let i = w.scars.length - 1; i >= 0; i--) { // fresh craters glow as they cool
     const s = w.scars[i]; if (s.t0 == null) continue; const age = t - s.t0; if (age > 2.5 || age < 0) break;
-    if (s.k === 4) { const f = 1 - age / 2.5; L(s.x, s.y, s.r * 1.8, '255,110,30', 0.4 * f); E(s.x, s.y, s.r * 0.7, '255,120,40', 0.55 * f * f); }
+    if (s.k === 4) { const f = 1 - age / 2.5; L(s.x, s.y, s.r * 1.8, '255,110,30', 0.4 * f); E(s.x, s.y, s.r * 0.7, '255,120,40', 0.55 * f * f); if (age < 0.35) E(s.x, s.y, s.r * 1.1, '255,190,110', (1 - age / 0.35) * 0.5); } // scorch: a hot flash, then embers cooling
   }
   for (const pl of w.pools) { L(pl.x, pl.y, pl.r * 3.2, w.pal.pool[3], 0.45); E(pl.x, pl.y, pl.r * 1.3, w.pal.pool[3], 0.5); }
   for (const m of w.maws) { L(m.x, m.y, m.r * 3, '255,50,80', 0.3); E(m.x, m.y, m.r * 0.9, '255,60,90', 0.4); }
@@ -210,9 +230,9 @@ function renderLighting(w, sx, sy, vis, dt) {
     else E(b.x, b.y, 9, '255,220,140', 0.7);
   }
   // stratagem effects
-  for (const g of G.gas) E(g.x, g.y, g.r * 0.9, '140,230,90', 0.18 * Math.min(1, g.life / 1.5));
-  for (const f of G.fires) { const fl = 0.8 + 0.2 * Math.sin(t * 13 + f.x); L(f.x, f.y, f.r * 3.5, '255,120,40', 0.55 * fl * Math.min(1, f.life / 1.5)); E(f.x, f.y, f.r * 0.9, '255,150,60', 0.3 * fl); }
-  for (const bm of G.booms) { const f = 1 - bm.t / bm.max; L(bm.x, bm.y, bm.r * 4, bm.color || '255,170,90', f * f * 1.2); E(bm.x, bm.y, bm.r * 1.5, bm.color || '255,190,110', f * f); }
+  for (const g of G.gas) { const f = Math.min(1, g.life / 1.5); L(g.x, g.y, g.r * 1.5, '130,220,90', 0.16 * f); E(g.x, g.y, g.r * 0.9, '140,230,90', 0.18 * f); } // toxic glow on the ground
+  for (const f of G.fires) { const fl = 0.78 + 0.12 * Math.sin(t * 13 + f.x) + 0.1 * Math.sin(t * 31 + f.y); L(f.x, f.y, f.r * 3.5, '255,120,40', 0.55 * fl * Math.min(1, f.life / 1.5)); E(f.x, f.y, f.r * 0.9, '255,150,60', 0.3 * fl); }
+  for (const bm of G.booms) { const f = 1 - bm.t / bm.max; L(bm.x, bm.y, bm.r * 4, bm.color || '255,170,90', f * f * 1.2); E(bm.x, bm.y, bm.r * 1.2, bm.color || '255,150,70', f * f * 0.8); }
   for (const s of G.strikes) if (s.warn) { const f = clamp(1 - s.t / 1.2, 0, 1); L(s.x, s.y, s.r * 1.6, '255,60,40', 0.25 + 0.35 * f); }
   for (const s of G.strikes) { // falling meteors and ordnance glow, and light the ground as they come in
     if (s.meteor && s.t < 0.9) { const k = s.t / 0.9; E(s.x - 260 * k, s.y - 420 * k, 30, '255,190,90', 1); L(s.x, s.y, 60 + 140 * (1 - k), '255,150,60', 0.5 * (1 - k)); }
@@ -248,21 +268,24 @@ function renderLighting(w, sx, sy, vis, dt) {
   }
   lg.globalAlpha = 1; gg.globalAlpha = 1;
 }
-function bloomGlow() {
+function bloomGlow() { // three blurred levels of the glow map summed back in: tight halo + wide soft bloom
   const gw = FX.glow.width, gh = FX.glow.height;
-  if (!FX.g2 || FX.g2.width !== Math.max(1, gw >> 1)) { FX.g2 = fxCanvas(gw >> 1, gh >> 1); FX.g4 = fxCanvas(gw >> 2, gh >> 2); }
-  const c2 = FX.g2.getContext('2d'), c4 = FX.g4.getContext('2d');
+  if (!FX.g2 || FX.g2.width !== Math.max(1, gw >> 1)) { FX.g2 = fxCanvas(gw >> 1, gh >> 1); FX.g4 = fxCanvas(gw >> 2, gh >> 2); FX.g8 = fxCanvas(gw >> 3, gh >> 3); }
+  const c2 = FX.g2.getContext('2d'), c4 = FX.g4.getContext('2d'), c8 = FX.g8.getContext('2d');
   c2.setTransform(1, 0, 0, 1, 0, 0); c2.globalCompositeOperation = 'copy'; c2.drawImage(FX.glow, 0, 0, FX.g2.width, FX.g2.height);
   c4.setTransform(1, 0, 0, 1, 0, 0); c4.globalCompositeOperation = 'copy'; c4.drawImage(FX.g2, 0, 0, FX.g4.width, FX.g4.height);
-  c2.globalCompositeOperation = 'lighter'; c2.globalAlpha = 0.5; c2.drawImage(FX.g4, 0, 0, FX.g2.width, FX.g2.height); c2.globalAlpha = 1;
-  const gg = FX.gctx; gg.setTransform(1, 0, 0, 1, 0, 0); gg.globalCompositeOperation = 'lighter'; gg.globalAlpha = 0.3; gg.imageSmoothingQuality = 'high';
+  c8.setTransform(1, 0, 0, 1, 0, 0); c8.globalCompositeOperation = 'copy'; c8.drawImage(FX.g4, 0, 0, FX.g8.width, FX.g8.height);
+  c4.globalCompositeOperation = 'lighter'; c4.globalAlpha = 0.7; c4.drawImage(FX.g8, 0, 0, FX.g4.width, FX.g4.height); c4.globalAlpha = 1;
+  c2.globalCompositeOperation = 'lighter'; c2.globalAlpha = 0.6; c2.drawImage(FX.g4, 0, 0, FX.g2.width, FX.g2.height); c2.globalAlpha = 1;
+  const gg = FX.gctx; gg.setTransform(1, 0, 0, 1, 0, 0); gg.globalCompositeOperation = 'lighter'; gg.globalAlpha = 0.42; gg.imageSmoothingQuality = 'high';
   gg.drawImage(FX.g2, 0, 0, gw, gh); gg.globalAlpha = 1;
 }
 function compositeLighting() {
   if (SAVE.gfx !== 'low' && !FX.autoLow) bloomGlow(); // wide soft halo around bright things
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(FX.light, 0, 0, VW, VH);
-  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.85; ctx.drawImage(FX.glow, 0, 0, VW, VH);
+  let nb = 0; for (const b of G.booms) if (b.t < 0.4) nb++;
+  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.9 / (1 + nb * 0.12); ctx.drawImage(FX.glow, 0, 0, VW, VH); // exposure falls as blasts pile up
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
 }
 
@@ -296,12 +319,30 @@ function drawAtmosphere(sx, sy, dt) {
   }
   ctx.globalAlpha = 1; ctx.lineCap = 'butt';
 }
-/* colour grade (teal shadows, warm highlights), grain, impact flash */
+/* per-biome look: shadow lift (screen), tinted vignette; plus the palette's soft-light grade, grain and the low-HP wash */
+const BIOME_LOOK = {
+  spores: { lift: 'rgb(26,14,34)', vig: '18,6,14', vigA: 0.62 },  // hive: warm amber, plum shadows
+  ash: { lift: 'rgb(34,12,8)', vig: '26,4,0', vigA: 0.68 },       // ash: ember red, deep brown corners
+  snow: { lift: 'rgb(10,22,36)', vig: '2,10,24', vigA: 0.55 },    // frost: cold cyan shadows
+};
+function biomeLook(pal) {
+  const L = BIOME_LOOK[pal.weather] || BIOME_LOOK.ash;
+  if (FX.vigPal !== pal || FX.vigW !== VW || FX.vigH !== VH) {
+    FX.vigPal = pal; FX.vigW = VW; FX.vigH = VH;
+    const g = ctx.createRadialGradient(VW / 2, VH * 0.48, Math.min(VW, VH) * 0.3, VW / 2, VH / 2, Math.hypot(VW, VH) * 0.62);
+    g.addColorStop(0, 'rgba(' + L.vig + ',0)'); g.addColorStop(0.55, 'rgba(' + L.vig + ',' + L.vigA * 0.35 + ')'); g.addColorStop(1, 'rgba(' + L.vig + ',' + L.vigA + ')');
+    FX.vig = g;
+  }
+  return L;
+}
 function postProcess(dt) {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = 0.32; ctx.fillStyle = FX.grade; ctx.fillRect(0, 0, VW, VH);
+  const pal = G.world.pal, L = biomeLook(pal);
+  ctx.fillStyle = FX.vig; ctx.fillRect(0, 0, VW, VH);
+  ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = 0.36; ctx.fillStyle = FX.grade; ctx.fillRect(0, 0, VW, VH);
+  ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 0.7; ctx.fillStyle = L.lift; ctx.fillRect(0, 0, VW, VH); // lifted, tinted blacks (filmic)
   const p = G.player;
-  if (p && !p.dead && p.hp < 35) { const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'saturation'; ctx.globalAlpha = 0.15 + 0.35 * (1 - p.hp / 35); ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, VW, VH); ctx.globalCompositeOperation = go; } // low HP: colour drains away
+  if (p && !p.dead && p.hp < 35) { ctx.globalCompositeOperation = 'saturation'; ctx.globalAlpha = 0.15 + 0.35 * (1 - p.hp / 35); ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, VW, VH); } // low HP: colour drains away
   ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = 0.045; ctx.save(); ctx.translate((Math.random() * 128) | 0, (Math.random() * 128) | 0);
   ctx.fillStyle = FX.grainPat; ctx.fillRect(-128, -128, VW + 128, VH + 128); ctx.restore();
@@ -431,4 +472,227 @@ function drawIntro(dt) {
     ctx.globalAlpha = 1;
   }
   if (t > 3.2) G.intro = null;
+}
+
+/* ===================== blasts, particles, tracers, screen feel ===================== */
+/* sprites baked once: lumpy fireball stages, shaded smoke puffs, a shockwave ring, a muzzle flash star, a flame tongue */
+const FIRE_STAGES = ['#fff6d0', '#ffe07a', '#ffb53a', '#ff8a22', '#e8561a', '#a8320f', '#4a2a1c', '#2c2622'];
+function lumpyMask(S, seed, n, spread, dense) {
+  const c = fxCanvas(S, S), g = c.getContext('2d'), r = mulberry32(seed), m = S / 2;
+  for (let i = 0; i < n; i++) {
+    const a = r() * TAU, d = r() * m * spread, x = m + Math.cos(a) * d, y = m + Math.sin(a) * d, s = m * (0.35 + r() * 0.35), gr = g.createRadialGradient(x, y, 0, x, y, s);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(dense ? 0.7 : 0.55, 'rgba(255,255,255,' + (dense ? 0.85 : 0.55) + ')'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, S, S);
+  }
+  return c;
+}
+function buildBlastSprites() {
+  if (FX.blastReady) return; FX.blastReady = true;
+  FX.fireMask = [0, 1, 2].map(v => lumpyMask(96, 101 + v, 10, 0.4, true));
+  FX.smokeMask = [0, 1, 2].map(v => lumpyMask(64, 211 + v, 8, 0.45));
+  FX.fireSpr = {}; FX.smokeSpr = {};
+  // shockwave ring: bright leading edge, soft trailing band
+  FX.ring = fxCanvas(256, 256);
+  { const g = FX.ring.getContext('2d'), gr = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+    gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.62, 'rgba(255,255,255,0)'); gr.addColorStop(0.86, 'rgba(255,255,255,.28)');
+    gr.addColorStop(0.95, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 256, 256); }
+  FX.ringDark = fxCanvas(256, 256); // the refraction band just inside the ring (drawn normally, darkens a touch)
+  { const g = FX.ringDark.getContext('2d'), gr = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+    gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.7, 'rgba(0,0,0,0)'); gr.addColorStop(0.86, 'rgba(20,10,0,.35)'); gr.addColorStop(0.93, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 256, 256); }
+  // muzzle flash: a hot star with a long forward prong (points right)
+  FX.flash = fxCanvas(96, 48);
+  { const g = FX.flash.getContext('2d');
+    g.globalCompositeOperation = 'lighter';
+    const prong = (len, wd, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(14, 24 - wd); g.quadraticCurveTo(14 + len * 0.4, 24 - wd * 0.6, 14 + len, 24); g.quadraticCurveTo(14 + len * 0.4, 24 + wd * 0.6, 14, 24 + wd); g.closePath(); g.fill(); };
+    g.save(); g.translate(14, 24);
+    for (const [a, l] of [[0.75, 22], [-0.75, 22], [1.6, 12], [-1.6, 12]]) { g.save(); g.rotate(a); g.translate(-14, -24); prong(l, 4, 'rgba(255,170,60,.75)'); g.restore(); }
+    g.restore();
+    prong(80, 9, 'rgba(255,150,50,.55)'); prong(60, 5, 'rgba(255,220,130,.9)'); prong(36, 2.5, 'rgba(255,255,240,1)');
+    const gr = g.createRadialGradient(16, 24, 0, 16, 24, 18); gr.addColorStop(0, 'rgba(255,255,245,1)'); gr.addColorStop(0.4, 'rgba(255,210,120,.7)'); gr.addColorStop(1, 'rgba(255,120,30,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 40, 48); }
+}
+function fireSprite(stage, v) { // tinted lumpy fireball with a hotter core
+  const k = stage * 3 + v; let s = FX.fireSpr[k]; if (s) return s;
+  s = fxCanvas(96, 96); const g = s.getContext('2d');
+  g.drawImage(FX.fireMask[v], 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = FIRE_STAGES[stage]; g.fillRect(0, 0, 96, 96);
+  if (stage < 6) { g.globalCompositeOperation = 'source-atop'; const hot = FIRE_STAGES[Math.max(0, stage - 2)], gr = g.createRadialGradient(44, 42, 0, 48, 48, 40);
+    gr.addColorStop(0, hot); gr.addColorStop(0.5, hot + '80'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 96, 96); }
+  else { g.globalCompositeOperation = 'source-atop'; const gr = g.createLinearGradient(20, 10, 76, 86); gr.addColorStop(0, 'rgba(255,170,90,.25)'); gr.addColorStop(1, 'rgba(0,0,0,.3)'); g.fillStyle = gr; g.fillRect(0, 0, 96, 96); }
+  return (FX.fireSpr[k] = s);
+}
+function smokeSprite(col, v) { // shaded puff: lit from the upper left, dark underneath
+  const k = col + v; let s = FX.smokeSpr[k]; if (s) return s;
+  s = fxCanvas(64, 64); const g = s.getContext('2d');
+  g.drawImage(FX.smokeMask[v], 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, 64, 64);
+  g.globalCompositeOperation = 'source-atop'; const gr = g.createLinearGradient(12, 8, 52, 58);
+  gr.addColorStop(0, 'rgba(255,245,230,.22)'); gr.addColorStop(0.5, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.28)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return (FX.smokeSpr[k] = s);
+}
+
+/* particle kinds: 0 soft dot, 1 debris (fake height), 2 fireball (burns out into smoke), 3 smoke puff, 4 muzzle flash, 5 spark streak, 6 ichor droplet, 7 floating ember */
+/* classes: 0 lit by the light map (smoke, dust, debris, ichor, burnt-out fireballs), 1 emissive opaque (burning fireball puffs), 2 emissive additive (flash, sparks, embers, glowing dots).
+   On high, drawParticles(vis, false) draws class 0 in the world pass and drawParticles(vis, true) classes 1-2 after the light map, so fire is never darkened by dusk. */
+function drawParticles(vis, emis) {
+  buildBlastSprites();
+  const hi = fxOn(), base = ctx.getTransform();
+  let nb = 0; for (const b of G.booms) if (b.t < 0.5) nb++;
+  const fireK = 1 / Math.sqrt(Math.max(1, nb / 2)); // many blasts at once: keep the additive fire from blowing out to white
+  for (let pass = emis ? 1 : 0; pass < (emis || !hi ? 3 : 1); pass++) {
+    ctx.globalCompositeOperation = pass === 2 ? 'lighter' : 'source-over';
+    for (let i = 0; i < PARTS.length; i++) {
+      const q = PARTS[i];
+      if (q.life <= 0) continue;
+      const k = q.kind, lf = q.life / q.max;
+      let qp;
+      if (k === 2) qp = lf > 0.93 ? 2 : lf > 0.4 ? 1 : 0; // white-hot start, burning puffs, then dark smoke
+      else if (k === 4 || k === 5 || k === 7) qp = 2;
+      else if (k === 1 || k === 3 || k === 6) qp = 0;
+      else { if (q.add < 0) q.add = colorInfo(q.color).add ? 2 : 0; qp = q.add; }
+      if (qp !== pass || !vis(q.x, q.y, q.size * 3)) continue;
+      const a = lf > 1 ? 1 : lf;
+      if (k === 0) {
+        ctx.globalAlpha = a;
+        if (q.size < 2.2 && !pass && k === 0) { ctx.fillStyle = q.color; ctx.fillRect(q.x - q.size, q.y - q.size * 0.5, q.size * 2, q.size); continue; } // casings and grit
+        const s = q.size * 2.4; ctx.drawImage(softSprite(q.color), q.x - s, q.y - s, s * 2, s * 2); continue;
+      }
+      if (k === 1) { // debris chunk with a ground shadow; hot chunks glow
+        ctx.globalAlpha = a; ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(q.x - q.size, q.y - q.size * 0.4, q.size * 2, q.size * 0.8);
+        ctx.fillStyle = q.color; ctx.fillRect(q.x - q.size, q.y - q.h - q.size, q.size * 2, q.size * 1.6); continue;
+      }
+      if (k === 2) { // fireball: white-hot → yellow → orange → red, then dark smoke (drawn in the normal pass)
+        const age = 1 - lf, st = Math.min(7, (age * 8.5 + q.h) | 0), s2 = q.size * (pass === 2 ? 2 : 2.3);
+        ctx.globalAlpha = pass === 2 ? 0.45 * fireK : pass === 1 ? Math.min(1, (lf - 0.4) * 4) * 0.95 : Math.min(1, lf * 2.5) * 0.85;
+        if (ctx.globalAlpha < 0.03) continue;
+        const spr = fireSprite(st, i % 3);
+        if (hi) { ctx.translate(q.x, q.y); ctx.rotate(q.ang); ctx.drawImage(spr, -s2, -s2, s2 * 2, s2 * 2); ctx.setTransform(base); }
+        else ctx.drawImage(spr, q.x - s2, q.y - s2, s2 * 2, s2 * 2);
+        continue;
+      }
+      if (k === 3) { // smoke: fades in, drifts and turns slowly
+        ctx.globalAlpha = Math.min(1, lf * 1.3) * Math.min(1, (q.max - q.life) / 0.25); if (ctx.globalAlpha < 0.03) continue;
+        const s = q.size * 2.4, spr = hi ? smokeSprite(q.color, i % 3) : softSprite(q.color);
+        if (hi) { ctx.translate(q.x, q.y); ctx.rotate(q.ang); ctx.drawImage(spr, -s, -s, s * 2, s * 2); ctx.setTransform(base); }
+        else ctx.drawImage(spr, q.x - s, q.y - s, s * 2, s * 2);
+        continue;
+      }
+      if (k === 4) { // muzzle flash star, rotated with the shot
+        ctx.globalAlpha = Math.min(1, a * 1.4); const s = q.size;
+        ctx.translate(q.x, q.y); ctx.rotate(q.ang); ctx.drawImage(FX.flash, -s * 0.3, -s * 0.5, s * 2, s); ctx.setTransform(base); continue;
+      }
+      if (k === 5) { const b = SPARKB[Math.min(3, (a * 4) | 0)]; b.push(q.x, q.y, q.x - q.vx * 0.05, q.y - q.vy * 0.05); continue; } // sparks: batched by brightness, stroked below
+      if (k === 6) { // ichor droplet: a stretched blob that thins out
+        ctx.globalAlpha = Math.min(1, a * 1.5); ctx.strokeStyle = q.color; ctx.lineWidth = q.size * (0.4 + 0.6 * a);
+        ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(q.x - q.vx * 0.025, q.y - q.vy * 0.025); ctx.stroke(); continue;
+      }
+      if (k === 7) { // ember: flickering hot fleck
+        ctx.globalAlpha = a * (0.55 + 0.45 * Math.sin(G.t * 23 + i)); const s = q.size * 2.2;
+        ctx.drawImage(softSprite(q.color), q.x - s, q.y - s, s * 2, s * 2); continue;
+      }
+    }
+    if (pass === 2) for (let j = 0; j < 4; j++) { // spark streaks, one path per brightness step
+      const b = SPARKB[j]; if (!b.length) continue;
+      ctx.globalAlpha = (j + 1) / 4; ctx.strokeStyle = j > 1 ? '#fff0c0' : '#ffc070'; ctx.lineWidth = 1.2 + j * 0.45; ctx.beginPath();
+      for (let m = 0; m < b.length; m += 4) { ctx.moveTo(b[m], b[m + 1]); ctx.lineTo(b[m + 2], b[m + 3]); }
+      ctx.stroke(); b.length = 0;
+    }
+  }
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.lineCap = 'butt';
+}
+const SPARKB = [[], [], [], []];
+
+/* blasts: flash core, glow, shockwave ring with a refraction band (and real distortion on high, see fxDistort) */
+function drawBooms(vis) {
+  buildBlastSprites();
+  if (!G.booms.length) return;
+  const n = G.booms.length, k0 = 1 / Math.sqrt(Math.max(1, n / 2));
+  for (const b of G.booms) { // dark band inside the ring first, normal blending
+    if (!vis(b.x, b.y, b.r * 2.6)) continue;
+    const rf = Math.min(1, b.t / 0.3); if (rf >= 1 || b.r < 30) continue;
+    const R = b.r * (0.3 + 2.1 * Math.pow(rf, 0.6)); ctx.globalAlpha = 0.8 * (1 - rf); ctx.drawImage(FX.ringDark, b.x - R, b.y - R, R * 2, R * 2);
+  }
+  ctx.globalCompositeOperation = 'lighter';
+  for (const b of G.booms) {
+    if (!vis(b.x, b.y, b.r * 2.6)) continue;
+    const f = b.t / b.max, k = 1 - f, col = b.color || '255,236,200';
+    if (!b.color && b.t < 0.07) { // white-hot flash core, ~4 frames
+      const fk = 1 - b.t / 0.07; ctx.globalAlpha = fk * k0; const s = b.r * (0.7 + 0.5 * (1 - fk));
+      ctx.drawImage(lightSprite('255,252,235'), b.x - s, b.y - s, s * 2, s * 2);
+      ctx.globalAlpha = fk * 0.6 * k0; ctx.drawImage(lightSprite('255,250,240'), b.x - s * 2.2, b.y - s * 0.25, s * 4.4, s * 0.5); // anamorphic streak
+    }
+    const s = b.r * (0.55 + f * 0.7);
+    ctx.globalAlpha = k * k * (b.color ? 0.7 : 0.45) * k0;
+    ctx.drawImage(b.color ? lightSprite(b.color) : FX.fire, b.x - s, b.y - s, s * 2, s * 2);
+    const rf = Math.min(1, b.t / 0.3);
+    if (rf < 1) { // shockwave: fast out, slowing down
+      const R = b.r * (0.3 + 2.1 * Math.pow(rf, 0.6)); ctx.globalAlpha = 0.65 * (1 - rf) * (1 - rf) * k0;
+      ctx.drawImage(b.color ? lightSprite(col) : FX.ring, b.x - R, b.y - R, R * 2, R * 2);
+      if (b.color) { ctx.strokeStyle = 'rgba(' + col + ',1)'; ctx.lineWidth = 2 + 3 * (1 - rf); ctx.beginPath(); ctx.arc(b.x, b.y, R, 0, TAU); ctx.stroke(); }
+    }
+  }
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+}
+
+/* lens fringe after a huge blast close by: the bloom map is added again split into red and cyan, offset in opposite directions */
+function fxChroma(dt) {
+  if (!(G.ca > 0.02)) { G.ca = 0; return; }
+  const gw = FX.glow.width, gh = FX.glow.height, a = Math.min(0.8, G.ca * 0.8), d = 3 + G.ca * 7;
+  if (!FX.caR || FX.caR.width !== gw || FX.caR.height !== gh) { FX.caR = fxCanvas(gw, gh); FX.caC = fxCanvas(gw, gh); }
+  const r = FX.caR.getContext('2d'), c = FX.caC.getContext('2d');
+  r.globalCompositeOperation = 'copy'; r.drawImage(FX.glow, 0, 0); r.globalCompositeOperation = 'multiply'; r.fillStyle = '#ff2a10'; r.fillRect(0, 0, gw, gh); r.globalCompositeOperation = 'destination-in'; r.drawImage(FX.glow, 0, 0);
+  c.globalCompositeOperation = 'copy'; c.drawImage(FX.glow, 0, 0); c.globalCompositeOperation = 'multiply'; c.fillStyle = '#10a0ff'; c.fillRect(0, 0, gw, gh); c.globalCompositeOperation = 'destination-in'; c.drawImage(FX.glow, 0, 0);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a;
+  ctx.drawImage(FX.caR, -d * 1.4, -d * 0.5, VW + d * 2.8, VH + d); ctx.drawImage(FX.caC, d * 0.7, d * 0.25, VW - d * 1.4, VH - d * 0.5);
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  G.ca = Math.max(0, G.ca - dt * 2.5);
+}
+/* smooth camera shake: layered sines instead of white noise, so big hits roll instead of buzzing */
+function shakeOffset(sh) {
+  const t = G.t, amp = sh * 0.55 * Math.min(1, 0.45 + sh / 20);
+  return [amp * (Math.sin(t * 41.3) * 0.55 + Math.sin(t * 23.7 + 1.3) * 0.3 + Math.sin(t * 87.1 + 2.1) * 0.15), amp * (Math.sin(t * 37.9 + 0.7) * 0.55 + Math.sin(t * 19.3 + 2.6) * 0.3 + Math.sin(t * 79.4 + 0.4) * 0.15)];
+}
+
+/* explosion visuals (called by explode(); no gameplay in here) */
+function blastFx(x, y, r) {
+  const hi = fxOn(), big = r >= 70, pl = G.player, pd = Math.hypot(pl.x - x, pl.y - y) || 1;
+  const ld = clamp(1.5 - G.booms.length * 0.12, 0.4, 1); // carpet bombing: fewer particles per blast once many are going off
+  G.booms.push({ x, y, r, t: 0, max: big ? 0.7 : 0.5 });
+  const nfb = Math.ceil((hi ? (big ? 8 : 6) : (big ? 5 : 4)) * ld); // layered fireball: puffs of different sizes, rising and turning, burning out into smoke
+  for (let i = 0; i < nfb; i++) { const a = Math.random() * TAU, d = Math.random() * r * 0.4, q = part(x + Math.cos(a) * d, y + Math.sin(a) * d, Math.cos(a) * r * 0.6, Math.sin(a) * r * 0.6 - rand(30, 70), rand(0.6, 1.05) * (big ? 1.25 : 1), r * rand(0.22, 0.4), '#fff', 0.92, r * 0.28); q.kind = 2; q.ang = Math.random() * TAU; q.sp = rand(-1.5, 1.5); q.h = i < 2 ? 0 : rand(0.3, 1.8); } // q.h: stage offset so puffs differ in heat
+  const ns = ((hi ? 12 : 6) + r / (hi ? 6 : 14)) * ld; // sparks: fast hot streaks
+  for (let i = 0; i < ns; i++) { const a = Math.random() * TAU, sp = rand(260, 620) * Math.min(1.8, r / 70); const q = part(x + Math.cos(a) * r * 0.2, y + Math.sin(a) * r * 0.2, Math.cos(a) * sp, Math.sin(a) * sp, rand(0.3, 0.75), rand(1.6, 2.8), i % 3 ? '#ffc870' : '#fff0c0', 0.93); q.kind = 5; }
+  if (hi) for (let i = 0, n = (3 + r / 14) * ld; i < n; i++) { const a = Math.random() * TAU, sp = rand(40, 160) * Math.min(1.6, r / 70); const q = part(x, y, Math.cos(a) * sp, Math.sin(a) * sp - 30, rand(1.2, 2.8), rand(0.9, 1.6), i % 2 ? '#ffb050' : '#ff7a2a', 0.95); q.kind = 7; } // embers that float on the wind
+  for (let i = 0, n = Math.min(14, 8 + r / 12) * ld; i < n; i++) { // chunks thrown up, bounce once
+    const a = Math.random() * TAU, sp = rand(60, 200) * Math.min(1.6, r / 70);
+    const q = part(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rand(1.2, 1.8), rand(1.6, 2.8), i % 4 === 0 ? '#ff9a3a' : (G.world ? G.world.pal.pebble : '#2e2824'), 0.985); q.kind = 1; q.h = 2; q.vh = rand(160, 360) * Math.min(1.5, r / 70);
+  }
+  if (r >= 40 && G.world) { // dust ring rolling out along the ground
+    const nd = Math.min(16, 8 + r / 12) * (hi ? 1 : 0.6) * ld, dc = 'rgba(' + hexRgb(G.world.pal.ground) + ',.34)';
+    for (let i = 0; i < nd; i++) { const a = i / nd * TAU + rand(-0.15, 0.15), sp = r * rand(2.6, 3.8); const q = part(x + Math.cos(a) * r * 0.3, y + Math.sin(a) * r * 0.3, Math.cos(a) * sp, Math.sin(a) * sp, rand(0.8, 1.3), r * 0.1, dc, 0.88, r * 0.38); q.kind = 3; q.ang = Math.random() * TAU; q.sp = rand(-1, 1); }
+  }
+  for (let i = 0, n = (big ? 7 : 4) * ld; i < n; i++) { // lingering smoke column drifting with the wind
+    const q = part(x + rand(-r, r) * 0.35, y + rand(-r, r) * 0.35, rand(-15, 15), -rand(10, 35), big ? rand(3.5, 6) : rand(1.8, 3), r * rand(0.18, 0.27), i % 3 ? 'rgba(74,66,60,.6)' : 'rgba(118,108,98,.5)', 0.97, r * 0.07);
+    q.kind = 3; q.ang = Math.random() * TAU; q.sp = rand(-0.5, 0.5);
+  }
+  addLight(x, y, r * 5.5, '255,190,120', big ? 0.75 : 0.5, 1.35, true); // the blast lights the ground and throws rock shadows
+  const near = clamp(1.2 - pd / 800, 0.15, 1.2);
+  G.kick.x += (pl.x - x) / pd * Math.min(9, r / 12) * near; G.kick.y += (pl.y - y) / pd * Math.min(9, r / 12) * near; // the camera is shoved away from the blast
+  G.kick.x = clamp(G.kick.x, -14, 14); G.kick.y = clamp(G.kick.y, -14, 14);
+  if (r >= 95 && hi) G.ca = Math.max(G.ca || 0, clamp(1.1 - pd / 900, 0, 1) * Math.min(1, r / 140));
+}
+/* small hit effects (visual only) */
+function sparkHit(x, y, vx, vy, n) { // a bullet hitting rock: sparks thrown back, a puff of grit
+  const a0 = Math.atan2(-vy, -vx);
+  for (let i = 0; i < n; i++) { const a = a0 + rand(-0.9, 0.9), sp = rand(150, 380); const q = part(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rand(0.1, 0.25), rand(0.9, 1.4), '#ffe2a0', 0.86); q.kind = 5; }
+  const q = part(x, y, Math.cos(a0) * 30, Math.sin(a0) * 30, 0.5, 4, 'rgba(170,160,150,.35)', 0.9, 14); q.kind = 3; q.ang = Math.random() * TAU;
+  if (fxOn()) addLight(x, y, 50, '255,210,150', 0.05, 0.7);
+}
+function ichor(x, y, dx, dy, n, col, sp) { // bug blood: droplets flung along the hit
+  const l = Math.hypot(dx, dy) || 1, a0 = Math.atan2(dy / l, dx / l);
+  for (let i = 0; i < n; i++) { const a = a0 + rand(-0.7, 0.7), s = (sp || 160) * rand(0.5, 1.3); const q = part(x, y, Math.cos(a) * s, Math.sin(a) * s, rand(0.25, 0.5), rand(1.6, 3.2), col, 0.86); q.kind = 6; }
+}
+function muzzleFx(x, y, ang, big, col) { // flash star + a wisp of smoke
+  const q = part(x, y, Math.cos(ang) * 40, Math.sin(ang) * 40, 0.05, big ? 34 : 22 + Math.random() * 6, '#fff', 0.8); q.kind = 4; q.ang = ang + rand(-0.06, 0.06);
+  if (fxOn() && Math.random() < 0.5) { const s = part(x + Math.cos(ang) * 8, y + Math.sin(ang) * 8, Math.cos(ang) * 50, Math.sin(ang) * 50, 0.45, 3, 'rgba(200,200,200,.22)', 0.9, 14); s.kind = 3; s.ang = Math.random() * TAU; }
 }
