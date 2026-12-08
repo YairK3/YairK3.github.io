@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-08
+- Briefing: far fewer words. Mission objectives are four small tiles (3 Uplinks, Nests, the optional goal, Extract), the timer and hazard are short chips, and the description lines under difficulty, melee, boosters, primaries and ship modules are gone. Hover anything for the full explanation in a tooltip.
 - Briefing: hovering stratagems near the bottom of the Loadout tab (support weapons especially) no longer makes the cards jump around. The tooltip now floats over the page and opens above the card when there is no room below.
 - New stratagem icons: every stratagem has a bold, flat icon in its category colour on a near-black field inside a thick frame, with cream highlights. Shown in the briefing loadout, the bottom bar, the HUD and the pause screen.
 - Speed: automatic graphics quality no longer flips the resolution up and down every few seconds on laptops with a slow graphics chip. A resolution that proved too slow stays off until the window is resized.

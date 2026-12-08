@@ -584,6 +584,26 @@ button.big.alt.armed { background: #8a2a20; color: #fff; }
 #lo-tip { position: fixed; z-index: 30; box-shadow: 0 8px 24px rgba(0,0,0,.55); }
 .brief .br-tab { scrollbar-gutter: stable; }
 
+/* fewer words in the menus: compact items, details on hover (#mtip) */
+#mtip { position: fixed; z-index: 40; max-width: 300px; padding: 7px 10px; background: #0e1218; border: 1px solid #3a4452; border-left: 3px solid var(--y); color: #dfe4ea; font: 600 13px/1.35 'Barlow Condensed', sans-serif; letter-spacing: .03em; white-space: pre-line; pointer-events: none; box-shadow: 0 8px 24px rgba(0,0,0,.55); }
+[data-tip] { cursor: help; }
+button[data-tip], .lo-card[data-tip], input[data-tip] { cursor: pointer; }
+.br-objs { grid-template-columns: repeat(4, 1fr); }
+.br-obj { flex-direction: column; justify-content: center; gap: 6px; padding: 12px 8px 10px; text-align: center; position: relative; }
+.br-obj i { width: 38px; height: 38px; font-size: 18px; }
+.br-obj b { font-size: 17px; letter-spacing: .08em; text-transform: uppercase; }
+.br-obj em { position: absolute; top: 4px; right: 5px; font-style: normal; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--oc); opacity: .8; }
+.br-obj:hover { background: rgba(255,255,255,.07); }
+.br-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+.chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.04); font-size: 14px; font-weight: 700; letter-spacing: .12em; color: #dfe4ea; }
+.chip.hz { border-color: var(--hz); color: var(--hz); }
+.br-stats { display: inline-flex; gap: 12px; font-size: 14px; font-weight: 700; color: #aab4c0; letter-spacing: .05em; }
+.br-stats span { display: inline-flex; align-items: center; gap: 4px; }
+.br-stats svg { width: 14px; height: 14px; fill: #aab4c0; }
+#primDesc.err { color: #ff6b5a; min-height: 0; }
+#primDesc.err:empty { display: none; }
+.ship-card small.next { color: #c8d0da; }
+@media (max-width: 760px) { .br-objs { grid-template-columns: 1fr 1fr; } }
 .intel { margin: 8px 0 2px; padding: 6px 10px; border-left: 3px solid #4fc3ff; background: rgba(79,195,255,.07); }
 .intel b { display: block; font-size: 12px; letter-spacing: .08em; color: #4fc3ff; }
 .intel span { font-size: 13px; font-style: italic; color: #cfd8e3; }
