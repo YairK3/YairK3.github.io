@@ -101,7 +101,7 @@ const OBJ_ICON = { // 48×48 objective glyphs in the stratagem icon style (fill 
   order: '<path d="M24 2l6.5 14 15.5 1.7-11.6 10.4 3.3 15.3L24 35.5l-13.7 7.9 3.3-15.3L2 17.7l15.5-1.7z"/><path class="h" d="M24 9l3.8 8.5-3.8.5-3.8-.5z"/>',
   samples: '<path d="M17 3h14v5h-2v11l11 20c2 4 0 6-4 6H12c-4 0-6-2-4-6l11-20V8h-2z"/><path class="h" d="M13 33h22l3 6c1 2 0 3-2 3H12c-2 0-3-1-2-3z"/>',
 };
-const EMBLEM = '<svg class="emblem" viewBox="0 0 64 64"><use href="#emblem"/></svg>'; // the Liberty Command badge (symbol in index.html)
+const EMBLEM = '<img class="emblem" src="logo.svg" alt="">'; // the game logo (logo.svg: stencilled armour plate)
 const objIcon = k => '<svg viewBox="0 0 48 48">' + (OBJ_ICON[k] || OBJ_ICON.order) + '</svg>';
 /* which glyph a HUD objective card shows, from its colour class and title */
 function ocIcon(cls, text) {
@@ -485,7 +485,7 @@ addEventListener('keydown', e => {
 });
 function orderHtml() {
   ensureOrder(); const o = SAVE.order;
-  return '<div class="mo-card"' + (ORDER_FLAVOR[o.k] ? ' data-tip="' + ORDER_FLAVOR[o.k].replace(/"/g, '&quot;') + '"' : '') + '><div class="mo-h">' + objIcon('order') + 'MAJOR ORDER #' + o.n + '</div><div class="mo-t">' + orderText(o) + '</div><p class="mo-why">A campaign goal from Liberty Command. Progress carries over between missions; finish it for bonus samples.</p><div class="lib-bar"><i style="width:' + Math.round(o.prog / o.goal * 100) + '%"></i></div><small>' + o.prog + '/' + o.goal + ' · Reward ' + o.reward.c + '<i class="smp"></i>' + o.reward.r + '<i class="smp r"></i></small></div>';
+  return '<div class="mo-card"' + (ORDER_FLAVOR[o.k] ? ' data-tip="' + ORDER_FLAVOR[o.k].replace(/"/g, '&quot;') + '"' : '') + '><div class="mo-h">' + objIcon('order') + 'MAJOR ORDER #' + o.n + '</div><div class="mo-t">' + orderText(o) + '</div><p class="mo-why">A campaign goal from Liberty Command. Progress carries over between missions.</p><div class="lib-bar"><i style="width:' + Math.round(o.prog / o.goal * 100) + '%"></i></div><small>' + o.prog + '/' + o.goal + ' · Reward ' + o.reward.c + '<i class="smp"></i>' + o.reward.r + '<i class="smp r"></i></small></div>';
 }
 /* Super Destroyer modules: permanent upgrades bought with samples */
 function bindShip() {
