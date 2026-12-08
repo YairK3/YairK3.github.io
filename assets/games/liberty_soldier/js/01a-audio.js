@@ -81,6 +81,15 @@ const AU = (() => {
   const click = (f, vol, delay) => { tone(f, 0.018, 'square', vol, 0.6, delay); hiss(0.025, vol * 1.4, f * 1.6, 3, 1, delay, 'bandpass'); };
   const clank = (f, vol, delay) => { tone(f, 0.12, 'triangle', vol, 0.97, delay); tone(f * 2.76, 0.07, 'triangle', vol * 0.5, 1, delay); hiss(0.04, vol, f * 2, 4, 1, delay, 'bandpass'); };
   const pops = (n, span, f, vol, delay) => { for (let i = 0; i < n; i++) { const t = (delay || 0) + Math.random() * span; hiss(0.05, vol * rand(0.5, 1), f * rand(0.7, 1.3), 1.4, 0.4, t, 'bandpass', grit(2)); tone(rand(70, 110), 0.07, 'sine', vol * 0.6, 0.5, t); } };
+  /* a ballistic gunshot: snap, crack, blast body, low punch and an outdoor tail (v volume, cf crack Hz, bf body Hz, lf punch Hz, len, tail s, drive) */
+  function gun(v, cf, bf, lf, len, tail, drive) {
+    const k = jit();
+    hiss(0.006, v * 1.2, 6000, 0.7, 1, 0, 'highpass', grit(drive * 2));
+    hiss(0.045 * len, v, cf * k, 0.9, 0.6, 0, 'bandpass', grit(drive));
+    hiss(0.14 * len, v * 0.85, bf * k, 0.8, 0.25, 0.002, 'lowpass', grit(drive * 0.8));
+    tone(lf * k, 0.12 * len, 'sine', v * 1.1, 0.4); tone(lf * 2 * k, 0.05 * len, 'triangle', v * 0.4, 0.5);
+    hiss(tail, v * 0.12, 1400, 0.7, 0.4, 0.03, 'lowpass');
+  }
   /* falling pitch with a doppler-ish wobble (shells, bombs) */
   function whistleTone(f0, f1, dur, vol, delay) { const o = tone(f0, dur, 'sine', vol, f1 / f0, delay, null, 0.08); const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = 7; lg.gain.value = f0 * 0.012; l.connect(lg); lg.connect(o.frequency); const t0 = ctx.currentTime + (delay || 0); l.start(t0); l.stop(t0 + dur + 0.02); }
 
@@ -88,8 +97,6 @@ const AU = (() => {
      Groups of variants; each loads in the background after the first click. A sound whose samples are not
      decoded yet (or a browser that can't decode Ogg) uses its synth version from S instead. */
   const BANK = {
-    lzS: ['laserSmall_000', 'laserSmall_001', 'laserSmall_002', 'laserSmall_003', 'laserSmall_004'],
-    lzR: ['laserRetro_000', 'laserRetro_001', 'laserRetro_003'],
     lzL: ['laserLarge_000', 'laserLarge_001', 'laserLarge_002'],
     crunch: ['explosionCrunch_000', 'explosionCrunch_001', 'explosionCrunch_002', 'explosionCrunch_003'],
     crunchBig: ['explosionCrunch_004'], lowBoom: ['lowFrequency_explosion_000'], lowThud: ['lowFrequency_explosion_001'],
@@ -124,23 +131,15 @@ const AU = (() => {
   const has = (...gs) => gs.every(g => SMP[g] && SMP[g].length);
   /* sample versions: return false (nothing played) when their samples aren't ready, so play() falls back to S */
   const K = {
-    shot() { if (!has('lzS')) return false; const k = jit(); smp('lzS', 0.42, 0.78 * k); crack(0.03, 0.32, 3600 * k); thump(130 * k, 0.07, 0.34); },
-    smg() { if (!has('lzS')) return false; const k = jit(); smp('lzS', 0.3, 1.2 * k, 0, 0, 0.16); crack(0.02, 0.2, 5200 * k, 1.5); thump(170 * k, 0.04, 0.2); },
-    mg() { if (!has('lzR')) return false; const k = jit(); smp('lzR', 0.22, 0.62 * k, 0, 0, 0.14); crack(0.04, 0.42, 2800 * k, 2.5); thump(78 * k, 0.1, 0.48); },
-    shotgun() { if (!has('crunch', 'metL')) return false; const k = jit(); smp('crunch', 0.55, 1.5 * k, 0, 0, 0.4); crack(0.05, 0.45, 2200 * k, 3); thump(70 * k, 0.22, 0.6);
-      smp('metL', 0.35, 1.3, 0.3); smp('metL', 0.4, 0.9, 0.42); },
-    dmr() { if (!has('lzL')) return false; const k = jit(); smp('lzL', 0.38, 1.25 * k, 0, 0, 0.45); hiss(0.02, 0.35, 7000, 1, 1, 0, 'highpass'); crack(0.05, 0.45, 3000 * k, 2.5); thump(105 * k, 0.12, 0.45); },
+    shotgun() { if (!has('metL')) return false; S.shotgun(true); smp('metL', 0.3, 1.3, 0.3); smp('metL', 0.35, 0.9, 0.42); },
     rocket() { if (!has('thrust')) return false; tone(140, 0.05, 'square', 0.25, 0.5); hiss(0.06, 0.45, 1800, 1, 0.5, 0, 'lowpass', grit(3)); smp('thrust', 0.9, 1.3, 0, rand(0, 3), 0.85); tone(55, 0.5, 'sawtooth', 0.1, 2.2, 0.02); },
-    rail() { if (!has('lzL')) return false; smp('lzL', 0.55, 0.62); hiss(0.025, 0.5, 8000, 1, 1, 0, 'highpass'); hiss(0.25, 0.3, 5000, 1, 0.15, 0, 'lowpass', grit(3)); thump(90, 0.25, 0.55); tone(1760, 0.8, 'triangle', 0.04, 0.995, 0.01); },
-    railcharge() { if (!has('field')) return false; smp('field', 0.22, 0.75, 0.05, 0, 0.85); tone(180, 0.85, 'sawtooth', 0.025, 7, 0.05, null, 0.3); tone(2600, 0.06, 'square', 0.05, 1, 0.92); },
-    arc() { if (!has('field')) return false; smp('field', 0.35, rand(1.6, 1.9), 0, 0, 0.3); for (let i = 0; i < 6; i++) hiss(0.025, rand(0.15, 0.35), rand(3000, 7000), 2, 1, i * 0.024, 'bandpass', grit(3)); tone(rand(170, 230), 0.18, 'sawtooth', 0.08, 1.4); },
     gl() { if (!has('punchM')) return false; smp('punchM', 0.7, 0.7); tone(190, 0.14, 'sine', 0.6, 0.35); click(1200, 0.08); },
     flameon() { if (!has('thrust')) return false; smp('thrust', 0.7, 1.6, 0, rand(0, 3), 0.3); click(2800, 0.05); },
     reload(id) {
       if (!has('metL', 'metM', 'tap')) return false;
       const d = WEAPONS[id] || WEAPONS.rifle, T = d.reload || 1.5;
       if (id === 'rocket') { smp('metH', 0.33, 0.9, 0.1); smp('doorClose', 0.23, 1.4, T * 0.8, 0, 0.3); return; }
-      if (id === 'rail') { K.railcharge(); return; }
+      if (id === 'rail') { S.railcharge(); return; }
       if (id === 'flame') { smp('metM', 0.29, 1, 0.1); hiss(0.6, 0.1, 2400, 1, 0.6, 0.3); smp('metH', 0.26, 1.2, T * 0.85); return; }
       if (id === 'arc') { smp('tap', 0.33, 1.2, 0.1); smp('field', 0.10, 1.2, T * 0.5, 0, 0.4); smp('metL', 0.26, 1.5, T * 0.9); return; }
       if (id === 'shotgun' || id === 'gl') { const n = id === 'gl' ? 3 : 4; for (let i = 0; i < n; i++) smp('tin', 0.29, rand(1.1, 1.3), 0.15 + i * T * 0.18); smp('metL', 0.33, 1, T * 0.92); return; }
@@ -166,8 +165,6 @@ const AU = (() => {
       const s = ctx.createBufferSource(); s.buffer = SMP.jetEng[0]; s.playbackRate.setValueAtTime(0.8, t0); s.playbackRate.linearRampToValueAtTime(1.35, t0 + 0.6); s.playbackRate.linearRampToValueAtTime(0.7, t0 + 1.4);
       const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.7, t0 + 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.5);
       s.connect(g); g.connect(pn); s.start(t0, rand(0, 3)); s.stop(t0 + 1.6); hiss(1.4, 0.2, 2000, 1.5, 0.5, 0.2, 'bandpass', pn, 0.4); },
-    strafe() { if (!has('lzR')) return false; const t0 = 0.04 + (1400 - 220) / 2800 * 0.9 - 0.06; for (let i = 0; i < 16; i++) { const t = t0 + i * 0.029; smp('lzR', 0.16, rand(0.5, 0.6), t, 0, 0.08); tone(95, 0.05, 'sine', 0.22, 0.5, t); } },
-    precision() { if (!has('lzL')) return false; smp('lzL', 0.6, 0.45); tone(60, 0.5, 'sine', 0.45, 0.5, 0.05); },
     cluster() { if (!has('crunch')) return false; for (let i = 0; i < 12; i++) smp('crunch', 0.3, rand(1.5, 2.1), 0.28 + Math.random() * 0.55, 0, 0.3); },
     napalm() { if (!has('thrust')) return false; smp('thrust', 0.9, 0.7, 0.18, rand(0, 3), 1.4); tone(48, 1.2, 'sawtooth', 0.1, 1.5, 0.2, null, 0.1); },
     heavy() { if (!has('lowBoom')) return false; const t = (1400 / 2800) * 0.9 + 0.1; smp('lowBoom', 1, 0.75, t); tone(38, 2, 'sine', 0.6, 0.5, t); },
@@ -177,10 +174,8 @@ const AU = (() => {
     gas() { if (!has('ooze')) return false; hiss(0.08, 0.3, 1500, 1, 0.5, 0, 'lowpass', grit(2)); smp('ooze', 0.6, 0.9, 0, 0, 1.6); hiss(1.6, 0.22, 4000, 0.8, 0.4, 0.02, 'highpass', null, 0.05); },
     stun() { if (!has('field', 'comp')) return false; smp('field', 0.6, 1.25); smp('comp', 0.35, 1.5, 0, rand(0, 3), 0.6); tone(70, 0.9, 'sine', 0.35, 0.6); },
     deploy() { if (!has('doorOpen', 'metM')) return false; smp('doorOpen', 0.5, 1.1, 0.15); smp('metM', 0.45, 1, 0.75); tone(1320, 0.08, 'square', 0.05, 1, 0.9); },
-    sentry() { if (!has('lzS')) return false; const k = jit(); smp('lzS', 0.36, 1.55 * k, 0, 0, 0.12); thump(150, 0.04, 0.18); },
     mortar() { if (!has('punchH')) return false; smp('punchH', 0.8, 0.55); tone(85, 0.35, 'sine', 0.45, 0.45); hiss(0.25, 0.25, 450, 6, 0.4, 0, 'bandpass'); },
     rsentry() { if (!has('thrust')) return false; tone(1200, 0.06, 'square', 0.05); K.rocket(); },
-    dog() { if (!has('lzS')) return false; smp('lzS', 0.3, 2.1, 0, 0, 0.1); },
     mines() { if (!has('tin', 'metL')) return false; hiss(0.2, 0.25, 600, 1, 0.4); for (let i = 0; i < 12; i++) smp(Math.random() < 0.5 ? 'tin' : 'metL', 0.22, rand(1.2, 1.8), 0.15 + Math.random() * 0.6); },
     shieldup() { if (!has('field')) return false; smp('field', 0.4, 0.85); [220, 330, 440].forEach((f, i) => tone(f, 0.9, 'sine', 0.05, 1.02, i * 0.06, null, 0.15)); },
     shielddown() { if (!has('field')) return false; smp('field', 0.32, 0.55); },
@@ -191,22 +186,22 @@ const AU = (() => {
     supply() { if (!has('doorOpen')) return false; smp('doorOpen', 0.4, 1.4); S.pickup(); },
     nuke() { if (!has('lowBoom', 'crunchBig')) return false; smp('lowBoom', 1, 0.6); smp('crunchBig', 1, 0.55); smp('lowThud', 0.8, 0.5, 0.6); tone(32, 3.5, 'sine', 0.7, 0.5, 0.02); hiss(4, 0.5, 700, 1, 0.08, 0.05); },
     heron() { if (!has('heronEng')) return false; smp('heronEng', 0.4, 0.9, 0, 0, 4); tone(90, 4, 'sawtooth', 0.03, 1.4, 0, null, 2); },
+    dmr() { if (!has('metL')) return false; S.dmr(true); smp('metL', 0.12, 2.2, 0.2); },
+    shot() { if (!has('metL')) return false; S.shot(); smp('metL', 0.05, 2.6, 0.02); },
   };
 
   const S = {
     /* ---- primaries ---- */
-    shot() { const k = jit(); crack(0.035, 0.5, 3800 * k); body(0.09, 0.32, 1700 * k); thump(130 * k, 0.07, 0.38); click(2600, 0.04, 0.03); }, // AR-7: snappy crack
-    smg() { const k = jit(); crack(0.025, 0.34, 5200 * k, 1.5); body(0.05, 0.2, 2600 * k, 0.4); thump(170 * k, 0.045, 0.24); click(3400, 0.03, 0.02); }, // SMG-9: light, fast, papery
-    shotgun() { const k = jit(); crack(0.05, 0.6, 2200 * k, 3); body(0.28, 0.5, 2400 * k, 0.15); thump(75 * k, 0.22, 0.62); hiss(0.35, 0.08, 700, 1, 0.5, 0.05); // SG-8: wide boom, then the pump
-      click(1900, 0.09, 0.3); hiss(0.06, 0.12, 1400, 2, 1.6, 0.31, 'bandpass'); click(1500, 0.11, 0.42); clank(640, 0.05, 0.43); },
-    dmr() { const k = jit(); hiss(0.02, 0.4, 7000, 1, 1, 0, 'highpass'); crack(0.05, 0.6, 3000 * k, 2.5); body(0.25, 0.3, 1400 * k, 0.2); thump(105 * k, 0.12, 0.5); hiss(0.6, 0.05, 2400, 1, 0.3, 0.06); click(2200, 0.05, 0.2); }, // MR-3: supersonic snap + long tail + bolt
+    shot() { gun(0.5, 3000, 2200, 95, 1, 0.45, 2.5); }, // AR-7: punchy rifle crack
+    smg() { gun(0.34, 3800, 2800, 130, 0.7, 0.25, 2); }, // SMG-9: light and snappy
+    shotgun(noPump) { gun(0.75, 1800, 1500, 60, 2.2, 0.9, 4); if (noPump) return; click(1900, 0.09, 0.3); hiss(0.06, 0.12, 1400, 2, 1.6, 0.31, 'bandpass'); click(1500, 0.11, 0.42); clank(640, 0.05, 0.43); }, // SG-8: big boom, then the pump
+    dmr(noBolt) { gun(0.65, 2600, 1800, 80, 1.5, 0.9, 3); if (!noBolt) click(2200, 0.05, 0.2); }, // MR-3: heavy single shot, long tail, bolt
     /* ---- support weapons ---- */
-    mg() { const k = jit(); crack(0.045, 0.55, 3000 * k, 2.5); body(0.11, 0.38, 1300 * k); thump(78 * k, 0.1, 0.5); click(1800, 0.03, 0.035); }, // M-90: heavy, chunky
+    mg() { gun(0.6, 2400, 1600, 70, 1.3, 0.55, 3); }, // M-90: heavy and chunky
     rocket() { tone(140, 0.05, 'square', 0.25, 0.5); hiss(0.06, 0.5, 1800, 1, 0.5, 0, 'lowpass', grit(3)); // RL-4: pop, then a roaring whoosh
       hiss(0.7, 0.42, 380, 1.4, 7, 0.02, 'bandpass', null, 0.04); tone(55, 0.5, 'sawtooth', 0.12, 2.2, 0.02); hiss(0.9, 0.12, 3000, 1, 0.5, 0.1, 'highpass'); },
-    rail() { hiss(0.025, 0.6, 8000, 1, 1, 0, 'highpass'); tone(3200, 0.28, 'sawtooth', 0.16, 0.04); tone(1600, 0.35, 'square', 0.06, 0.08); // RG-2: electric snap, down-sweep, metal ring
-      hiss(0.3, 0.4, 5000, 1, 0.15, 0, 'lowpass', grit(3)); thump(90, 0.25, 0.6); tone(1760, 0.9, 'triangle', 0.05, 0.995, 0.01); tone(2637, 0.6, 'triangle', 0.03, 1, 0.01); },
-    railcharge() { tone(180, 0.85, 'sawtooth', 0.04, 7, 0.05, null, 0.3); tone(360, 0.85, 'sine', 0.05, 7, 0.05, null, 0.3); tone(2600, 0.06, 'square', 0.05, 1, 0.92); }, // capacitor whine while the rail reloads, ready blip
+    rail() { gun(0.7, 3200, 2000, 65, 1.7, 1.1, 3.5); tone(1760, 0.5, 'triangle', 0.025, 0.995, 0.01); }, // RG-2: a huge crack with a faint metal ring
+    railcharge() { tone(180, 0.85, 'sawtooth', 0.02, 6, 0.05, null, 0.3); click(2200, 0.07, 0.9); clank(700, 0.05, 0.93); }, // capacitor spin-up while the rail reloads, then the slide locks
     flameon() { hiss(0.35, 0.35, 600, 1, 4, 0, 'bandpass', null, 0.03); tone(80, 0.3, 'sawtooth', 0.08, 1.6); click(2800, 0.06); }, // pilot light catching
     flameoff() { hiss(0.22, 0.18, 1800, 1, 0.25); },
     flame() { /* the stream itself is the 'flame' loop */ },
@@ -284,8 +279,8 @@ const AU = (() => {
       s.connect(f); f.connect(g2); g2.connect(pn); s.start(t0); s.stop(t0 + 1.6);
     },
     /* ---- stratagems: one signature sound each (the bombs themselves use boom/bigboom) ---- */
-    strafe() { const t0 = 0.04 + (1400 - 220) / 2800 * 0.9 - 0.06; for (let i = 0; i < 16; i++) { const t = t0 + i * 0.029; hiss(0.035, 0.32, 2600, 1.2, 0.6, t, 'bandpass', grit(3)); tone(95, 0.05, 'sine', 0.25, 0.5, t); } }, // the jet's cannon: a fast BRRRT along the run
-    precision() { hiss(0.04, 0.6, 9000, 1, 1, 0, 'highpass'); tone(4200, 0.18, 'sawtooth', 0.12, 0.05); tone(60, 0.5, 'sine', 0.5, 0.5, 0.05); hiss(1.2, 0.25, 3000, 1, 0.1, 0.05); }, // orbital shell tearing through the air
+    strafe() { const t0 = 0.04 + (1400 - 220) / 2800 * 0.9 - 0.06; for (let i = 0; i < 16; i++) { const t = t0 + i * 0.029; hiss(0.04, 0.35, 1800, 1, 0.5, t, 'bandpass', grit(4)); hiss(0.08, 0.2, 900, 1, 0.3, t); tone(70, 0.06, 'sine', 0.3, 0.5, t); } }, // the jet's autocannon: a fast BRRRT along the run
+    precision() { hiss(0.03, 0.5, 4000, 1, 0.5, 0, 'lowpass', grit(4)); tone(60, 0.5, 'sine', 0.5, 0.5, 0.02); hiss(1.2, 0.25, 900, 1, 0.1, 0.03); }, // the shell slams in
     cluster() { pops(22, 0.55, 1700, 0.18, 0.28); }, // bomblets popping like a string of firecrackers
     napalm() { hiss(1.4, 0.5, 220, 1, 6, 0.18, 'lowpass', null, 0.12); tone(48, 1.2, 'sawtooth', 0.12, 1.5, 0.2, null, 0.1); hiss(1.2, 0.12, 2400, 2, 0.6, 0.3, 'bandpass'); }, // whoomp of the fire sheet catching
     heavy() { const t = (1400 / 2800) * 0.9 + 0.1; tone(38, 2.2, 'sine', 0.75, 0.5, t); hiss(2.4, 0.5, 260, 1, 0.3, t); pops(10, 1.6, 900, 0.07, t + 0.3); }, // a deep sub-bass drop and rolling rumble after the big one
@@ -296,10 +291,10 @@ const AU = (() => {
     stun() { tone(70, 0.9, 'sine', 0.4, 0.6); const o = tone(400, 0.7, 'sawtooth', 0.1, 4); const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = 23; lg.gain.value = 120; l.connect(lg); lg.connect(o.frequency); l.start(); l.stop(ctx.currentTime + 0.75); // electric pulse
       for (let i = 0; i < 6; i++) tone(rand(2000, 4000), 0.15, 'triangle', 0.04, 1.5, 0.1 + i * 0.07); hiss(0.6, 0.2, 6000, 1, 0.2, 0, 'highpass'); },
     deploy() { const o = tone(160, 0.6, 'sawtooth', 0.05, 3.5, 0.15, null, 0.1); click(2000, 0.07, 0.75); click(1600, 0.07, 0.82); tone(1320, 0.08, 'square', 0.05, 1, 0.9); }, // turret unfolds: servo whir, locks, ready blip
-    sentry() { const k = jit(); crack(0.03, 0.3, 4200 * k, 2); thump(150, 0.04, 0.2); click(3000, 0.03, 0.01); }, // sentry chatter: thin and mechanical
+    sentry() { gun(0.32, 3400, 2400, 110, 0.8, 0.2, 2); }, // sentry: lighter automatic fire
     mortar() { tone(85, 0.35, 'sine', 0.5, 0.45); hiss(0.25, 0.3, 450, 6, 0.4, 0, 'bandpass'); hiss(0.1, 0.3, 1200, 1, 0.3, 0, 'lowpass', grit(2)); clank(260, 0.06, 0.05); }, // hollow tube thoomp
     rsentry() { tone(1200, 0.06, 'square', 0.05); S.rocket(); }, // lock tone, then the rocket
-    dog() { hiss(0.02, 0.18, 6000, 1.5, 0.8, 0, 'bandpass', grit(2)); tone(1100, 0.04, 'square', 0.04, 0.5); }, // guard dog: small electric pew
+    dog() { gun(0.18, 4500, 3200, 160, 0.5, 0.1, 1.5); }, // guard dog: small-calibre pops
     mines() { hiss(0.2, 0.3, 600, 1, 0.4); for (let i = 0; i < 14; i++) clank(rand(900, 2200), 0.04, 0.15 + Math.random() * 0.6); }, // scattered mines clinking down
     minearm() { tone(2400, 0.04, 'square', 0.03); },
     minetrip() { tone(1800, 0.04, 'square', 0.1); click(900, 0.1, 0.01); },
