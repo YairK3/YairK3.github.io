@@ -385,9 +385,14 @@ function interact() {
 
 /* supply cache: one random reward */
 function openCache(c) {
-  const p = G.player, r = Math.random(), k = hasModule('logistics', 3) ? 2 : 1;
+  const p = G.player, k = hasModule('logistics', 3) ? 2 : 1;
   c.open = true; AU.play('pickup'); burst(c.x, c.y, 10, '#e0c84a', 90, 0.5, 3);
   orderTick('caches', 1);
+  // roll only among the rewards you can use (a cache used to hand out grenades when you were already full); samples when nothing is missing
+  const needAmmo = p.weapons.some(w => w && w.mags < w.def.maxMags) || (p.pack && p.pack.maxAmmo && p.pack.ammo < p.pack.maxAmmo);
+  const opts = [[needAmmo, 0.35, 0], [p.nades < maxNades(), 0.25, 0.4], [p.stims < maxStims(), 0.25, 0.7], [true, 0.15, 0.9]].filter(o => o[0]);
+  let roll = Math.random() * opts.reduce((n, o) => n + o[1], 0), r = 0.9;
+  for (const o of opts) { if ((roll -= o[1]) <= 0) { r = o[2]; break; } }
   if (r < 0.35) { for (const w of p.weapons) if (w) w.mags = Math.min(w.def.maxMags, w.mags + Math.ceil(w.def.maxMags / 3) * k); if (p.pack && p.pack.maxAmmo) p.pack.ammo = Math.min(p.pack.maxAmmo, p.pack.ammo + 100 * k); msg('Cache: ammo', '#e0c84a'); }
   else if (r < 0.6) { p.nades = Math.min(maxNades(), p.nades + 2 * k); msg('Cache: +' + 2 * k + ' grenades', '#e0c84a'); }
   else if (r < 0.85) { p.stims = Math.min(maxStims(), p.stims + 2 * k); msg('Cache: +' + 2 * k + ' stims', '#e0c84a'); }
