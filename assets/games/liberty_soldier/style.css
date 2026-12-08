@@ -583,3 +583,11 @@ button.big.alt.armed { background: #8a2a20; color: #fff; }
 /* loadout tooltip floats over the page (fixed), so showing it never resizes the scrolling tab */
 #lo-tip { position: fixed; z-index: 30; box-shadow: 0 8px 24px rgba(0,0,0,.55); }
 .brief .br-tab { scrollbar-gutter: stable; }
+
+.intel { margin: 8px 0 2px; padding: 6px 10px; border-left: 3px solid #4fc3ff; background: rgba(79,195,255,.07); }
+.intel b { display: block; font-size: 12px; letter-spacing: .08em; color: #4fc3ff; }
+.intel span { font-size: 13px; font-style: italic; color: #cfd8e3; }
+.mo-card .mo-t + small { color: #cfd8e3; font-style: italic; }
+.debrief { margin: 8px 0 0; text-align: center; font-size: 14px; font-style: italic; color: #cfd8e3; }
+.debrief.end { color: #ffd23c; font-style: normal; }
+.debrief.end b { display: block; letter-spacing: .08em; }
