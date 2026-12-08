@@ -7,7 +7,7 @@
 <title>Liberty Soldier</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2026-12-16g">
+<link rel="stylesheet" href="style.css?v=2026-12-08g">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -36,12 +36,23 @@
 </div>
 <div id="screen" class="hidden"></div>
 <div id="loading"><span id="loadTxt">Loading…</span></div>
+<div id="pcOnly" style="position:fixed;inset:0;z-index:100;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#14171c;color:#e8e2d0;font:600 20px/1.35 'Barlow Condensed',sans-serif">
+  <b style="font-size:34px;letter-spacing:1px;color:#ffd23c">LIBERTY SOLDIER</b>
+  <span>This game needs a keyboard and mouse.<br>Open this page on a computer to play.</span>
+  <a href="/projects.html" style="color:#ffd23c">Back to projects</a>
+  <button id="pcOnlyGo" style="font:inherit;font-size:16px;padding:6px 14px;background:none;color:#a9a390;border:1px solid #555;border-radius:4px">Show it anyway</button>
+</div>
+<script>
+/* phones and tablets (touch only, no mouse): say it's a PC game instead of showing a briefing nobody can play */
+if(matchMedia('(hover: none) and (pointer: coarse)').matches&&!matchMedia('(any-pointer: fine)').matches){const o=document.getElementById("pcOnly");o.style.display='flex';document.getElementById('pcOnlyGo').onclick=()=>o.remove();}
+else document.getElementById('pcOnly').remove();
+</script>
 <script>
 const $=id=>document.getElementById(id);
 let failed=false;
 window.addEventListener('error',e=>{failed=true;const l=$('loading');if(l&&l.isConnected)l.textContent='Something went wrong: '+e.message;});
 (async function(){
- const BASE='js/',VER='2026-12-16g';/* bump VER (and the style.css tag) whenever any js/ or css file changes */
+ const BASE='js/',VER='2026-12-08g';/* bump VER (and the style.css tag) whenever any js/ or css file changes */
  const FILES=[['01-core.js'],['02-data.js'],['03-world.js','Scanning planet…'],['04-entities.js'],['05-callins.js'],['06-mission.js'],['07-art.js'],['08-fx.js'],['09-render.js'],['10-hud.js'],['11-main.js','Preparing drop…']];
  for(const[f]of FILES){const l=document.createElement('link');l.rel='preload';l.as='script';l.href=BASE+f+'?v='+VER;document.head.appendChild(l);}
  for(const[f,msg]of FILES){

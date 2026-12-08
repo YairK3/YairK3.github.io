@@ -1,12 +1,14 @@
 # Changelog
 
-## 2026-12-16
+## 2026-12-08
 - Graphics overhaul, bugs: every bug is redrawn as a glossy chitinous alien with layered, lit armour plates and its own silhouette. Legs walk with real knees, mandibles snap, antennae twitch, bile sacs throb, and bugs flash white when hit. Dead bugs lie charred on their backs with legs curled.
 - Graphics overhaul, soldier and sentries: shaded armour, a flowing folded cape, a step bob, a visor glint and a real muzzle flash. Sentries look metallic and recoil when they fire. Bile puddles bubble and bile globs leave trails. Charge lanes show running chevrons and beacons pulse.
 - Graphics overhaul, terrain: richer ground in every biome (moss and ochre on hive worlds, soot and ash on ash worlds, wind streaks and ice sparkle on frost worlds), shaded stones, deep fissures, lichen and ice crystals, and soft shadows under rocks and props. Rocks have real 3D form with rims, weathering and snow caps. Nests are fleshy, spined and glowing. Uplinks, the extraction pad, caches and wrecks are rebuilt with metal, concrete and hazard paint.
 - Graphics overhaul, effects: explosions have a white-hot flash, a layered fireball that cools into smoke, sparks, embers, a shockwave ring and a lingering smoke column; huge blasts nearby give a brief lens fringe and shove the camera. Blasts and the flashlight cast shadows behind rocks. Tracers glow, bullets throw sparks off rock and ichor off bugs, fires throw embers, gas tints the ground. Deeper bloom, a colour grade and vignette per biome, and smoother screen shake. Low graphics stays as cheap as before.
-
-## 2026-12-15
+- Fixed: shots now hit a bug that is right on top of you. Bullets used to start at the gun muzzle, past a bug pressed against you, so point-blank shots flew through it.
+- Fixed: a lost mission now really salvages half your common samples (dying used to drop them first, so the salvage was always 0), and the results show how many were lost.
+- Fixed: scrolling on a trackpad no longer flips weapons back and forth; one scroll gesture swaps once.
+- Phones and tablets now get a note that the game needs a keyboard and mouse.
 - Aiming: a ready stratagem shows its real blast area (a circle, or the lane a jet will bomb) and turns red with DANGER CLOSE when you're standing in it. Thrown strikes keep their area marked on the ground until the last bomb lands. Big strikes (Barrage, Heavy Bomb, Napalm Barrage, Nuke) throw farther and zoom the view out further.
 - Calling: typing a full code for a stratagem that isn't ready now tells you why (cooldown time, out of uses, jammed) instead of just buzzing. Codes stay visible on cooldown, jammed stratagems are greyed out with a red slash, and you can keep walking with WASD while typing codes on the arrow keys. The last code key no longer walks your soldier off.
 - New: Rocket Sentry (8 samples, 1 rare): fires rockets at armoured bugs for 60 s and cracks brutes and chargers.
@@ -16,8 +18,6 @@
 - Weapons and packs: rockets do 700 extra damage on a direct hit, and you carry 8. The jump pack recharges in 5 s and landing knocks small bugs away. The guard dog only shoots bugs it can hurt that are after you. Reloads keep going through jumps and dives. A weapon pod picks itself up when your support slot is empty, and dropped gear shows on the minimap.
 - Progression: Easy now pays like Normal, a lost mission salvages half your common samples, and Precision Strike is in the starting loadout.
 - Fixed: Stun Field no longer ignites gas. Stunned chargers no longer finish their charge. The Nuke and Barrage no longer stick to bugs. The ion storm no longer eats beacons that were already thrown. Death messages name your own fire, gas, laser, mines and sentries. The shield pack now stops the ragdoll when it soaks a blast. Resupply no longer removes the Engineering Bay's extra magazine.
-
-## 2026-12-14
 - Terrain: scorch marks, blast craters and your footprints now stay on the ground for the whole mission, and fresh craters glow as they cool.
 - Terrain: each planet has its own ground: snow drifts and ice sheets on frost worlds, dark basalt flows with glowing embers on ash worlds, dry grass and amber resin on hive worlds. Frost nests sit in dark churned earth.
 - Terrain: rocks have more varied shapes, rubble around their base and planet details (snow caps, sandstone layers, glowing fissures in darker basalt). Craters come in 4 shapes with rubble on the rim.
@@ -32,8 +32,6 @@
 - Graphics: the crosshair and markers have a dark outline so they stay readable on snow, and damage arrows stay red at low health. Low health now visibly drains the colour.
 - Graphics: menus animate in, the result screen stamps its headline and drops the medal in, the title has a hazard stripe and buttons have cut corners.
 - Faster: graphics quality now recovers on 60 Hz screens once the frame rate is fine again.
-
-## 2026-12-13
 - New: brutes and chargers have a weak spot on their back: hits from behind ignore armour and do 50% more damage. A Bile Titan's mouth is vulnerable while it charges and fires its beam.
 - New: the crosshair shows how a hit landed: a grey ring when it bounced off armour, a dim X for half damage, an orange X on a weak spot, red on a kill. Killing a heavy bug gives a short freeze-frame and a shake.
 - New: danger lanes: a charger or brute winding up shows where it will run, and a Bile Titan shows where its beam will sweep.
@@ -47,21 +45,15 @@
 - Fixed: the tutorial no longer replays on every mission after the first. Dying mid-jump drops your gear on reachable ground. Respawning clears a ragdoll or dive in progress. Drop-pod debris no longer carries over to the next planet. Supply caches no longer overfill grenades and stims past your limit. The Arc Thrower no longer pushes accuracy above 100%. Engineering Bay's extra magazine now also works on the Rocket Launcher. The reinforcement recharge pauses while you're dead instead of restarting.
 - Faster: the world behind the briefing and result screens is drawn at about 10 fps instead of every frame.
 
-## 2026-12-12
+## 2026-12-04
 - Fixed: with the Medical Bay you can use a stim at full health to refill your stamina.
 - New: ship modules now have 3 upgrade tiers each (33 upgrades), and there are 5 new modules: Targeting Computer (wider, harder-hitting strikes), Hellpod Bay (faster pods, wider reinforcement crush, 2 s respawn), Medical Bay (stims refill stamina, slow out-of-combat healing, an extra stim), Logistics Deck (faster Resupply that also heals, double supply caches) and Signal Scramblers (bugs spot and hear you less). The existing six get two more tiers each. Modules you already bought carry over as tier 1 (Command Bridge as tier 2).
-
-## 2026-12-11
 - New: backpack stratagems (one on your back at a time, X to use, dropped where you die): Jump Pack (leap over bugs and rocks, 6 s recharge), Guard Dog (a drone circles you and shoots bugs), Supply Pack (4 self-resupplies) and Shield Pack (a bubble that soaks 150 damage and recharges).
 - New: Super Destroyer ship modules, permanent upgrades bought with samples on the briefing screen: Orbital Cannons, Expanded Hangar, Armory, Engineering Bay, Robotics Workshop and Command Bridge.
 - New: the reinforcement budget recharges one at a time (every 150 s, 90 s with the Command Bridge) while you're below the maximum.
 - New: Major Orders: a campaign goal across missions (kill a bug type, seal holes, open caches, extract...) that pays out samples. Shown on the briefing screen, in the objectives and on the result screen.
 - New: the Heron's door gunner shoots bugs around the landing pad while it comes in and waits for you.
-
-## 2026-12-10
 - Fixed: from about mission 7 skitters stopped appearing and spitters took over the swarm. The bug mix is now balanced on every mission (mission 8: about a third skitters, a quarter spitters, the rest hunters, brutes, spewers and chargers).
-
-## 2026-12-09
 - Changed: bugs are easier to sneak past. They only see you up close (shorter range when you stand still, longer when you sprint), never through rocks or wrecks, and need a moment to notice you: a yellow ? shows a suspicious bug, a red ! one that spotted you. Gunfire draws nearby bugs over to look. Break line of sight for 6 s and bugs that spotted you lose track and search where they last saw you.
 - Changed: smaller swarms. Bug breaches are a third smaller, waves come less often, uplink and extraction waves are smaller, fewer bugs can be alive at once, and brutes and chargers show up less on later missions.
 - New: Arc Thrower support weapon (lightning that chains through up to 5 bugs and stuns small ones) and Gas Strike stratagem (a toxic cloud that hurts and slows bugs for 10 s).
@@ -69,8 +61,6 @@
 - Changed: the Scattergun hits harder (8 × 24) and fires incendiary pellets that leave bugs burning for 3 s.
 - New: weapon previews on the briefing screen: a firing demo and stat bars for each primary (hover to compare), and stats in the support weapon tooltips.
 - Changed: the tutorial covers diving, supply caches, stealth and the mission timer.
-
-## 2026-12-08
 - New: planet hazards from mission 2: ion storms (stratagems offline for 15 s), meteor showers, scorching heat (slow stamina) or tremors (quakes that slow you and shake bugs loose). The briefing shows which one you'll face.
 - New: a 25-minute mission timer. When it runs out the destroyer leaves orbit: no more stratagems or reinforcements, but you can still extract.
 - New: choose your primary weapon (AR-7 Rifle, SG-8 Scattergun, SMG-9 Ranger, MR-3 Marksman) and a booster (Hardened Vitals, Marathon Lungs, Packed Pod, Extra Reinforcements) on the briefing screen. The SMG and Marksman cost samples. The SMG fires one-handed, even while you carry the black box.
@@ -78,19 +68,15 @@
 - New: sector liberation. Every win pushes it up (more on harder difficulties); at 100% the sector is liberated and the next one starts.
 - New: go back to any mission you've reached with the arrows next to the mission number, or restart the whole campaign (button under the controls, click twice).
 
-## 2026-12-07
+## 2026-12-03
 - Changed: brutes and chargers turn slowly, so you can circle round to their weak back. They're winded for a moment after every charge, and a charger that slams into a rock is stunned for 3.5 s.
 - Changed: your chosen stratagems stand out on the briefing screen (gold frame and glow; the rest are dimmed).
 - New: steer your reinforcement pod with WASD while it falls. It kills anything it lands on, even a Bile Titan.
-
-## 2026-12-06
 - New: patrols roam the planet in groups; if one spots you, a bug calls for help in an orange spore plume. Kill it within 3 seconds or the ground cracks open in a bug breach. Breach waves now arrive the same way.
 - Changed: reloading drops the old magazine (rifle carries 2 more mags); the machine gun, rocket launcher and railgun slow you down; weapons kick the camera and bloom the crosshair; barrels smoke after a burst.
 - Changed: Falcon-1 jet strikes (strafing run, cluster bomb, napalm, heavy bomb) have a number of uses instead of cooldowns and rearm together after 45 s once all are spent. Beacons that land on big bugs stick to them.
 - New: some missions have a spore tower that jams stratagems nearby until destroyed; others have a black box to carry to the landing pad. Both are optional and pay out samples.
 - New: samples to collect (common and rare), lost if you die until you recover them, and kept when you extract. Spend them on the briefing screen to unlock stratagems; 8 start unlocked.
-
-## 2026-12-05
 - New: armour: weapons have penetration and bugs have armour. The rifle bounces off armour with sparks, the machine gun and grenade launcher do better, railgun, rockets and big blasts get through. Brutes and chargers are armoured at the front: shoot the glowing sac on their back.
 - New bugs: hunters (fast, leap at you, in packs), chargers (charge in a straight line and get stunned when they hit a rock), bile spewers (lob bile that leaves burning puddles, marked on the ground) and, from mission 4 during extraction, the Bile Titan, a huge armoured boss that sweeps a bile beam.
 - New: dive with C or Ctrl: a quick forward dive that dodges bug attacks for a moment and halves blast damage, then you get up. Big blasts now fling you spinning through the air.
@@ -101,8 +87,6 @@
 - New: hit markers at the crosshair (white on a hit, red on a kill), and a big tactical map while Tab is held.
 - Changed: the briefing is a war table with a rotating planet, a Liberty Command slogan, an icon-only loadout with tooltips, and hold-to-deploy.
 - Changed: the results screen counts up kills, accuracy, stratagems, reinforcements, samples and time, and awards a gold, silver or bronze medal for a win.
-
-## 2026-12-04
 - New: three biomes: Hive world (ochre ground, bile-glowing cracks, spores), Ash world (grey rock, lava, purple creep) and Frost world (pale ground, ice cracks, snow), each with its own light and colours. The briefing names the biome.
 - Changed: bug nests are now clusters of 3–6 bug holes on dirt mounds with eggs and spore stalks. Only explosives close a hole (the flamethrower a little); a grenade landing next to a hole drops in and seals it. Bugs crawl out of the holes.
 - Changed: the Swarm bugs are ochre with thick plate outlines and bile sacs; dead bugs leave bile and a corpse for 20 s; hits spray bile.
@@ -117,8 +101,6 @@
 - Fixed: lighting no longer switches itself off after a few seconds. Speed is judged on the median of recent frames, ignores the first seconds after starting or resuming, warns once if it has to reduce lighting, and turns lighting back on if the game speeds up.
 - Changed: getting hit no longer turns the whole screen red: red only shows at the screen edges, red chevrons point at whatever hit you, and at low health the colours fade a little with a heartbeat.
 - Changed: the camera is about 20% closer and pulls out while sprinting, extracting or aiming a stratagem. The soldier is bigger, outlined, has a yellow ring under him and a red laser sight.
-
-## 2026-12-03
 - Changed: much less text: a one-line objective summary on the briefing screen, short in-game messages, shorter tutorial steps, no hint lines that repeat the tutorial.
 - New: the tutorial's last page shows the three objectives (Upload data, Destroy the hive nests, Extract) big and colour-coded.
 - Fixed: the automatic graphics fallback only measures speed during real play, so menus or a background tab no longer switch lighting off.

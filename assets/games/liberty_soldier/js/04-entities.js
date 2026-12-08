@@ -19,7 +19,7 @@ function fireBullet(x, y, ang, speed, dmg, from, life, blast, color) {
     bulletIdx = (bulletIdx + 1) % BULLETS.length;
     if (b.on) continue;
     b.on = true; b.x = x; b.y = y; b.vx = Math.cos(ang) * speed; b.vy = Math.sin(ang) * speed;
-    b.life = b.max = life; b.dmg = dmg; b.from = from; b.blast = blast || null; b.color = color || '#fff'; b.flame = false; b.pierce = false; b.hits = null; b.pen = 1; b.impact = 0; b.ff = null; b.src = null;
+    b.life = b.max = life; b.dmg = dmg; b.from = from; b.blast = blast || null; b.color = color || '#fff'; b.flame = false; b.pierce = false; b.hits = null; b.pen = 1; b.impact = 0; b.ff = null; b.src = null; b.pb = 0;
     return b;
   }
   return null;
@@ -371,7 +371,7 @@ function updatePlayer(dt) {
         else for (let pi = 0; pi < (d.pellets || 1); pi++) { // the scattergun fires several pellets
           a = p.ang + (Math.random() - 0.5) * d.spread;
           const nb = fireBullet(mx2, my2, a, d.speed * (d.flame ? rand(0.8, 1.1) : d.pellets ? rand(0.85, 1.1) : 1), d.dmg, 0, d.range / d.speed, d.blast, d.color);
-          if (nb) { nb.flame = !!d.flame; nb.inc = !!d.incendiary; nb.pierce = !!d.pierce; nb.pen = d.pen; nb.impact = d.impact || 0; if (d.pierce) nb.hits = []; }
+          if (nb) { nb.flame = !!d.flame; nb.inc = !!d.incendiary; nb.pierce = !!d.pierce; nb.pen = d.pen; nb.impact = d.impact || 0; if (d.pierce) nb.hits = []; nb.pb = 16; } // pb: also checks the 16 units between the body and the muzzle
           if (!d.flame) G.shots++;
         }
         if (d.flame) part(mx2, my2, Math.cos(a) * 60, Math.sin(a) * 60, 0.06, 6, '#ffd27a', 0.8); else muzzleFx(mx2, my2, p.ang, d.blast || d.pierce || d.pellets);
@@ -815,6 +815,19 @@ function updateAliens(dt) {
 }
 
 /* ---------- bullets ---------- */
+/* the bug a non-bug bullet at (x, y) hits, or null. Piercing bullets damage every bug they touch once and keep going (returns null). */
+function bulletAlienAt(b, x, y) {
+  const A = G.aliens;
+  queryAliens(x, y, 30);
+  for (let n = 0; n < nearN; n++) {
+    const a = A[NEAR[n]];
+    if (a.hp > 0 && a.emerge <= 0 && d2(x, y, a.x, a.y) < (a.r + 3) * (a.r + 3)) {
+      if (b.pierce) { if (!b.hits.includes(a)) { b.hits.push(a); const hk = damageAlien(a, b.dmg, b.vx * 0.3, b.vy * 0.3, false, b.pen); if (b.from === 0) { if (b.hits.length === 1) G.hits++; G.hitMark.t = 0.18; G.hitMark.kill = a.hp <= 0; G.hitMark.kind = hk; } } continue; }
+      return a;
+    }
+  }
+  return null;
+}
 function updateBullets(dt) {
   const p = G.player, w = G.world, A = G.aliens;
   for (let i = 0; i < BULLETS.length; i++) {
@@ -823,19 +836,17 @@ function updateBullets(dt) {
     const steps = Math.max(1, Math.ceil(Math.hypot(b.vx, b.vy) * dt / 10));
     const sdt = dt / steps;
     let hitA = null, hitN = null, dead = false;
+    if (b.pb) { // first update of a player shot: sweep from the soldier's body to the muzzle, so a bug right on top of you gets hit
+      const l = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / l, uy = b.vy / l;
+      for (let o = b.pb; o > 0 && !hitA; o -= 8) { const x = b.x - ux * o, y = b.y - uy * o; hitA = bulletAlienAt(b, x, y); if (hitA) { b.x = x; b.y = y; dead = true; } }
+      b.pb = 0;
+    }
     for (let s = 0; s < steps && !dead; s++) {
       b.x += b.vx * sdt; b.y += b.vy * sdt;
       if (b.blast && Math.random() < 0.6) part(b.x, b.y, rand(-20, 20), rand(-20, 20), 0.5, 4, 'rgba(200,200,200,.5)', 0.9, 10);
       if (b.x < 0 || b.y < 0 || b.x > w.W || b.y > w.H || rockHit(b.x, b.y, 0)) { dead = true; if (!b.blast && !b.flame) sparkHit(b.x, b.y, b.vx, b.vy, 4); break; }
       if (b.from !== 1) {
-        queryAliens(b.x, b.y, 30);
-        for (let n = 0; n < nearN; n++) {
-          const a = A[NEAR[n]];
-          if (a.hp > 0 && a.emerge <= 0 && d2(b.x, b.y, a.x, a.y) < (a.r + 3) * (a.r + 3)) {
-            if (b.pierce) { if (!b.hits.includes(a)) { b.hits.push(a); const hk = damageAlien(a, b.dmg, b.vx * 0.3, b.vy * 0.3, false, b.pen); if (b.from === 0) { if (b.hits.length === 1) G.hits++; G.hitMark.t = 0.18; G.hitMark.kill = a.hp <= 0; G.hitMark.kind = hk; } } continue; }
-            hitA = a; break;
-          }
-        }
+        hitA = bulletAlienAt(b, b.x, b.y);
         if (hitA) { dead = true; break; }
         if (w.tower && !w.tower.dead && d2(b.x, b.y, w.tower.x, w.tower.y) < w.tower.r * w.tower.r) { damageTower(b.dmg * (b.pen >= 2 ? 1 : 0.25)); dead = true; break; }
         if (b.flame) for (const nst of w.nests) if (!nst.dead) for (const h of nst.holes) if (!h.dead && d2(b.x, b.y, h.x, h.y) < h.r * h.r) damageHole(nst, h, b.dmg * 0.1, true); // bug holes only fear explosives
