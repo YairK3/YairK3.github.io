@@ -2,7 +2,7 @@
 
 ## 2026-12-08
 - Fixed: the lower objective cards (Major Order, hazard, Samples) no longer flash or look see-through while a timer runs, for example while holding the pad. The cards now sit on a darker plate that stays readable over lava and bright ground.
-- New look: a Liberty Command emblem (winged shield and star) on the loading screen, the briefing title, pause, results, the browser tab icon and the Mac app icon. The loading screen has a progress bar.
+- New logo: a gold star and LIBERTY spray-stencilled on an armour plate, on the loading screen, the briefing title, pause, results, the browser tab icon and the Mac app icon. The loading screen has a progress bar.
 - Objectives have their own icons (uplink, nest, relay, Cantor, spore tower, brood farm, listening post, black box, extract) in the briefing tiles and the HUD cards. HUD cards lost their description lines, and optional goals get a small OPT tag.
 - Controls tab: three key cards (Move, Fight, Stratagems & more). Results: stats as big number tiles, and "killed by own fire" only shows when it happened. The Major Order card's flavour line moved into its tooltip, and the card now says in one line what a Major Order is (a campaign goal that carries over between missions).
 - Sound: meteors no longer sound scratchy. A falling meteor now swells into a deep rumble instead of a hissing whistle, and it lands with a heavy, clean thud and falling rubble instead of the crunchy explosion.
