@@ -1,6 +1,10 @@
 # Changelog
 
 ## 2026-12-08
+- Graphics overhaul, bugs: every bug is redrawn as a glossy chitinous alien with layered, lit armour plates and its own silhouette. Legs walk with real knees, mandibles snap, antennae twitch, bile sacs throb, and bugs flash white when hit. Dead bugs lie charred on their backs with legs curled.
+- Graphics overhaul, soldier and sentries: shaded armour, a flowing folded cape, a step bob, a visor glint and a real muzzle flash. Sentries look metallic and recoil when they fire. Bile puddles bubble and bile globs leave trails. Charge lanes show running chevrons and beacons pulse.
+- Graphics overhaul, terrain: richer ground in every biome (moss and ochre on hive worlds, soot and ash on ash worlds, wind streaks and ice sparkle on frost worlds), shaded stones, deep fissures, lichen and ice crystals, and soft shadows under rocks and props. Rocks have real 3D form with rims, weathering and snow caps. Nests are fleshy, spined and glowing. Uplinks, the extraction pad, caches and wrecks are rebuilt with metal, concrete and hazard paint.
+- Graphics overhaul, effects: explosions have a white-hot flash, a layered fireball that cools into smoke, sparks, embers, a shockwave ring and a lingering smoke column; huge blasts nearby give a brief lens fringe and shove the camera. Blasts and the flashlight cast shadows behind rocks. Tracers glow, bullets throw sparks off rock and ichor off bugs, fires throw embers, gas tints the ground. Deeper bloom, a colour grade and vignette per biome, and smoother screen shake. Low graphics stays as cheap as before.
 - Fixed: shots now hit a bug that is right on top of you. Bullets used to start at the gun muzzle, past a bug pressed against you, so point-blank shots flew through it.
 - Fixed: a lost mission now really salvages half your common samples (dying used to drop them first, so the salvage was always 0), and the results show how many were lost.
 - Fixed: scrolling on a trackpad no longer flips weapons back and forth; one scroll gesture swaps once.
