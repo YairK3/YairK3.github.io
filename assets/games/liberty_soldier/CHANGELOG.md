@@ -9,6 +9,11 @@
 - Fixed: a lost mission now really salvages half your common samples (dying used to drop them first, so the salvage was always 0), and the results show how many were lost.
 - Fixed: scrolling on a trackpad no longer flips weapons back and forth; one scroll gesture swaps once.
 - Phones and tablets now get a note that the game needs a keyboard and mouse.
+- Sound: every weapon and stratagem has its own sound. Guns are punchy ballistic shots (a snappy rifle and SMG, a heavy machine gun, a booming scattergun with a pump, a marksman rifle with a long tail and bolt, a huge railgun crack), with real reload clicks per weapon and metal and impact sounds from Kenney's free Impact and Sci-Fi packs (CC0). Strafing runs fire an autocannon burst, Cluster Bombs pop, Napalm whooms, the Heavy Bomb and Nuke roll with sub-bass, the Barrage sounds its klaxon and distant guns, the Laser charges and hums, Gas hisses and bubbles, the Stun Field crackles, mines clink, domes shimmer down and shatter, and jets and the dropship have engine sounds. Drop pods, beacons and supply pickups keep their old sounds.
+- Sound comes from where it happens: far-off strikes and sentries are quieter, panned left or right, and echo more. The flamethrower, fires, the laser, gas clouds and shield domes play continuous sound instead of stutters.
+- Pause screen: Volume, Effects and Music sliders.
+
+## 2026-12-15
 - Aiming: a ready stratagem shows its real blast area (a circle, or the lane a jet will bomb) and turns red with DANGER CLOSE when you're standing in it. Thrown strikes keep their area marked on the ground until the last bomb lands. Big strikes (Barrage, Heavy Bomb, Napalm Barrage, Nuke) throw farther and zoom the view out further.
 - Calling: typing a full code for a stratagem that isn't ready now tells you why (cooldown time, out of uses, jammed) instead of just buzzing. Codes stay visible on cooldown, jammed stratagems are greyed out with a red slash, and you can keep walking with WASD while typing codes on the arrow keys. The last code key no longer walks your soldier off.
 - New: Rocket Sentry (8 samples, 1 rare): fires rockets at armoured bugs for 60 s and cracks brutes and chargers.

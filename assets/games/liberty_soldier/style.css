@@ -373,3 +373,8 @@ button.big, .ship-card { clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px)
 #callins .ci.jam .ib::after { content: ''; position: absolute; left: -2px; right: -2px; top: 50%; height: 3px; background: #ff3a2a; transform: rotate(-35deg); box-shadow: 0 0 4px #ff3a2a; }
 #strat:not(.open) #callins .ci:not(.cd) .ib { box-shadow: 0 0 0 1px var(--c); }
 #callins .sq .ar.dim { opacity: .55; }
+/* volume sliders (pause screen) */
+.vols { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 12px; }
+.vol { display: grid; grid-template-columns: 70px 1fr 44px; align-items: center; gap: 10px; font-size: 15px; }
+.vol input { width: 100%; accent-color: var(--y, #ffd23c); }
+.vol b { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
