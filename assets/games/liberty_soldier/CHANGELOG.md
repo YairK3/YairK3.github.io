@@ -5,6 +5,11 @@
 - Balance: missions stop getting harder by number after mission 10 (bug health, swarm sizes, the bug cap, nest health). Past that, the difficulty slider sets the challenge.
 - Briefing: a brand-new player no longer sees the Major Order, the ship modules or Restart campaign. They appear once you win a mission or bank samples.
 - New: an automated smoke test plays the game on every change (briefing, fighting, a full win and extraction, a loss, phones).
+- Fixed: explosions, fire, gas, stun, the laser, mines, bullets and melee no longer miss a Bile Titan when they only touch the edge of its body.
+- Fixed: supply caches only give things you have room for (samples when you're full), and a resupply box waits for you instead of being used up when you're already full.
+- Fixed: diving with Ctrl while moving no longer opens browser dialogs (save page, bookmark), and closing the page during a mission asks first.
+- Fixed: the medal and the results' mission time no longer count the tutorial.
+- Fixed: a damaged save no longer stops the game from loading.
 - Briefing: the panel keeps one size. Switching tabs no longer moves it up and down (each tab scrolls inside), and hovering a primary weapon no longer makes its preview box taller.
 - Graphics overhaul, bugs: every bug is redrawn as a glossy chitinous alien with layered, lit armour plates and its own silhouette. Legs walk with real knees, mandibles snap, antennae twitch, bile sacs throb, and bugs flash white when hit. Dead bugs lie charred on their backs with legs curled.
 - Graphics overhaul, soldier and sentries: shaded armour, a flowing folded cape, a step bob, a visor glint and a real muzzle flash. Sentries look metallic and recoil when they fire. Bile puddles bubble and bile globs leave trails. Charge lanes show running chevrons and beacons pulse.
