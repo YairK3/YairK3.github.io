@@ -307,7 +307,8 @@ function endMission() {
   else SAVE.samples.c += G.salvage; // a failed mission still salvages half the common samples
   if (win) { // medals: gold = no deaths and quick for the map size; the best one per mission is kept
     const nests = (G.world.nests || []).length, gold = (8 + nests) * 60, silver = (12 + nests) * 60;
-    G.medal = G.deaths === 0 && G.time < gold ? 'gold' : G.deaths <= 2 && G.time < silver ? 'silver' : 'bronze';
+    const mt = G.clock || 0; // mission clock: leaves out the tutorial and the intro, which used to count against the medal
+    G.medal = G.deaths === 0 && mt < gold ? 'gold' : G.deaths <= 2 && mt < silver ? 'silver' : 'bronze';
     if (!SAVE.medals || typeof SAVE.medals !== 'object') SAVE.medals = {};
     const rank = { bronze: 1, silver: 2, gold: 3 }, old = SAVE.medals[G.level];
     G.medalNew = !old || rank[G.medal] > rank[old]; if (G.medalNew) SAVE.medals[G.level] = G.medal;
