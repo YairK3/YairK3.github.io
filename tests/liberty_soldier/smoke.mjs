@@ -85,6 +85,18 @@ try {
     await page.close();
   }
 
+  console.log('Pause, tactical map');
+  {
+    const page = await open({ level: 3, best: 3, difficulty: 1, tutDone: true });
+    await deploy(page);
+    await page.keyboard.down('Tab'); await sleep(400); await page.keyboard.up('Tab');
+    await page.keyboard.press('Escape'); await sleep(300);
+    check(await page.evaluate(() => G.state === 'pause' && !document.getElementById('screen').classList.contains('hidden')), 'Esc pauses and shows the pause screen');
+    await page.keyboard.press('Escape'); await sleep(300);
+    check(await page.evaluate(() => G.state === 'play'), 'Esc again resumes');
+    await page.close();
+  }
+
   console.log('Point-blank shots');
   {
     const page = await open({ level: 1, best: 1, difficulty: 1, tutDone: true });
