@@ -45,7 +45,7 @@ echo "$GAME_VERSION" > "$OUT/game-version.txt"
 (cd "$APP/Contents/Resources/game" && ditto -c -k --norsrc . "../../../../game.zip")
 
 echo "• Making the icon"
-[ -f "$OUT/icon_1024.png" ] || swift src/make_icon.swift "$OUT/icon_1024.png" >/dev/null
+cp src/icon_1024.png "$OUT/icon_1024.png" # the Liberty Command emblem on a dark tile (same art as #emblem in the game's index.html)
 ICONSET="$OUT/AppIcon.iconset"
 rm -rf "$ICONSET"; mkdir -p "$ICONSET"
 for s in 16 32 128 256 512; do

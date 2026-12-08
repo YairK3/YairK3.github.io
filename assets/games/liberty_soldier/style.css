@@ -433,8 +433,8 @@ button.big, .ship-card { clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px)
 #mission .tbar u { display: block; height: 100%; margin-left: auto; background: var(--y); }
 #mission em { display: inline-flex; align-items: center; gap: 4px; font-style: normal; font-weight: 700; font-size: 13px; color: #e8ecf1; }
 #mission em svg { width: 13px; height: 13px; fill: #c8d0da; margin-left: 6px; }
-#objectives { top: 236px; }
-@media (max-height: 560px) { #objectives { top: 204px; } #mission span { font-size: 18px; } }
+#objectives { top: 248px; }
+@media (max-height: 560px) { #objectives { top: 214px; } #mission span { font-size: 18px; } }
 
 /* objective cards: pips and progress bars, an attention pulse for urgent ones */
 #objectives .oc q { grid-column: 1 / 4; display: block; height: 3px; margin-top: 3px; background: rgba(255,255,255,.1); quotes: none; }
@@ -611,3 +611,64 @@ button[data-tip], .lo-card[data-tip], input[data-tip] { cursor: pointer; }
 .debrief { margin: 8px 0 0; text-align: center; font-size: 14px; font-style: italic; color: #cfd8e3; }
 .debrief.end { color: #ffd23c; font-style: normal; }
 .debrief.end b { display: block; letter-spacing: .08em; }
+
+/* ---------- UI pass: emblem, loading screen, objective glyphs, key cards, result tiles ---------- */
+.emblem { display: inline-block; flex: none; filter: drop-shadow(0 3px 0 #000) drop-shadow(0 0 14px rgba(255,210,60,.25)); }
+#loading { flex-direction: column; gap: 14px; background: radial-gradient(ellipse at center, #1e242d 0%, #101318 70%); }
+#loading .ld-em { width: 120px; height: 120px; filter: drop-shadow(0 4px 0 #000) drop-shadow(0 0 30px rgba(255,210,60,.3)); animation: ldPulse 1.6s ease-in-out infinite alternate; }
+@keyframes ldPulse { to { transform: scale(1.04); filter: drop-shadow(0 4px 0 #000) drop-shadow(0 0 44px rgba(255,210,60,.45)); } }
+#loading .ld-logo { font-size: 40px; font-style: italic; letter-spacing: .12em; color: #e8ecf1; text-shadow: 0 3px 0 #000; }
+#loading .ld-logo span { color: #ffd23c; }
+#loading .ld-bar { display: block; width: 240px; height: 4px; background: rgba(255,255,255,.1); }
+#loading .ld-bar u { display: block; width: 0; height: 100%; background: #ffd23c; box-shadow: 0 0 8px #ffd23c; transition: width .15s; }
+#loading #loadTxt { font-size: 14px; letter-spacing: .25em; text-transform: uppercase; color: #8a96a4; }
+.br-logo { display: flex; align-items: center; gap: 14px; }
+.br-logo .emblem { width: 76px; height: 76px; }
+.pz-l h2 { display: flex; align-items: center; gap: 12px; }
+.pz-l h2 .emblem { width: 44px; height: 44px; }
+.res-head { text-align: center; }
+.res-head .emblem { width: 58px; height: 58px; margin-bottom: 4px; }
+/* objective glyphs (OBJ_ICON) in briefing tiles and HUD cards */
+.br-obj.g { --oc: #7dff8a; }
+.br-obj i { width: 46px; height: 46px; border-width: 3px; background: color-mix(in srgb, var(--oc) 6%, #0d0908); --ink: color-mix(in srgb, var(--oc) 6%, #0d0908); }
+.br-obj i svg, #objectives .oc > svg { fill: var(--oc); overflow: visible; }
+.br-obj i svg { width: 32px; height: 32px; }
+.br-obj i svg .h, #objectives .oc > svg .h { fill: #f7f0da; }
+.br-obj i svg path { stroke: var(--ink); stroke-width: 3.2px; stroke-linejoin: round; paint-order: stroke; }
+#objectives .oc { grid-template-columns: 18px 1fr auto; column-gap: 7px; }
+#objectives .oc > svg { width: 18px; height: 18px; }
+#objectives .oc > svg path { stroke: rgba(8,10,12,.9); stroke-width: 3px; stroke-linejoin: round; paint-order: stroke; }
+#objectives .oc.ok > svg { fill: #7dff8a; }
+#objectives .oc.opt > span::after { content: 'OPT'; margin-left: 6px; padding: 0 3px; font-size: 9px; letter-spacing: .1em; vertical-align: 2px; border: 1px solid var(--oc); color: var(--oc); opacity: .8; }
+#objectives .oc.sub > svg { width: 14px; height: 14px; }
+/* mission clock: kills and reinforcements as clear counters */
+#mission em { gap: 10px; margin-top: 2px; font-size: 15px; }
+#mission em svg { width: 15px; height: 15px; margin: 0 2px 0 0; vertical-align: -2px; }
+/* controls: three key cards */
+.ctrls { grid-template-columns: repeat(3, 1fr); gap: 10px; font-size: 15px; align-items: start; }
+.ctl-g { padding: 10px 12px 8px; background: rgba(255,255,255,.035); border-top: 2px solid #ffd23c; }
+.ctl-g h4 { margin: 0 0 8px; font-size: 12px; letter-spacing: .22em; text-transform: uppercase; color: #ffd23c; }
+.ctl-g div { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,.05); }
+.ctl-g div:last-child { border-bottom: 0; }
+.ctl-g span { white-space: nowrap; }
+.ctl-g em { font-style: normal; color: #c8d0da; text-align: right; }
+.ctl-g kbd { min-width: 22px; font-size: 13px; line-height: 20px; }
+.fold > .ctrls { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 900px) { .ctrls, .fold > .ctrls { grid-template-columns: 1fr; } }
+/* result stats as tiles */
+.res-grid .rrows { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-content: start; }
+.res-grid .rrow { flex-direction: column-reverse; justify-content: flex-end; gap: 2px; padding: 8px 12px; border-left: 0; border-top: 2px solid #3a4452; background: rgba(255,255,255,.04); transform: translateY(6px); }
+.res-grid .rrow.in { border-top-color: #ffd23c; transform: none; }
+.res-grid .rrow span { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: #8a96a4; }
+.res-grid .rrow b { font-size: 28px; line-height: 1; }
+.res-grid .rrow:last-child:nth-child(odd) { grid-column: 1 / 3; }
+#mission em { display: flex; justify-content: flex-end; }
+.mo-h { display: flex; align-items: center; gap: 6px; }
+.mo-h svg { width: 14px; height: 14px; fill: #ffd23c; }
+.ctrls, .fold > .ctrls { grid-template-columns: 1fr 1fr 1.25fr; }
+@media (max-width: 900px) { .ctrls, .fold > .ctrls { grid-template-columns: 1fr; } }
+/* objective cards stay solid and readable over bright ground (lava, snow): darker plate, no faded rows */
+#objectives .oc { background: rgba(10,13,18,.86); }
+#objectives .oc.mo, #objectives .oc.hz { opacity: 1; }
+#objectives .oc.ok { opacity: .8; }
+.mo-why { margin: 2px 0 4px; font-size: 13px; color: #cfd8e3; }
