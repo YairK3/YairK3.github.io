@@ -223,7 +223,7 @@ function triggerCallin(b) {
 }
 /* stun everything in a circle (small bugs / heavies / titans); interrupts charges and the titan's beam */
 function stunArea(x, y, R, small, heavy, titan) {
-  queryAliens(x, y, R + 30);
+  queryAliens(x, y, R + ALIEN_REACH);
   for (let n = 0; n < nearN; n++) {
     const a = G.aliens[NEAR[n]]; if (a.hp <= 0 || d2(x, y, a.x, a.y) >= (R + a.r) ** 2) continue;
     a.stun = Math.max(a.stun || 0, a.type === 'titan' ? titan : a.type === 'brute' || a.type === 'charger' || a.type === 'spewer' ? heavy : small);
@@ -339,6 +339,9 @@ function updatePods(dt) {
     pod.near = near;
     if (!near) continue;
     if (pod.kind === 'supply') {
+      const k = p.pack, need = p.weapons.some(w => w && w.mags < w.def.maxMags) || p.nades < maxNades() || p.stims < maxStims() || (hasModule('logistics', 2) && p.hp < 100) ||
+        (k && ((k.maxAmmo && k.ammo < k.maxAmmo) || (k.def.charges && k.charges < k.def.charges + (hasModule('engineering', 2) ? 1 : 0))));
+      if (!need) { if (!pod.fullMsg) { pod.fullMsg = true; msg('Resupply: already full. It waits here', '#9fd8a8'); } continue; } // don't waste the box when you're full
       pod.used = true; pod.life = 0;
       p.weapons[0].mags = p.weapons[0].def.maxMags;
       if (p.weapons[1]) p.weapons[1].mags = Math.max(p.weapons[1].mags, p.weapons[1].def.maxMags); // keeps an Engineering Bay extra
@@ -385,9 +388,14 @@ function interact() {
 
 /* supply cache: one random reward */
 function openCache(c) {
-  const p = G.player, r = Math.random(), k = hasModule('logistics', 3) ? 2 : 1;
+  const p = G.player, k = hasModule('logistics', 3) ? 2 : 1;
   c.open = true; AU.play('pickup'); burst(c.x, c.y, 10, '#e0c84a', 90, 0.5, 3);
   orderTick('caches', 1);
+  // roll only among the rewards you can use (a cache used to hand out grenades when you were already full); samples when nothing is missing
+  const needAmmo = p.weapons.some(w => w && w.mags < w.def.maxMags) || (p.pack && p.pack.maxAmmo && p.pack.ammo < p.pack.maxAmmo);
+  const opts = [[needAmmo, 0.35, 0], [p.nades < maxNades(), 0.25, 0.4], [p.stims < maxStims(), 0.25, 0.7], [true, 0.15, 0.9]].filter(o => o[0]);
+  let roll = Math.random() * opts.reduce((n, o) => n + o[1], 0), r = 0.9;
+  for (const o of opts) { if ((roll -= o[1]) <= 0) { r = o[2]; break; } }
   if (r < 0.35) { for (const w of p.weapons) if (w) w.mags = Math.min(w.def.maxMags, w.mags + Math.ceil(w.def.maxMags / 3) * k); if (p.pack && p.pack.maxAmmo) p.pack.ammo = Math.min(p.pack.maxAmmo, p.pack.ammo + 100 * k); msg('Cache: ammo', '#e0c84a'); }
   else if (r < 0.6) { p.nades = Math.min(maxNades(), p.nades + 2 * k); msg('Cache: +' + 2 * k + ' grenades', '#e0c84a'); }
   else if (r < 0.85) { p.stims = Math.min(maxStims(), p.stims + 2 * k); msg('Cache: +' + 2 * k + ' stims', '#e0c84a'); }
@@ -507,7 +515,7 @@ function updateAreaEffects(dt) {
     AU.loop('fire', clamp(f.r / 60, 0.5, 1.2) * Math.min(1, f.life / 2), f.x, f.y);
     if (f.life > 2 && Math.random() < dt * 30) part(f.x + rand(-f.r, f.r) * 0.7, f.y + rand(-f.r, f.r) * 0.7, rand(-10, 10), rand(-40, -10), rand(0.3, 0.6), rand(4, 8), Math.random() < 0.5 ? '#ff8a2a' : '#ffd25a', 0.92);
     if (Math.random() < dt * (SAVE.gfx === 'low' ? 1.5 : 3) && d2(f.x, f.y, G.cam.x, G.cam.y) < 1100 * 1100) { const q = part(f.x + rand(-f.r, f.r) * 0.5, f.y + rand(-f.r, f.r) * 0.5, G.wind.x * 2 + rand(-6, 6), -rand(20, 40), rand(3, 5), f.r * 0.3, 'rgba(38,32,28,.3)', 0.985, f.r * 0.35); q.kind = 3; } // smoke column
-    queryAliens(f.x, f.y, f.r + 30);
+    queryAliens(f.x, f.y, f.r + ALIEN_REACH);
     for (let n = 0; n < nearN; n++) { const a = A[NEAR[n]]; if (d2(f.x, f.y, a.x, a.y) < (f.r + a.r) ** 2) damageAlien(a, 70 * dt, 0, 0, true); }
     if (pAlive && d2(f.x, f.y, p.x, p.y) < (f.r + p.r) ** 2) { G.hitBy = 'your own fire'; hurtPlayer(22 * dt, true); G.hitBy = null; }
   }
@@ -517,7 +525,7 @@ function updateAreaEffects(dt) {
     AU.loop('gas', Math.min(1, g.life / 2), g.x, g.y);
     if (!g.lit && (G.fires.some(f => d2(f.x, f.y, g.x, g.y) < (g.r * 0.8 + f.r) ** 2) || G.booms.some(b => b.t < 0.05 && b.r >= 60 && !b.stun && d2(b.x, b.y, g.x, g.y) < (g.r * 0.8) ** 2))) { g.lit = true; GAS_BOOMS.push(g); } // gas + fire = boom
     if (Math.random() < dt * 14) { const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * g.r; const q = part(g.x + Math.cos(a) * r, g.y + Math.sin(a) * r, rand(-15, 15), rand(-15, 15), rand(1.2, 2), rand(18, 30), 'rgba(150,230,90,.22)', 0.97, 30); q.kind = 3; }
-    queryAliens(g.x, g.y, g.r + 30);
+    queryAliens(g.x, g.y, g.r + ALIEN_REACH);
     for (let n = 0; n < nearN; n++) { const a = A[NEAR[n]]; if (d2(g.x, g.y, a.x, a.y) < (g.r + a.r) ** 2) { damageAlien(a, 32 * dt, 0, 0, true); a.slow = 0.3; } }
     if (pAlive && d2(g.x, g.y, p.x, p.y) < (g.r + p.r) ** 2) { G.hitBy = 'your own gas'; hurtPlayer(7 * dt, true); G.hitBy = null; }
   }
@@ -541,7 +549,7 @@ function updateAreaEffects(dt) {
       const sp = Math.min(d, 150 * dt), nx = L.x + dx / d * sp, ny = L.y + dy / d * sp;
       if (!pAlive || d2(nx, ny, p.x, p.y) > 80 * 80 || d2(nx, ny, p.x, p.y) > d2(L.x, L.y, p.x, p.y)) { L.x = nx; L.y = ny; }
     }
-    queryAliens(L.x, L.y, 60);
+    queryAliens(L.x, L.y, 32 + ALIEN_REACH);
     for (let n = 0; n < nearN; n++) { const a = A[NEAR[n]]; if (d2(L.x, L.y, a.x, a.y) < (32 + a.r) ** 2) damageAlien(a, 520 * dt, 0, 0, true); }
     for (const nst of G.world.nests) if (!nst.dead) for (const h of nst.holes) if (!h.dead && d2(L.x, L.y, h.x, h.y) < (32 + h.r) ** 2) damageHole(nst, h, 260 * dt, true);
     if (pAlive && d2(L.x, L.y, p.x, p.y) < (30 + p.r) ** 2) { G.hitBy = 'your orbital laser'; hurtPlayer(40 * dt, true); G.hitBy = null; }
@@ -556,7 +564,7 @@ function updateAreaEffects(dt) {
     if (m.arm > 0) { m.arm -= dt; if (m.arm <= 0) AU.play('minearm', 0, m.x, m.y); continue; }
     let boom = false; // only bugs set mines off
     {
-      queryAliens(m.x, m.y, 40);
+      queryAliens(m.x, m.y, 9 + ALIEN_REACH);
       for (let n = 0; n < nearN; n++) { const a = A[NEAR[n]]; if (a.emerge <= 0 && d2(m.x, m.y, a.x, a.y) < (a.r + 9) ** 2) { boom = true; break; } }
     }
     if (boom) { AU.play('minetrip', 0, m.x, m.y); G.mines.splice(i, 1); G.blastSrc = 'a mine'; explode(m.x, m.y, hasModule('robotics', 2) ? 78 : 62, 280, true); G.blastSrc = null; }

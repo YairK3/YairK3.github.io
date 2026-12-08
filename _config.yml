@@ -12,3 +12,5 @@ exclude:
   - assets/games/liberty_soldier/CHANGELOG.md
   - assets/games/NEW_GAME.md
   - desktop
+  - tests
+  - node_modules

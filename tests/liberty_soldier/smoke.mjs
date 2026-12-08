@@ -1,0 +1,162 @@
+// Liberty Soldier smoke test: boots the game in headless Chromium and plays through the main flows.
+// Fails (exit code 1) on any page error or console error, or when a check below doesn't hold.
+//
+//   npm i --no-save playwright && npx playwright install chromium   (once)
+//   node tests/liberty_soldier/smoke.mjs
+//
+// It serves the repository itself on a free port, so run it from anywhere inside the repo.
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.json': 'application/json', '.svg': 'image/svg+xml' };
+
+const server = createServer(async (req, res) => {
+  let p = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^([/\\])+/, '');
+  if (p.includes('..')) { res.writeHead(403).end(); return; }
+  if (p === '' || p.endsWith('/')) p += 'index.html';
+  try { const body = await readFile(join(ROOT, p)); res.writeHead(200, { 'content-type': TYPES[extname(p)] || 'application/octet-stream' }).end(body); }
+  catch { res.writeHead(404).end(); }
+});
+await new Promise(r => server.listen(0, '127.0.0.1', r));
+const URL_GAME = `http://127.0.0.1:${server.address().port}/assets/games/liberty_soldier/`;
+
+const failures = [], errors = [];
+const check = (ok, what) => { console.log((ok ? '  ok   ' : '  FAIL ') + what); if (!ok) failures.push(what); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const browser = await chromium.launch();
+
+async function open(save, viewport = { width: 1280, height: 720 }) {
+  const page = await browser.newPage({ viewport });
+  page.on('pageerror', e => errors.push('page error: ' + e.message));
+  page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|fonts\.g/.test(m.text())) errors.push('console error: ' + m.text()); });
+  await page.addInitScript(s => { localStorage.clear(); if (s) localStorage.setItem('hive_drop_v1', JSON.stringify(s)); }, save);
+  await page.goto(URL_GAME);
+  await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 20000 });
+  return page;
+}
+const deploy = async page => { await page.evaluate(() => deploy()); await page.waitForFunction(() => G.state === 'play' && G.player.dropT <= 0 && !G.intro, null, { timeout: 15000 }); };
+
+try {
+  console.log('Briefing');
+  {
+    const page = await open(null);
+    check(await page.evaluate(() => G.state === 'menu' && !!document.getElementById('playBtn')), 'a new player lands on the briefing with a deploy button');
+    check(await page.evaluate(() => !document.getElementById('restartBtn')), 'a new player sees no Restart campaign button');
+    await page.close();
+  }
+
+  console.log('Fighting (mission 5, Hard, a bot shoots and throws stratagems for 20 s)');
+  {
+    const page = await open({ level: 5, best: 5, difficulty: 2, tutDone: true });
+    await deploy(page);
+    await page.evaluate(() => {
+      __g.god();
+      const near = n => { for (let i = 0; i < n; i++) { const t = Math.random() * 6.28, r = 260 + Math.random() * 140, x = G.player.x + Math.cos(t) * r, y = G.player.y + Math.sin(t) * r; if (freeSpot(x, y, 16)) spawnAlien(i % 4 ? 'skitter' : 'hunter', x, y, true, true); } };
+      near(10); setInterval(() => { if (G.state === 'play') near(4); }, 4000); // something to fight (forced past the bug cap, which the planet's own bugs already fill)
+      setInterval(() => {
+        if (G.state !== 'play') return; const p = G.player; if (p.dead) return; p.hp = 1e9;
+        let best = null, bd = 1e9; for (const a of G.aliens) { const d = Math.hypot(a.x - p.x, a.y - p.y); if (d < bd) { bd = d; best = a; } }
+        if (best && bd < 500) { mouse.sx = VW / 2 + (best.x - G.cam.x) * SCALE; mouse.sy = VH / 2 + (best.y - G.cam.y) * SCALE; mouse.down = true; mouse.consumed = false; } else mouse.down = false;
+        const w = curWeapon(); if (w.ammo <= 0) { if (w.mags <= 0) w.mags = 5; startReload(); }
+        const t = G.world.terminals.find(t => !t.done) || G.world.extract;
+        for (const k of ['KeyW', 'KeyA', 'KeyS', 'KeyD']) keys[k] = false;
+        const dx = t.x - p.x, dy = t.y - p.y; if (Math.abs(dx) > 60) keys[dx > 0 ? 'KeyD' : 'KeyA'] = true; if (Math.abs(dy) > 60) keys[dy > 0 ? 'KeyS' : 'KeyW'] = true;
+        if (Math.random() < 0.02) throwGrenade();
+      }, 50);
+      setInterval(() => {
+        if (G.state !== 'play' || G.player.dead) return;
+        const ready = G.active.filter(c => callinReady(c) && c.kind !== 'extract'); if (!ready.length) return;
+        const c = ready[(Math.random() * ready.length) | 0];
+        openMenu(); for (const ch of c.code) menuArrow(ch, 'Arrow' + { U: 'Up', D: 'Down', L: 'Left', R: 'Right' }[ch]);
+        if (CM.ready) { mouse.sx = VW / 2 + 220; mouse.sy = VH / 2; throwBeacon(); } closeMenu();
+      }, 1200);
+    });
+    await sleep(20000);
+    const s = await page.evaluate(() => ({ state: G.state, strat: G.stratUsed, shots: G.shots }));
+    check(s.state === 'play', 'still playing after 20 s of fighting');
+    check(s.shots > 20, 'the soldier fired (' + s.shots + ' shots)');
+    check(s.strat >= 3, 'stratagems were called in (' + s.strat + ')');
+    await page.close();
+  }
+
+  console.log('Pause, tactical map');
+  {
+    const page = await open({ level: 3, best: 3, difficulty: 1, tutDone: true });
+    await deploy(page);
+    await page.keyboard.down('Tab'); await sleep(400); await page.keyboard.up('Tab');
+    await page.keyboard.press('Escape'); await sleep(300);
+    check(await page.evaluate(() => G.state === 'pause' && !document.getElementById('screen').classList.contains('hidden')), 'Esc pauses and shows the pause screen');
+    await page.keyboard.press('Escape'); await sleep(300);
+    check(await page.evaluate(() => G.state === 'play'), 'Esc again resumes');
+    await page.close();
+  }
+
+  console.log('Point-blank shots');
+  {
+    const page = await open({ level: 1, best: 1, difficulty: 1, tutDone: true });
+    await deploy(page);
+    const dmg = await page.evaluate(async () => {
+      const p = G.player; __g.god(); G.aliens.length = 0; p.x = G.world.start.x; p.y = G.world.start.y; p.ang = 0;
+      const a = spawnAlien('skitter', p.x + 10, p.y, false, true); a.emerge = 0; a.stun = 1e9; const hp0 = a.hp;
+      const aim = () => { a.x = p.x + 10; a.y = p.y; mouse.sx = VW / 2 + (a.x - G.cam.x) * SCALE; mouse.sy = VH / 2 + (a.y - G.cam.y) * SCALE; };
+      aim(); await new Promise(r => setTimeout(r, 80)); aim(); mouse.down = true; mouse.consumed = false;
+      for (let k = 0; k < 10; k++) { await new Promise(r => setTimeout(r, 30)); aim(); }
+      mouse.down = false; return hp0 - Math.max(0, a.hp);
+    });
+    check(dmg > 0, 'a bug overlapping the soldier takes damage (' + Math.round(dmg) + ')');
+    await page.close();
+  }
+
+  console.log('Win: objectives, extraction, boarding, results, next mission');
+  {
+    const page = await open({ level: 4, best: 4, difficulty: 1, tutDone: true });
+    await deploy(page);
+    await page.evaluate(() => { __g.god(); __g.win(); const e = G.world.extract; __g.tp(e.term ? e.term.x : e.x, e.term ? e.term.y : e.y); });
+    await sleep(300);
+    check(await page.evaluate(() => G.phase === 'exfil'), 'objectives done switches to extraction');
+    await page.evaluate(() => { openMenu(); for (const ch of CALLIN_BY_ID.extract.code) menuArrow(ch, 'Arrow' + { U: 'Up', D: 'Down', L: 'Left', R: 'Right' }[ch]); closeMenu(); });
+    await sleep(200);
+    check(await page.evaluate(() => G.extractT > 0), 'the extraction code calls the Heron');
+    await page.evaluate(() => { G.extractT = 1.5; setInterval(() => { if (G.state !== 'play') return; __g.god(); const e = G.world.extract; __g.tp(e.x - 79, e.y); }, 100); });
+    await page.waitForFunction(() => G.state === 'over', null, { timeout: 25000 });
+    check(await page.evaluate(() => G.result === 'win' && SAVE.level === 5 && !!document.getElementById('againBtn')), 'boarding wins, the save moves to mission 5 and the result screen shows');
+    await page.evaluate(() => document.getElementById('againBtn').click()); await sleep(500);
+    check(await page.evaluate(() => G.state === 'menu' && G.level === 5), 'the result screen goes back to the briefing for mission 5');
+    await page.close();
+  }
+
+  console.log('Loss: out of reinforcements with samples carried');
+  {
+    const page = await open({ level: 2, best: 2, difficulty: 1, tutDone: true, samples: { c: 10, r: 0 } });
+    await deploy(page);
+    await page.evaluate(() => { G.carried.c = 9; G.carried.r = 2; G.lives = 0; G.player.inv = 0; hurtPlayer(9999); });
+    await page.waitForFunction(() => G.state === 'over', null, { timeout: 15000 });
+    const r = await page.evaluate(() => ({ result: G.result, lost: G.samples, salvage: G.salvage, bank: SAVE.samples.c }));
+    check(r.result === 'lose', 'dying with no reinforcements loses the mission');
+    check(r.lost === 11 && r.salvage === 4 && r.bank === 14, 'lost samples are counted and half the common ones salvaged (' + JSON.stringify(r) + ')');
+    await page.close();
+  }
+
+  console.log('Phone');
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage(); page.on('pageerror', e => errors.push('phone page error: ' + e.message));
+    await page.goto(URL_GAME); await sleep(800);
+    check(await page.evaluate(() => { const o = document.getElementById('pcOnly'); return !!o && getComputedStyle(o).display !== 'none'; }), 'a touch-only device sees the keyboard-and-mouse note');
+    await ctx.close();
+  }
+} catch (e) {
+  failures.push('crashed: ' + (e && e.message || e));
+  console.log('  FAIL crashed: ' + (e && e.stack || e));
+}
+
+await browser.close(); server.close();
+for (const e of new Set(errors)) { console.log('  FAIL ' + e); failures.push(e); }
+console.log(failures.length ? `\n${failures.length} problem(s).` : '\nAll good.');
+process.exit(failures.length ? 1 : 0);

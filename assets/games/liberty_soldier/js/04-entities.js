@@ -152,9 +152,8 @@ function meleeAttack() {
   if (p.dead || p.dropT > 0 || p.meleeT > 0 || G.menu.open) return;
   const m = MELEE[SAVE.melee] || MELEE.knife;
   p.meleeT = m.cd; p.swing = 0.2; p.swingSide = -p.swingSide;
-  if (G.tut) G.tut.melee = (G.tut.melee || 0) + 1;
   MELEE_HITS.length = 0;
-  queryAliens(p.x, p.y, m.range + 40);
+  queryAliens(p.x, p.y, m.range + p.r + ALIEN_REACH); // hit test is d < range + a.r + p.r
   for (let n = 0; n < nearN; n++) {
     const a = G.aliens[NEAR[n]];
     if (a.hp <= 0 || a.emerge > 0) continue;
@@ -163,6 +162,7 @@ function meleeAttack() {
     if (d > a.r + 6 && Math.abs(angDiff(p.ang, Math.atan2(dy, dx))) > m.arc / 2) continue;
     MELEE_HITS.push(a);
   }
+  if (G.tut && MELEE_HITS.some(a => a.tut)) G.tut.melee = (G.tut.melee || 0) + 1; // the tutorial's melee step wants a hit on its target
   for (const a of MELEE_HITS) { // act after the NEAR loop (damageAlien never queries, but keep the rule)
     const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy) || 1;
     damageAlien(a, m.dmg, dx / d * m.knock, dy / d * m.knock, false, m.pen);
@@ -254,7 +254,7 @@ function respawn() {
 }
 
 function jumpStomp(p) { // landing a jump knocks small bugs away and stuns them, and dents the big ones
-  queryAliens(p.x, p.y, 100); const hit = [];
+  queryAliens(p.x, p.y, 60 + ALIEN_REACH); const hit = [];
   for (let n = 0; n < nearN; n++) { const a = G.aliens[NEAR[n]]; if (a.hp > 0 && a.emerge <= 0 && d2(a.x, a.y, p.x, p.y) < (60 + a.r) ** 2) hit.push(a); }
   for (const a of hit) {
     const dx = a.x - p.x, dy = a.y - p.y, l = Math.hypot(dx, dy) || 1;
@@ -467,6 +467,9 @@ function landImpact(x, y, friendly, propKind) {
 }
 
 /* ---------- aliens ---------- */
+/* add to an area query's radius when the hit test uses the bug's own radius (d < R + a.r): the biggest bug (titan, r 60) must still be found.
+   A plain + 30 missed a titan whose body was in the area but whose centre was in a grid cell the query didn't reach. */
+const ALIEN_REACH = 64;
 const AG = { cs: 80, gw: 0, gh: 0, head: null, next: new Int32Array(1024) };
 const NEAR = new Int32Array(1024);
 let nearN = 0;
@@ -475,6 +478,7 @@ function buildAlienGrid() {
   if (!AG.head || AG.w !== w) { AG.gw = Math.ceil(w.W / AG.cs); AG.gh = Math.ceil(w.H / AG.cs); AG.head = new Int32Array(AG.gw * AG.gh); AG.w = w; }
   AG.head.fill(-1);
   const A = G.aliens;
+  if (A.length > AG.next.length) AG.next = new Int32Array(A.length * 2); // past 1024 bugs the links would be lost and queryAliens would never end
   for (let i = 0; i < A.length; i++) {
     const a = A[i];
     const c = clamp((a.x / AG.cs) | 0, 0, AG.gw - 1) + clamp((a.y / AG.cs) | 0, 0, AG.gh - 1) * AG.gw;
@@ -492,9 +496,9 @@ function queryAliens(x, y, rad) {
 }
 
 function spawnAlien(type, x, y, aggro, force) {
-  if (G.aliens.length >= G.maxAliens && !force) return null;
+  if (G.aliens.length >= (force ? G.maxAliens * 2 : G.maxAliens)) return null; // forced spawns (breaches, the titan) may pass the cap, but not without end
   const d = ALIENS[type];
-  const hp = d.hp * (1 + (G.level - 1) * 0.08) * G.diff.hp;
+  const hp = d.hp * (1 + (lvlScale(G.level) - 1) * 0.08) * G.diff.hp;
   const a = {
     type, d, x, y, vx: 0, vy: 0, r: d.r, hp, max: hp, atkT: Math.random() * d.atk, aggro: !!aggro,
     ang: Math.random() * TAU, wanderT: 0, wx: x, wy: y, state: 0, stT: 0, chx: 0, chy: 0, flash: 0, emerge: 0.5, leg: Math.random() * 10, side: Math.random() < 0.5 ? 1 : -1,
@@ -672,7 +676,7 @@ function updateAliens(dt) {
     if (a.calling > 0) { // calling for help: stands still in an orange spore plume
       a.calling -= dt; spd = 0;
       if (Math.random() < dt * 20) { const q = part(a.x + rand(-8, 8), a.y + rand(-8, 8), rand(-15, 15), -rand(30, 60), rand(1, 1.6), rand(6, 10), 'rgba(255,140,40,.45)', 0.96, 14); q.kind = 3; }
-      if (a.calling <= 0) { startBreach(a.x, a.y, Math.round((10 + G.level * 1.5) * hiveFactor() * G.diff.group)); }
+      if (a.calling <= 0) { startBreach(a.x, a.y, Math.round((10 + lvlScale(G.level) * 1.5) * hiveFactor() * G.diff.group)); }
     } else if (!a.aggro) { // wander
       a.wanderT -= dt;
       if (a.patrol) { a.wx = a.patrol.wx + a.offX; a.wy = a.patrol.wy + a.offY; a.wanderT = 1; }
@@ -818,7 +822,7 @@ function updateAliens(dt) {
 /* the bug a non-bug bullet at (x, y) hits, or null. Piercing bullets damage every bug they touch once and keep going (returns null). */
 function bulletAlienAt(b, x, y) {
   const A = G.aliens;
-  queryAliens(x, y, 30);
+  queryAliens(x, y, 3 + ALIEN_REACH); // hit test is d < a.r + 3; the reach keeps a titan's edge in the query
   for (let n = 0; n < nearN; n++) {
     const a = A[NEAR[n]];
     if (a.hp > 0 && a.emerge <= 0 && d2(x, y, a.x, a.y) < (a.r + 3) * (a.r + 3)) {
@@ -922,7 +926,7 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
   decal(x, y, r * 0.9, '', 4); // scorch crater stamp
   { const pl = G.player, pd = Math.hypot(pl.x - x, pl.y - y); G.shake = Math.max(G.shake, r / 9 * clamp(1.2 - pd / 800, 0.15, 1.2)); } // shake by distance
   AU.play(!quiet && r > 75 ? 'bigboom' : 'boom', 0, x, y);
-  queryAliens(x, y, r + 30);
+  queryAliens(x, y, r + ALIEN_REACH);
   const A = G.aliens;
   for (let n = 0; n < nearN; n++) {
     const a = A[NEAR[n]];

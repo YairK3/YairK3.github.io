@@ -27,12 +27,12 @@ function startMission(level) {
   G.kills = 0; G.deaths = 0; G.ffDeaths = 0; G.lastHit = G.lastCause = G.failWhy = null; G.medal = ''; G.breachName = null; G.stop = 0; G.lives = G.maxLives = G.diff.lives + (hasBooster('budget') ? 2 : 0); G.time = 0;
   G.clock = 0; G.departed = false; G.warned = 0; G.reinfT = 0; G.ord = 0; ensureOrder(); // mission timer: the destroyer leaves orbit at MISSION_LIMIT
   G.hz = w.hazard ? { k: w.hazard, t: w.hazard === 'meteor' ? 20 : rand(45, 70), on: 0, quake: 0 } : null;
-  G.phase = 'obj'; G.waveT = Math.max(28, 55 - level * 3) * G.diff.wave; G.extractT = -1; G.shuttle = null; G.overT = -1; G.result = null;
+  G.phase = 'obj'; G.waveT = Math.max(28, 55 - lvlScale(level) * 3) * G.diff.wave; G.extractT = -1; G.shuttle = null; G.overT = -1; G.result = null;
   G.cd = {}; CM.open = false; CM.ready = null; CM.input = ''; G.tut = null;
-  G.maxAliens = Math.round((50 + level * 7) * G.diff.cap);
+  G.maxAliens = Math.round((50 + lvlScale(level) * 7) * G.diff.cap);
   G.msgs = []; G.msgDirty = true;
   // patrols: groups of 4-8 walking between points; when they spot you, one calls for help
-  const npat = Math.max(2, Math.round((4 + level) * G.diff.group));
+  const npat = Math.max(2, Math.round((4 + lvlScale(level)) * G.diff.group));
   for (let g = 0; g < npat; g++) {
     for (let tries = 0; tries < 30; tries++) {
       const x = rand(300, w.W - 300), y = rand(300, w.H - 300);
@@ -48,12 +48,12 @@ function startMission(level) {
     }
   }
   // idle groups scattered around the planet (not near the landing zone)
-  const groups = Math.round((6 + level) * G.diff.group);
+  const groups = Math.round((6 + lvlScale(level)) * G.diff.group);
   for (let g = 0; g < groups; g++) {
     for (let tries = 0; tries < 30; tries++) {
       const x = rand(200, w.W - 200), y = rand(200, w.H - 200);
       if (d2(x, y, w.start.x, w.start.y) < 900 * 900 || !freeSpot(x, y, 30)) continue;
-      const n = 2 + ((Math.random() * (2 + level * 0.5)) | 0);
+      const n = 2 + ((Math.random() * (2 + lvlScale(level) * 0.5)) | 0);
       for (let i = 0; i < n; i++) {
         const a = spawnAlien(alienType(), x + rand(-50, 50), y + rand(-50, 50), false);
         if (a) { a.emerge = 0; pushOut(a, a.r); }
@@ -62,7 +62,7 @@ function startMission(level) {
     }
   }
   // nest guards
-  for (const n of w.nests) for (let i = 0; i < Math.max(1, Math.round((2 + level) * G.diff.group)); i++) {
+  for (const n of w.nests) for (let i = 0; i < Math.max(1, Math.round((2 + lvlScale(level)) * G.diff.group)); i++) {
     const a = spawnAlien(i === 0 && level > 1 ? 'spitter' : 'skitter', n.x + rand(-90, 90), n.y + rand(-90, 90), false);
     if (a) { a.emerge = 0; pushOut(a, a.r); }
   }
@@ -121,14 +121,14 @@ function updateMission(dt) {
     if (!t.active) {
       t.active = true;
       msg('Uplink ' + t.label + ': uploading…', '#4fc3ff');
-      spawnGroup(t.x, t.y, (3 + G.level * 1.5) * hiveFactor(), 500, 700, true);
+      spawnGroup(t.x, t.y, (3 + lvlScale(G.level) * 1.5) * hiveFactor(), 500, 700, true);
       AU.play('alarm');
     }
     const before = t.progress;
     t.progress = Math.min(1, t.progress + dt / 16);
     if (((before * 20) | 0) !== ((t.progress * 20) | 0)) AU.play('upload');
     t.spawnT -= dt;
-    if (t.spawnT <= 0) { t.spawnT = Math.max(5, 9 - G.level * 0.4) * G.diff.wave / hiveFactor(); spawnGroup(t.x, t.y, (2 + G.level * 0.7) * hiveFactor(), 480, 680, true); }
+    if (t.spawnT <= 0) { t.spawnT = Math.max(5, 9 - lvlScale(G.level) * 0.4) * G.diff.wave / hiveFactor(); spawnGroup(t.x, t.y, (2 + lvlScale(G.level) * 0.7) * hiveFactor(), 480, 680, true); }
     if (t.progress >= 1) {
       t.done = true;
       const left = w.terminals.length - doneCount();
@@ -146,9 +146,9 @@ function updateMission(dt) {
     if (dd > 900 * 900) continue;
     n.spawnT -= dt;
     if (n.spawnT <= 0) {
-      n.spawnT = Math.max(2.5, 6 - G.level * 0.4) * rand(0.8, 1.2) * G.diff.nest;
+      n.spawnT = Math.max(2.5, 6 - lvlScale(G.level) * 0.4) * rand(0.8, 1.2) * G.diff.nest;
       const live = n.holes.filter(h => !h.dead), h = live[(Math.random() * live.length) | 0]; // bugs crawl out of a random living hole
-      const al = h && spawnAlien(Math.random() < 0.15 + G.level * 0.03 ? 'spitter' : 'skitter', h.x + rand(-4, 4), h.y + rand(-4, 4), dd < 650 * 650);
+      const al = h && spawnAlien(Math.random() < 0.15 + lvlScale(G.level) * 0.03 ? 'spitter' : 'skitter', h.x + rand(-4, 4), h.y + rand(-4, 4), dd < 650 * 650);
       if (al) { al.emerge = 0.5; burst(al.x, al.y, 6, '#5a4028', 60, 0.4, 3); }
     }
   }
@@ -156,8 +156,8 @@ function updateMission(dt) {
   if (alive && !G.tut) {
     G.waveT -= dt;
     if (G.waveT <= 0) {
-      G.waveT = Math.max(30, 60 - G.level * 3) * rand(0.8, 1.2) * G.diff.wave / hiveFactor();
-      const size = (4 + G.level * 1.5 + doneCount()) * hiveFactor();
+      G.waveT = Math.max(30, 60 - lvlScale(G.level) * 3) * rand(0.8, 1.2) * G.diff.wave / hiveFactor();
+      const size = (4 + lvlScale(G.level) * 1.5 + doneCount()) * hiveFactor();
       for (let k = 0; k < 20; k++) { const a = Math.random() * TAU, d = rand(560, 760), bx = p.x + Math.cos(a) * d, by = p.y + Math.sin(a) * d; if (freeSpot(bx, by, 40)) { startBreach(bx, by, Math.round(size)); break; } } // breach waves crack open the ground
     }
   }
@@ -165,7 +165,7 @@ function updateMission(dt) {
   if (G.extractT >= 0) {
     G.extractT -= dt;
     G.extractSpawnT -= dt;
-    if (G.extractSpawnT <= 0) { G.extractSpawnT = Math.max(4.5, 8 - G.level * 0.4) * G.diff.wave / hiveFactor(); spawnGroup(w.extract.x, w.extract.y, (2 + G.level * 0.8) * hiveFactor(), 520, 720, true); }
+    if (G.extractSpawnT <= 0) { G.extractSpawnT = Math.max(4.5, 8 - lvlScale(G.level) * 0.4) * G.diff.wave / hiveFactor(); spawnGroup(w.extract.x, w.extract.y, (2 + lvlScale(G.level) * 0.8) * hiveFactor(), 520, 720, true); }
     if (G.extractT <= 10 && !G.shuttle) { G.shuttle = { t: 0, state: 'approach', board: 0, ramp: 0, x: w.extract.x - 1500, y: w.extract.y - 500, h: 600 }; msg('Heron on approach', '#ffd23c'); AU.play('heron', 0, w.extract.x, w.extract.y); }
     if (G.extractT <= 0) { G.extractT = -1; G.shuttle.state = 'wait'; msg('Heron landed. Board the ramp!', '#ffd23c'); }
   }
@@ -256,7 +256,7 @@ function updateHazard(dt) {
     else if (h.t <= 0 && alive) {
       h.t = rand(45, 70); h.quake = 2.5;
       msg('Tremor!', '#c8a070'); AU.play('bigboom'); AU.muffle(0.8);
-      spawnGroup(p.x, p.y, (2 + G.level) * hiveFactor(), 420, 620, true); // the ground shakes bugs loose
+      spawnGroup(p.x, p.y, (2 + lvlScale(G.level)) * hiveFactor(), 420, 620, true); // the ground shakes bugs loose
     }
   }
 }
@@ -307,7 +307,8 @@ function endMission() {
   else SAVE.samples.c += G.salvage; // a failed mission still salvages half the common samples
   if (win) { // medals: gold = no deaths and quick for the map size; the best one per mission is kept
     const nests = (G.world.nests || []).length, gold = (8 + nests) * 60, silver = (12 + nests) * 60;
-    G.medal = G.deaths === 0 && G.time < gold ? 'gold' : G.deaths <= 2 && G.time < silver ? 'silver' : 'bronze';
+    const mt = G.clock || 0; // mission clock: leaves out the tutorial and the intro, which used to count against the medal
+    G.medal = G.deaths === 0 && mt < gold ? 'gold' : G.deaths <= 2 && mt < silver ? 'silver' : 'bronze';
     if (!SAVE.medals || typeof SAVE.medals !== 'object') SAVE.medals = {};
     const rank = { bronze: 1, silver: 2, gold: 3 }, old = SAVE.medals[G.level];
     G.medalNew = !old || rank[G.medal] > rank[old]; if (G.medalNew) SAVE.medals[G.level] = G.medal;
@@ -350,8 +351,12 @@ const TUT_STEPS = [
   { text: () => 'Dive: <kbd>C</kbd> while moving. Dodges bites and blasts', done: () => G.player.diveT > 0 },
   { text: () => 'Aim with the mouse, <b>click</b> to shoot the 3 frozen aliens', start: t => { t.targets = [tutTarget(210, -1), tutTarget(240, 0), tutTarget(210, 1)].filter(Boolean); },
     done: t => t.targets.every(a => a.hp <= 0) },
-  { text: () => 'Melee: <kbd>V</kbd> the alien next to you', start: t => { t.targets = [tutTarget(48, 0)].filter(Boolean); },
-    done: t => t.targets.every(a => a.hp <= 0) },
+  { text: () => 'Melee: <kbd>V</kbd> the alien next to you', start: t => { t.melee = 0; t.targets = [tutTarget(48, 0)].filter(Boolean); },
+    done: t => { // it has to be a melee kill: shooting it brings a new one
+      if (!t.targets.every(a => a.hp <= 0)) return false;
+      if (t.melee > 0) return true;
+      t.targets = [tutTarget(48, 0)].filter(Boolean); msg('Press V to melee it', '#ffd23c'); return !t.targets.length;
+    } },
   { text: () => 'Reload: <kbd>R</kbd>', done: t => G.player.reloadT > 0 || t.reloaded },
   { text: () => 'Grenade: <kbd>G</kbd>', done: t => G.player.nades < t.nades0 },
   { text: () => { const c = tutCallin(); return 'Stratagem: hold <kbd>Space</kbd>, type <span class="code">' + arrowsHtml(c.code) + '</span> (' + c.name + ')'; },
