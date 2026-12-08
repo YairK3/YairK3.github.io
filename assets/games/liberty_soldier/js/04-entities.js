@@ -926,7 +926,7 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
   if (r > 100) { G.flash = Math.max(G.flash || 0, 0.15); AU.muffle(0.6); }
   decal(x, y, r * 0.9, '', 4); // scorch crater stamp
   { const pl = G.player, pd = Math.hypot(pl.x - x, pl.y - y); G.shake = Math.max(G.shake, r / 9 * clamp(1.2 - pd / 800, 0.15, 1.2)); } // shake by distance
-  AU.play(!quiet && r > 75 ? 'bigboom' : 'boom', 0, x, y);
+  AU.play(G.boomSnd || (!quiet && r > 75 ? 'bigboom' : 'boom'), 0, x, y); // G.boomSnd: a caller's own blast sound (meteors)
   queryAliens(x, y, r + ALIEN_REACH);
   const A = G.aliens;
   for (let n = 0; n < nearN; n++) {

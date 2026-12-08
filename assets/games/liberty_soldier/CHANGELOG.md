@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-08
+- Sound: meteors no longer sound scratchy. A falling meteor now swells into a deep rumble instead of a hissing whistle, and it lands with a heavy, clean thud and falling rubble instead of the crunchy explosion.
 <<<<<<< HEAD
 - New objectives that fit the Chorus story: from mission 2 the main goal changes from planet to planet. Besides uploading data at 3 uplinks you may have to **wake a Warden relay** (carry 3 Warden cores to the old relay, you can't shoot while carrying one, then hold it while it wakes) or **kill the Cantor** (a huge armoured brute that leads the Chorus, roaming with a guard; follow its song on the map and hit its back). Two new optional goals: a **Tollmen brood farm** to destroy before its eggs hatch into a breach, and a **listening post** to plant near a nest without being hunted, after which Oath Actual shows every bug on the minimap. Varga and Oath Actual comment on each one.
 =======

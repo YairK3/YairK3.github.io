@@ -178,6 +178,7 @@ const AU = (() => {
     jump() { if (!has('thrust')) return false; smp('thrust', 1, 1.2, 0, rand(0, 3), 0.55); tone(60, 0.4, 'sawtooth', 0.1, 0.7); },
     jumpland() { if (!has('punchH')) return false; smp('punchH', 0.55, 0.75); hiss(0.25, 0.3, 600, 1, 0.3); },
     nuke() { if (!has('lowBoom', 'crunchBig')) return false; smp('lowBoom', 1, 0.6); smp('crunchBig', 1, 0.55); smp('lowThud', 0.8, 0.5, 0.6); tone(32, 3.5, 'sine', 0.7, 0.5, 0.02); hiss(4, 0.5, 700, 1, 0.08, 0.05); },
+    meteorhit() { if (!has('lowThud')) return false; smp('lowThud', 0.9, 0.75); tone(52, 0.9, 'sine', 0.6, 0.5); hiss(0.8, 0.45, 600, 0.7, 0.1); for (let i = 0; i < 4; i++) tone(rand(90, 160), 0.18, 'sine', 0.1, 0.5, 0.12 + i * 0.09); },
     heron() { if (!has('heronEng')) return false; smp('heronEng', 0.4, 0.9, 0, 0, 4); tone(90, 4, 'sawtooth', 0.03, 1.4, 0, null, 2); },
     dmr() { if (!has('metL')) return false; S.dmr(true); smp('metL', 0.12, 2.2, 0.2); },
     shot() { if (!has('metL')) return false; S.shot(); smp('metL', 0.05, 2.6, 0.02); },
@@ -300,6 +301,9 @@ const AU = (() => {
     supply() { hiss(0.12, 0.15, 3000, 1, 0.5, 0, 'bandpass'); click(1500, 0.08, 0.1); clank(500, 0.07, 0.15); S.pickup(); }, // zip, clack, then the chime
     nuke() { hiss(0.1, 0.8, 2000, 1, 0.3, 0, 'lowpass', grit(5)); hiss(4.5, 1, 900, 1, 0.06, 0.02); tone(36, 3.5, 'sine', 0.8, 0.5, 0.02); tone(28, 4, 'sine', 0.6, 0.7, 0.4); // a long, rolling blast
       pops(18, 3, 700, 0.08, 0.5); hiss(3, 0.3, 200, 1, 0.5, 1, 'lowpass', null, 0.6); },
+    /* meteors: a smooth, swelling rumble as the rock falls (no hiss, no vibrato), then a deep clean thud */
+    meteorfall() { const o = tone(70, 1.3, 'sine', 0.22, 0.6, 0, null, 1.0); hiss(1.3, 0.3, 160, 0.7, 3.5, 0, 'lowpass', null, 1.05); tone(140, 1.2, 'triangle', 0.04, 0.55, 0.1, null, 0.9); },
+    meteorhit() { tone(58, 0.9, 'sine', 0.75, 0.45); tone(36, 1.1, 'sine', 0.55, 0.7, 0.02); hiss(0.9, 0.6, 700, 0.7, 0.1); hiss(0.2, 0.25, 1400, 0.7, 0.3); for (let i = 0; i < 4; i++) tone(rand(90, 160), 0.18, 'sine', 0.12, 0.5, 0.12 + i * 0.09); }, // thump, earth crunch, falling rubble
     siren() { for (let i = 0; i < 2; i++) tone(330, 0.9, 'sawtooth', 0.12, 2.2, i * 0.95, null, 0.3); },
     heron() { tone(90, 4, 'sawtooth', 0.05, 1.4, 0, null, 2); hiss(4, 0.25, 1200, 1.5, 1.8, 0, 'bandpass', null, 2); const o = tone(46, 4, 'square', 0.04, 1, 0, null, 2); }, // dropship turbines spooling in
   };
