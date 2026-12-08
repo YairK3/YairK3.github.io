@@ -95,7 +95,7 @@ function usePack() {
     const l = Math.hypot(mx, my), a = l > 0 ? Math.atan2(my, mx) : p.ang;
     p.jumpT = p.jumpMax = 0.55; p.jvx = Math.cos(a) * k.def.dist / 0.55; p.jvy = Math.sin(a) * k.def.dist / 0.55; k.cd = k.def.cd; p.diveT = 0; p.proneT = 0; // a reload in progress keeps going
     for (let i = 0; i < 10; i++) { const q = part(p.x, p.y, rand(-80, 80), rand(-80, 80), 0.8, 9, 'rgba(160,150,140,.4)', 0.92, 16); q.kind = 3; }
-    AU.play('rocket'); addLight(p.x, p.y, 200, '255,170,90', 0.2, 1);
+    AU.play('jump'); addLight(p.x, p.y, 200, '255,170,90', 0.2, 1);
   } else if (k.id === 'supplypack') {
     if (k.charges <= 0) { msg('Supply pack empty', '#ff9a3a'); AU.play('err'); return; }
     const need = p.weapons.some(w => w && w.mags < w.def.maxMags) || p.nades < maxNades() || p.stims < maxStims();
@@ -103,7 +103,7 @@ function usePack() {
     k.charges--;
     for (const w of p.weapons) if (w) w.mags = Math.min(w.def.maxMags, w.mags + Math.ceil(w.def.maxMags / 2));
     p.nades = Math.min(maxNades(), p.nades + 1); p.stims = Math.min(maxStims(), p.stims + 1);
-    msg('Supply pack: resupplied (' + k.charges + ' left)', '#7dff8a'); AU.play('pickup');
+    msg('Supply pack: resupplied (' + k.charges + ' left)', '#7dff8a'); AU.play('supply');
   }
 }
 function makeWeapon(id) { const d = WEAPONS[id]; return { id, def: d, ammo: d.mag, mags: d.mags }; }
@@ -120,7 +120,7 @@ function screenToWorld(sx, sy) { return { x: (sx - VW / 2) / SCALE + G.cam.x, y:
 function startReload() {
   const p = G.player, w = curWeapon();
   if (p.reloadT > 0 || p.dead || w.ammo >= w.def.mag || w.mags <= 0) return;
-  p.reloadT = p.reloadMax = w.def.reload * (p.cur === 1 && hasModule('engineering', 3) ? 0.75 : 1); AU.play('reload'); if (w.def.mag > 1) bark('reload'); // single-shot weapons reload every shot: no bark spam
+  p.reloadT = p.reloadMax = w.def.reload * (p.cur === 1 && hasModule('engineering', 3) ? 0.75 : 1); AU.play('reload', w.id); if (w.def.mag > 1) bark('reload'); // single-shot weapons reload every shot: no bark spam
   if (w.def.mag > 1) { const md = decal(p.x + rand(-6, 6), p.y + rand(-6, 6), 3, '#25272b', 6); md.rot = p.ang + rand(-1, 1); } // the old magazine drops, with whatever was left in it
   if (G.tut) G.tut.reloaded = true;
 }
@@ -128,7 +128,7 @@ function swapWeapon(i) {
   const p = G.player;
   if (i == null) i = p.cur ? 0 : 1;
   if (!p.weapons[i] || i === p.cur) return;
-  p.cur = i; p.reloadT = 0; p.fireT = 0.25; AU.play('reload');
+  p.cur = i; p.reloadT = 0; p.fireT = 0.25; AU.play('equip');
 }
 function throwGrenade() {
   const p = G.player;
@@ -137,7 +137,7 @@ function throwGrenade() {
   const m = aimPoint(320);
   const dx = m.x - p.x, dy = m.y - p.y, d = Math.hypot(dx, dy) || 1;
   G.nades.push({ x: p.x, y: p.y, sx: p.x, sy: p.y, tx: m.x, ty: m.y, t: 0, flight: 0.25 + d / 700, fuse: 1.6 });
-  AU.play('throw');
+  AU.play('nade');
 }
 function useStim() {
   const p = G.player;
@@ -206,8 +206,8 @@ function hurtPlayer(dmg, quiet, sx, sy) {
   const k = p.pack;
   if (k && k.id === 'shieldpack' && k.sh > 0) { // the shield bubble soaks damage first
     const ab = Math.min(k.sh, dmg); k.sh -= ab; dmg -= ab; k.shT = k.def.delay; k.hitT = 0.15;
-    if (k.sh <= 0) { msg('Shield down!', '#4fc3ff'); AU.play('zap'); }
-    if (dmg <= 0) { if (!quiet) AU.play('ping'); return; }
+    if (k.sh <= 0) { msg('Shield down!', '#4fc3ff'); AU.play('shieldbreak'); }
+    if (dmg <= 0) { if (!quiet) AU.play('shieldhit'); return; }
   }
   const hpBefore = p.hp;
   p.hp -= dmg; p.calmT = 0; G.lastHit = G.hitBy || 'the bugs';
@@ -321,7 +321,7 @@ function updatePlayer(dt) {
   if (p.jumpT > 0) { // jump pack: flies over bugs and rocks, lands where it can
     p.jumpT -= dt; p.x += p.jvx * dt; p.y += p.jvy * dt; p.vx = p.jvx * 0.2; p.vy = p.jvy * 0.2;
     if (Math.random() < dt * 40) part(p.x - p.jvx * 0.02, p.y - p.jvy * 0.02 + 6, rand(-30, 30), rand(10, 60), 0.3, rand(3, 5), Math.random() < 0.5 ? '#ffb04a' : '#ffe08a', 0.9);
-    if (p.jumpT <= 0) { pushOut(p, p.r, 380); for (let i = 0; i < 8; i++) { const q = part(p.x, p.y, rand(-90, 90), rand(-90, 90), 0.9, 8, 'rgba(150,130,110,.4)', 0.92, 14); q.kind = 3; } AU.play('podland'); jumpStomp(p); }
+    if (p.jumpT <= 0) { pushOut(p, p.r, 380); for (let i = 0; i < 8; i++) { const q = part(p.x, p.y, rand(-90, 90), rand(-90, 90), 0.9, 8, 'rgba(150,130,110,.4)', 0.92, 14); q.kind = 3; } AU.play('jumpland'); jumpStomp(p); }
     return;
   }
 
@@ -384,7 +384,7 @@ function updatePlayer(dt) {
         G.shake = Math.max(G.shake, d.backblast || d.pierce ? 5 : d.flame ? 0.5 : 1.5);
         G.kick.x -= Math.cos(p.ang) * (d.recoil || 0); G.kick.y -= Math.sin(p.ang) * (d.recoil || 0); G.bloom = Math.min(14, G.bloom + (d.recoil || 0) * 0.9); p.heat = (p.heat || 0) + 1; // recoil
         const kick = d.backblast || d.pierce ? 120 : d.flame ? 1 : 8; p.vx -= Math.cos(p.ang) * kick; p.vy -= Math.sin(p.ang) * kick;
-        AU.play(d.sound);
+        if (d.flame) AU.loop('flame'); else AU.play(d.sound);
         G.noise = Math.max(G.noise || 0, (d.flame ? 220 : d.blast || d.backblast ? 520 : d.pierce ? 480 : d.oneHand ? 300 : 380) * (hasModule('scramblers', 3) ? 0.7 : 1)); // bugs hear gunfire
         if (w.ammo === 0 && w.mags > 0) startReload();
       } else if (w.mags > 0) startReload();
@@ -442,7 +442,7 @@ function updatePack(p, dt) {
     const a = Math.atan2(k.target.y + k.target.vy * 0.15 - dy, k.target.x + k.target.vx * 0.15 - dx) + rand(-0.02, 0.02); // leads the target a little
     const b = fireBullet(dx, dy, a, 1000, k.def.dmg, 2, k.def.range / 1000 + 0.05, null, '#9fe8ff'); if (b) b.pen = 2;
     addLight(dx, dy, 90, '160,220,255', 0.05, 1);
-    if (k.ammo % 3 === 0) AU.play('shot');
+    AU.play('dog', 0, dx, dy);
     if (k.ammo <= 0) msg('Guard Dog out of ammo: resupply', '#ff9a3a');
   }
 }
@@ -462,7 +462,7 @@ function landImpact(x, y, friendly, propKind) {
   for (let i = 0; i < 14; i++) { const a = i / 14 * TAU, sp = rand(140, 200); const q = part(x + Math.cos(a) * 10, y + Math.sin(a) * 10, Math.cos(a) * sp, Math.sin(a) * sp, rand(1.4, 2.2), 10, 'rgba(150,130,110,.42)', 0.93, 26); q.kind = 3; }
   decal(x, y, 46, '', 4);
   addLight(x, y, 260, '255,200,140', 0.25, 1);
-  AU.play('podland');
+  AU.play('podland', 0, x, y); if (propKind === 'petal') AU.play('podopen', 0, x, y);
   if (propKind) addPodProp(x, y, propKind);
 }
 
@@ -586,7 +586,7 @@ const HEAVY_TURN = 1.1;
 function heavyTurn(a, dx, dy, dt, rate) { const d = angDiff(a.ang, Math.atan2(dy, dx)); a.ang += clamp(d, -rate * dt, rate * dt); }
 function bugHit(dmg, a) { const p = G.player; if (p.diveT > 0.2 || p.jumpT > 0) return; for (const sh of G.shields) if (d2(p.x, p.y, sh.x, sh.y) < sh.r * sh.r && d2(a.x, a.y, sh.x, sh.y) >= sh.r * sh.r) return; hurtPlayer(dmg, false, a.x, a.y); }
 /* bile spewer artillery: an arcing glob with a ground marker, splash damage and a lingering puddle */
-function lobBile(x, y, tx, ty) { G.lobs.push({ sx: x, sy: y, tx, ty, t: 0, flight: 1.1 }); AU.play('acid'); }
+function lobBile(x, y, tx, ty) { G.lobs.push({ sx: x, sy: y, tx, ty, t: 0, flight: 1.1 }); AU.play('acid', 0, x, y); }
 /* armour: pen below armour bounces off with sparks, equal pen does half damage, higher pen full. pen undefined = ignores armour (fire, lasers, crushing). */
 function damageAlien(a, dmg, kx, ky, quiet, pen) {
   if (a.hp <= 0) return;
@@ -604,7 +604,7 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
       a.aggro = true;
       const kl = Math.hypot(kx, ky) || 1, ra = Math.atan2(-ky, -kx) + rand(-1, 1);
       for (let i = 0; i < 4; i++) part(a.x - kx / kl * a.r * 0.8, a.y - ky / kl * a.r * 0.8, Math.cos(ra + rand(-0.4, 0.4)) * rand(150, 300), Math.sin(ra + rand(-0.4, 0.4)) * rand(150, 300), 0.25, 1.8, '#fff2b0', 0.85);
-      if (!quiet) AU.play('ping');
+      if (!quiet) AU.play('ping', 0, a.x, a.y);
       return 'bounce';
     }
     if (pen === arm) { dmg *= 0.5; kind = 'half'; }
@@ -615,16 +615,16 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
   if (!quiet) { const kl = Math.hypot(kx, ky) || 1; for (let i = 0; i < 2; i++) part(a.x, a.y, kx / kl * rand(80, 160) + rand(-30, 30), ky / kl * rand(80, 160) + rand(-30, 30), 0.35, 2.4, '#c8861a', 0.88); } // bile spray
   if (a.hp <= 0) {
     G.kills++; if (!a.tut) orderTick(a.type, 1);
-    if (a.type === 'titan') { G.booms.push({ x: a.x, y: a.y, r: 160, t: 0, max: 1 }); burst(a.x, a.y, 60, '#ffb21e', 260, 1.2, 5); G.shake = Math.max(G.shake, 18); AU.play('bigboom'); msg('Bile Titan down!', '#ffb21e'); }
+    if (a.type === 'titan') { G.booms.push({ x: a.x, y: a.y, r: 160, t: 0, max: 1 }); burst(a.x, a.y, 60, '#ffb21e', 260, 1.2, 5); G.shake = Math.max(G.shake, 18); AU.play('bigboom', 0, a.x, a.y); msg('Bile Titan down!', '#ffb21e'); }
     G.streak = G.t - (G.lastKillT || 0) < 3 ? (G.streak || 0) + 1 : 1; G.lastKillT = G.t;
     if (G.streak >= 5) { bark('kills'); G.streak = 0; }
     burst(a.x, a.y, a.type === 'brute' ? 26 : 12, a.d.color, 140, 0.6, 3.5);
     burst(a.x, a.y, 6, a.d.dark, 80, 0.8, 4);
     decal(a.x, a.y, a.r * 1.5, 'rgba(230,160,30,.45)', 1); // bile splat
     const cd = decal(a.x, a.y, a.r, '', 3); cd.type = a.type; cd.rot = a.ang; // corpse, stays 20 s
-    AU.play('die');
+    AU.play('die', 0, a.x, a.y);
     if (a.type === 'brute' || a.type === 'charger' || a.type === 'spewer' || a.type === 'titan') { G.stop = 0.06; G.shake = Math.max(G.shake, 8); } // a beat of hitstop on heavy kills
-  } else if (!quiet) AU.play(kind === 'crit' ? 'ping' : 'hit');
+  } else if (!quiet) AU.play(kind === 'crit' ? 'ping' : 'hit', 0, a.x, a.y);
   return kind;
 }
 function updateAliens(dt) {
@@ -694,7 +694,7 @@ function updateAliens(dt) {
         const lead = dist / 380;
         const ang = Math.atan2(p.y + p.vy * lead * 0.6 - a.y, p.x + p.vx * lead * 0.6 - a.x);
         fireBullet(a.x + Math.cos(ang) * a.r, a.y + Math.sin(ang) * a.r, ang, 380, a.d.dmg, 1, 1.6, null, '#c8ff3a');
-        AU.play('acid');
+        AU.play('acid', 0, a.x, a.y);
       }
       if (dist < a.r + p.r + 4 && a.atkT <= 0) { a.atkT = a.d.atk; bugHit(a.d.dmg * 0.6, a); }
     } else if (a.type === 'hunter') { // fast, leaps at you
@@ -720,7 +720,7 @@ function updateAliens(dt) {
       a.stT -= dt;
       if (a.state === 0) {
         wantX = dx / dist; wantY = dy / dist;
-        if (a.stT <= 0 && dist < 520 && pAlive) { a.state = 1; a.stT = 1.0; a.beamA = Math.atan2(dy, dx); AU.play('roar'); }
+        if (a.stT <= 0 && dist < 520 && pAlive) { a.state = 1; a.stT = 1.0; a.beamA = Math.atan2(dy, dx); AU.play('roar', 0, a.x, a.y); }
         if (dist < a.r + p.r + 6 && a.atkT <= 0) { a.atkT = a.d.atk; bugHit(a.d.dmg, a); p.vx += dx / dist * 500; p.vy += dy / dist * 500; }
       } else {
         spd = 0;
@@ -743,7 +743,7 @@ function updateAliens(dt) {
       if (a.state === 0) {
         heavyTurn(a, dx, dy, dt, HEAVY_TURN); wantX = Math.cos(a.ang); wantY = Math.sin(a.ang);
         const facing = Math.abs(angDiff(a.ang, Math.atan2(dy, dx))) < 0.5;
-        if (dist < 420 && a.stT <= 0 && pAlive && facing) { a.state = 1; a.stT = 0.7; AU.play('roar'); }
+        if (dist < 420 && a.stT <= 0 && pAlive && facing) { a.state = 1; a.stT = 0.7; AU.play('roar', 0, a.x, a.y); }
         if (dist < a.r + p.r + 6 && a.atkT <= 0 && Math.abs(angDiff(a.ang, Math.atan2(dy, dx))) < 1.1) { a.atkT = a.d.atk; bugHit(a.d.dmg * 0.6, a); }
       } else if (a.state === 1) { // wind-up: aim tracks slowly
         spd = 0; heavyTurn(a, dx, dy, dt, HEAVY_TURN * 0.6); a.chx = Math.cos(a.ang); a.chy = Math.sin(a.ang);
@@ -759,7 +759,7 @@ function updateAliens(dt) {
       if (a.state === 0) {
         heavyTurn(a, dx, dy, dt, HEAVY_TURN * 1.3); wantX = Math.cos(a.ang); wantY = Math.sin(a.ang);
         const facing = Math.abs(angDiff(a.ang, Math.atan2(dy, dx))) < 0.5;
-        if (dist < 280 && a.stT <= 0 && pAlive && facing) { a.state = 1; a.stT = 0.6; AU.play('roar'); }
+        if (dist < 280 && a.stT <= 0 && pAlive && facing) { a.state = 1; a.stT = 0.6; AU.play('roar', 0, a.x, a.y); }
         if (dist < a.r + p.r + 6 && a.atkT <= 0 && Math.abs(angDiff(a.ang, Math.atan2(dy, dx))) < 1.1) { a.atkT = a.d.atk; bugHit(a.d.dmg, a); }
       } else if (a.state === 1) { // wind-up: aim tracks slowly
         heavyTurn(a, dx, dy, dt, HEAVY_TURN * 0.8); a.chx = Math.cos(a.ang); a.chy = Math.sin(a.ang);
@@ -793,7 +793,7 @@ function updateAliens(dt) {
     if (a.type === 'charger' && a.state === 2 && Math.hypot(a.x - bx, a.y - by) > 1.5) { // crashed into a rock
       a.state = 0; a.stT = 2.5; a.stun = 3.5; a.vx = a.vy = 0;
       for (let q = 0; q < 10; q++) { const pq = part(a.x + a.chx * a.r, a.y + a.chy * a.r, rand(-160, 160), rand(-160, 160), rand(0.8, 1.3), rand(1.8, 3), '#4a4440', 0.98); pq.kind = 1; pq.h = 2; pq.vh = rand(120, 260); }
-      AU.play('boom'); G.shake = Math.max(G.shake, 4);
+      AU.play('boom', 0, a.x, a.y); G.shake = Math.max(G.shake, 4);
     }
     for (let k = 0; k < G.shields.length; k++) { // shield domes keep aliens out
       const sh = G.shields[k], sx = a.x - sh.x, sy = a.y - sh.y, rr = sh.r + a.r, dd = sx * sx + sy * sy;
@@ -923,7 +923,7 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
   if (r > 100) { G.flash = Math.max(G.flash || 0, 0.15); AU.muffle(0.6); }
   decal(x, y, r * 0.9, '', 4); // scorch crater stamp
   { const pl = G.player, pd = Math.hypot(pl.x - x, pl.y - y); G.shake = Math.max(G.shake, r / 9 * clamp(1.2 - pd / 800, 0.15, 1.2)); } // shake by distance
-  if (!quiet) AU.play(r > 75 ? 'bigboom' : 'boom'); else AU.play('boom');
+  AU.play(!quiet && r > 75 ? 'bigboom' : 'boom', 0, x, y);
   queryAliens(x, y, r + 30);
   const A = G.aliens;
   for (let n = 0; n < nearN; n++) {
@@ -985,10 +985,10 @@ function updateEffects(dt) {
   for (let i = G.lobs.length - 1; i >= 0; i--) {
     const l = G.lobs[i]; l.t += dt;
     if (l.t < l.flight) continue;
-    if (shieldBlocks(l.tx, l.ty)) { burst(l.tx, l.ty, 12, '#9fe8ff', 120, 0.4, 3); AU.play('ping'); G.lobs.splice(i, 1); continue; } // splashes on the dome
+    if (shieldBlocks(l.tx, l.ty)) { burst(l.tx, l.ty, 12, '#9fe8ff', 120, 0.4, 3); AU.play('shieldhit', 0, l.tx, l.ty); G.lobs.splice(i, 1); continue; } // splashes on the dome
     if (!pl.dead && d2(pl.x, pl.y, l.tx, l.ty) < (60 + pl.r) ** 2) hurtPlayer(28, false, l.tx, l.ty);
     G.puddles.push({ x: l.tx, y: l.ty, r: 52, life: 4, max: 4 });
-    burst(l.tx, l.ty, 14, '#ffb21e', 140, 0.5, 3); decal(l.tx, l.ty, 40, 'rgba(230,150,20,.4)', 1); AU.play('acid');
+    burst(l.tx, l.ty, 14, '#ffb21e', 140, 0.5, 3); decal(l.tx, l.ty, 40, 'rgba(230,150,20,.4)', 1); AU.play('acid', 0, l.tx, l.ty);
     G.lobs.splice(i, 1);
   }
   for (let i = G.puddles.length - 1; i >= 0; i--) {

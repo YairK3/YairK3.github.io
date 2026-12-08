@@ -143,7 +143,7 @@ function throwBeacon() {
   } else G.cd[c.id] = callinCd(c);
   CM.ready = null; G.stratUsed++; bark('throw');
   if (c.bonus) { G.bonus[c.id]--; buildActive(); }
-  if (c.kind === 'nuke') { msg('NUKE INBOUND. Get clear!', '#ff5a3c'); AU.play('alarm'); }
+  if (c.kind === 'nuke') { msg('NUKE INBOUND. Get clear!', '#ff5a3c'); AU.play('siren'); }
   p.fireT = 0.3;
   AU.play('throw');
 }
@@ -170,7 +170,7 @@ function updateCallins(dt) {
       b.x = lerp(b.sx, b.tx, f); b.y = lerp(b.sy, b.ty, f); b.h = Math.sin(f * Math.PI) * 50;
       if (Math.random() < 0.7) part(b.x, b.y - b.h, 0, 0, 0.6, 2.6, 'rgba(200,200,200,.35)', 0.9, 6); // smoke trail
       if (f >= 1) {
-        b.landed = true; b.h = 0; AU.play('beacon');
+        b.landed = true; b.h = 0; AU.play('beaconland', 0, b.x, b.y);
         // a beacon that lands on a rock slides to the nearest free spot
         const big = G.aliens.find(a => a.hp > 0 && (a.type === 'brute' || a.type === 'charger' || a.type === 'titan' || a.type === 'spewer') && d2(a.x, a.y, b.x, b.y) < (a.r + 12) ** 2);
         if (big && b.c.kind !== 'nuke' && b.c.kind !== 'barrage') { b.stick = big; msg('Beacon stuck to a ' + big.d.name.toLowerCase() + '!', '#ff9a6a'); } // sticky beacon
@@ -181,15 +181,15 @@ function updateCallins(dt) {
     if (b.stick && b.stick.hp > 0) { b.x = b.stick.x; b.y = b.stick.y; }
     b.timer -= dt;
     b.beepT = (b.beepT || 0) - dt;
-    if (b.beepT <= 0) { AU.play('beacon'); b.beepT = b.timer < 1 ? 0.18 : 0.66; } // 1.5 Hz, faster in the last second
-    if (b.c.kind === 'precision' && !b.whistled && b.timer <= 0.8) { b.whistled = true; AU.play('whistle'); }
+    if (b.beepT <= 0) { AU.play('beacon', 0, b.x, b.y); b.beepT = b.timer < 1 ? 0.18 : 0.66; } // 1.5 Hz, faster in the last second
+    if (b.c.kind === 'precision' && !b.whistled && b.timer <= 0.8) { b.whistled = true; AU.play('whistle', 0, b.x, b.y); }
     if (b.timer <= 0) { triggerCallin(b); G.beacons.splice(i, 1); }
   }
   // scheduled strikes
   for (let i = G.strikes.length - 1; i >= 0; i--) {
     const s = G.strikes[i];
     s.t -= dt;
-    if (s.warn && !s.whistled && s.t <= 0.8) { s.whistled = true; AU.play('whistle'); }
+    if (s.warn && !s.whistled && s.t <= 0.8) { s.whistled = true; AU.play('whistle', 0, s.x, s.y); }
     if (s.t <= 0) {
       G.blastSrc = s.meteor ? 'a meteor' : s.sentry ? 'your mortar sentry' : 'your own stratagem'; explode(s.x, s.y, s.r, s.dmg, true, false, s.ffMul); G.blastSrc = null;
       if (s.fire) G.fires.push({ x: s.x, y: s.y, r: s.fire, life: 8, max: 8 });
@@ -237,28 +237,28 @@ function triggerCallinRaw(b) {
   if (c.kind === 'strafe') {
     const a = crossLine(b, 10, 440, (px, py, i) => G.strikes.push({ x: px + rand(-12, 12), y: py + rand(-12, 12), r: 52, dmg: 150, t: jetT(-220 + 440 * i / 9), warn: false }));
     G.jets.push({ x, y, ang: a, t: 0, max: 0.9 });
-    AU.play('jet', Math.cos(a) >= 0 ? 1 : -1);
+    AU.play('jet', Math.cos(a) >= 0 ? 1 : -1, x, y); AU.play('strafe', 0, x, y);
   } else if (c.kind === 'precision') {
     G.strikes.push({ x, y, r: 75, dmg: 1100, t: 0.05, warn: false });
-    G.beams.push({ x, y, t: 0, max: 0.35, w: 22 });
+    G.beams.push({ x, y, t: 0, max: 0.35, w: 22 }); AU.play('precision', 0, x, y);
   } else if (c.kind === 'cluster') {
     for (let i = 0; i < 22; i++) {
       const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * 150;
       const ja = b.ang + Math.PI / 2; G.strikes.push({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, r: 50, dmg: 130, t: jetT(Math.cos(a - ja) * r) + Math.random() * 0.12, warn: false });
     }
     G.jets.push({ x, y, ang: b.ang + Math.PI / 2, t: 0, max: 0.9 });
-    AU.play('jet', Math.cos(b.ang + Math.PI / 2) >= 0 ? 1 : -1);
+    AU.play('jet', Math.cos(b.ang + Math.PI / 2) >= 0 ? 1 : -1, x, y); AU.play('cluster', 0, x, y);
   } else if (c.kind === 'napalm') {
     const a = crossLine(b, 7, 320, (px, py, i) => G.strikes.push({ x: px, y: py, r: 45, dmg: 70, t: jetT(-160 + 320 * i / 6), warn: false, fire: 50 }));
     G.jets.push({ x, y, ang: a, t: 0, max: 0.9 });
-    AU.play('jet', Math.cos(a) >= 0 ? 1 : -1);
+    AU.play('jet', Math.cos(a) >= 0 ? 1 : -1, x, y); AU.play('napalm', 0, x, y);
   } else if (c.kind === 'gas') { // a toxic cloud: damage over time (ignores armour) and slows bugs
-    G.gas.push({ x, y, r: 130 * tgtMul(), life: 10, max: 10 }); AU.play('acid'); AU.play('boom');
+    G.gas.push({ x, y, r: 130 * tgtMul(), life: 10, max: 10 }); AU.play('gas', 0, x, y);
     for (let i = 0; i < 20; i++) { const a = Math.random() * TAU, sp = rand(40, 140); const q = part(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rand(1, 2), rand(20, 36), 'rgba(150,230,90,.35)', 0.95, 40); q.kind = 3; }
   } else if (c.kind === 'heavy') {
     G.strikes.push({ x, y, r: 150, dmg: 1500, t: jetT(0) + 0.06, warn: true, stunR: 270 });
     G.jets.push({ x, y, ang: b.ang + Math.PI / 2, t: 0, max: 0.9 });
-    AU.play('jet', Math.cos(b.ang + Math.PI / 2) >= 0 ? 1 : -1);
+    AU.play('jet', Math.cos(b.ang + Math.PI / 2) >= 0 ? 1 : -1, x, y); AU.play('heavy', 0, x, y);
   } else if (c.kind === 'napalm2') { // a 4x3 carpet of firebombs from two jets
     const ca = Math.cos(b.ang), sa = Math.sin(b.ang);
     for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
@@ -266,13 +266,13 @@ function triggerCallinRaw(b) {
       G.strikes.push({ x: x + ca * u - sa * v + rand(-15, 15), y: y + sa * u + ca * v + rand(-15, 15), r: 48, dmg: 90, t: jetT(v) + i * 0.02, warn: false, fire: 58 });
     }
     G.jets.push({ x: x - sa * 60, y: y + ca * 60, ang: b.ang + Math.PI / 2, t: 0, max: 0.9 }, { x: x + sa * 60, y: y - ca * 60, ang: b.ang + Math.PI / 2, t: 0.1, max: 1.0 });
-    AU.play('jet', 1);
+    AU.play('jet', 1, x, y); AU.play('napalm', 0, x, y);
   } else if (c.kind === 'nuke') {
     explode(x, y, 330, 4000, true);
     G.booms.push({ x, y, r: 600, t: 0, max: 1.4 }, { x, y, r: 380, t: 0, max: 1.0, color: '255,250,230' });
     for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, d = 120 + Math.random() * 190; G.fires.push({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, r: 60, life: 10, max: 10 }); }
     for (let i = 0; i < 30; i++) { const a = Math.random() * TAU, sp = rand(40, 160); part(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rand(2, 4), rand(40, 80), 'rgba(55,48,44,.5)', 0.97, 60); }
-    addLight(x, y, 2200, '255,210,160', 1.2, 1.5); AU.muffle(1.5);
+    addLight(x, y, 2200, '255,210,160', 1.2, 1.5); AU.play('nuke', 0, x, y); AU.muffle(1.5);
     G.flash = 0.9; G.shake = 32;
   } else if (c.kind === 'barrage') {
     for (let i = 0; i < 14; i++) {
@@ -280,16 +280,16 @@ function triggerCallinRaw(b) {
       G.strikes.push({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, r: 85, dmg: 320, t: 0.35 + i * 0.42 + Math.random() * 0.15, warn: true }); // about 6 s, easy to walk out of
     }
     msg('Barrage incoming!', '#ff8a6a');
-    AU.play('alarm');
+    AU.play('barrage', 0, x, y);
   } else if (c.kind === 'laser') {
     G.lasers.push({ x, y, life: 8, target: null, retarget: 0 });
-    AU.play('rail');
+    AU.play('laserup', 0, x, y);
   } else if (c.kind === 'stun') {
     const R = 180 * tgtMul();
     stunArea(x, y, R, 6, 3.5, 1.5);
     G.booms.push({ x, y, r: R, t: 0, max: 0.6, color: '120,200,255', stun: 1 });
     for (let i = 0; i < 40; i++) { const a = Math.random() * TAU, r = Math.random() * R; part(x + Math.cos(a) * r, y + Math.sin(a) * r, 0, 0, rand(0.3, 0.8), 3, '#9fe8ff', 0.9); }
-    AU.play('rail');
+    AU.play('stun', 0, x, y);
   } else if (c.kind === 'mines') {
     for (let i = 0, nm = hasModule('robotics') ? 20 : 14; i < nm; i++) {
       const a = Math.random() * TAU, r = 25 + Math.sqrt(Math.random()) * 125;
@@ -297,10 +297,10 @@ function triggerCallinRaw(b) {
       if (freeSpot(mx, my, 8)) G.mines.push({ x: mx, y: my, arm: 1.2 + Math.random() * 0.4, blink: Math.random() * 3 });
     }
     burst(x, y, 20, '#ccc', 160, 0.5, 3);
-    AU.play('podland');
+    AU.play('mines', 0, x, y);
   } else if (c.kind === 'pod') {
     G.pods.push({ kind: c.pod, x, y, fall: 1.0, landed: false, used: false, life: 0 });
-    AU.play('podfall');
+    AU.play('podfall', 0, x, y);
   }
 }
 
@@ -316,13 +316,13 @@ function updatePods(dt) {
         landImpact(pod.x, pod.y, true, pod.kind === 'supply' || WEAPONS[pod.kind] || PACKS[pod.kind] ? 'petal' : null);
         if (pod.kind === 'sentry' || pod.kind === 'mortar' || pod.kind === 'rsentry') {
           const base = TURRET_DEF[pod.kind], am = Math.round(base.ammo * (hasModule('robotics', 2) ? 1.5 : 1) * (hasModule('robotics', 3) ? 1.3 : 1)), lf = base.life * (hasModule('robotics') ? 1.5 : 1);
-          G.turrets.push({ type: pod.kind, x: pod.x, y: pod.y, ang: 0, ammo: am, maxAmmo: am, life: lf, maxLife: lf, fireT: 1, target: null, retarget: 0, losT: 0, ringT: 3, warned: false });
+          G.turrets.push({ type: pod.kind, x: pod.x, y: pod.y, ang: 0, ammo: am, maxAmmo: am, life: lf, maxLife: lf, fireT: 1, target: null, retarget: 0, losT: 0, ringT: 3, warned: false }); AU.play('deploy', 0, pod.x, pod.y);
           G.pods.splice(i, 1);
         } else if (pod.kind === 'shield') {
           const sl = 30 * (hasModule('robotics') ? 1.5 : 1);
           G.shields.push({ x: pod.x, y: pod.y, r: 115, life: sl, max: sl });
           G.pods.splice(i, 1);
-          AU.play('stim');
+          AU.play('shieldup', 0, pod.x, pod.y);
         } else if (WEAPONS[pod.kind]) {
           pod.weap = makeWeapon(pod.kind); pod.kind = 'weapon';
           if (hasModule('engineering')) pod.weap.mags = Math.min(pod.weap.def.maxMags + 1, pod.weap.mags + 1);
@@ -345,7 +345,7 @@ function updatePods(dt) {
       p.nades = maxNades(); p.stims = maxStims(); if (hasModule('logistics', 2) && !p.dead) p.hp = 100;
       if (p.pack) { p.pack.ammo = p.pack.maxAmmo; if (p.pack.def.charges) p.pack.charges = Math.max(p.pack.charges, p.pack.def.charges + (hasModule('engineering', 2) ? 1 : 0)); }
       msg('Resupplied', '#7dff8a');
-      AU.play('pickup');
+      AU.play('supply');
     } else if (pod.kind === 'weapon' && (!p.weapons[1] || p.weapons[1].ammo + p.weapons[1].mags === 0)) { // empty slot, or an empty gun: swap automatically
       pickUpWeapon(pod, i);
     } else if (pod.kind === 'pack' && !p.pack) {
@@ -453,7 +453,7 @@ function updateTurrets(dt) {
       msg((t.type === 'mortar' ? 'Mortar sentry' : t.type === 'rsentry' ? 'Rocket sentry' : 'Sentry') + (t.ammo <= 0 ? ' out of ammo' : ' offline'), '#9fb6c8');
       G.turrets.splice(i, 1); continue;
     }
-    if (!t.warned && (t.life < 5 || t.ammo <= Math.ceil(t.maxAmmo * 0.1))) { t.warned = true; AU.play('beep', 1); }
+    if (!t.warned && (t.life < 5 || t.ammo <= Math.ceil(t.maxAmmo * 0.1))) { t.warned = true; AU.play('beep', 1, t.x, t.y); }
     const mortar = t.type === 'mortar', D = TURRET_DEF[t.type], range = D.range;
     if (t.target && (t.target.hp <= 0 || d2(t.x, t.y, t.target.x, t.target.y) > (range + 20) ** 2)) t.target = null;
     if (t.target && !mortar && t.losT <= 0) { t.losT = 0.25; if (!lineOfSight(t.x, t.y, t.target.x, t.target.y)) t.target = null; }
@@ -476,20 +476,20 @@ function updateTurrets(dt) {
           G.strikes.push({ x: t.target.x + t.target.vx * lead * 0.5 + rand(-25, 25), y: t.target.y + t.target.vy * lead * 0.5 + rand(-25, 25), r: 70, dmg: 210, t: lead, warn: true, sentry: true, ffMul: 0.5 });
           part(t.x, t.y, 0, 0, 0.6, 14, 'rgba(200,200,200,.6)', 0.9, 20);
           addLight(t.x, t.y, 160, '255,190,120', 0.12, 1);
-          AU.play('mortar');
+          AU.play('mortar', 0, t.x, t.y);
         } else if (t.type === 'rsentry') {
           t.fireT = 1.6 * (hasModule('robotics', 3) ? 0.77 : 1);
           const tb = fireBullet(t.x + Math.cos(t.ang) * 24, t.y + Math.sin(t.ang) * 24, t.ang, 620, 0, 2, 1.2, { r: 64, dmg: 300 }, '#ff8a3a'); if (tb) { tb.pen = 4; tb.ff = 0.3; tb.src = 'your rocket sentry'; }
           part(t.x - Math.cos(t.ang) * 14, t.y - Math.sin(t.ang) * 14, -Math.cos(t.ang) * 120, -Math.sin(t.ang) * 120, 0.4, 10, 'rgba(200,200,200,.5)', 0.9, 16);
           addLight(t.x + Math.cos(t.ang) * 24, t.y + Math.sin(t.ang) * 24, 140, '255,170,90', 0.1, 1);
-          AU.play('rocket');
+          AU.play('rsentry', 0, t.x, t.y);
         } else {
           t.fireT = 0.085 * (hasModule('robotics', 3) ? 0.77 : 1);
           const a = t.ang + rand(-0.04, 0.04);
           const tb = fireBullet(t.x + Math.cos(t.ang) * 22, t.y + Math.sin(t.ang) * 22, a, 1000, 20, 2, 0.5, null, '#9fe8ff'); if (tb) tb.pen = 2;
           part(t.x + Math.cos(t.ang) * 24, t.y + Math.sin(t.ang) * 24, 0, 0, 0.05, 6, '#cff4ff', 0.8);
           addLight(t.x + Math.cos(t.ang) * 24, t.y + Math.sin(t.ang) * 24, 120, '200,240,255', 0.06, 0.9);
-          AU.play('turret');
+          AU.play('sentry', 0, t.x, t.y);
         }
       }
     } else t.ang += dt * 0.6;
@@ -504,6 +504,7 @@ function updateAreaEffects(dt) {
     const f = G.fires[i];
     f.life -= dt;
     if (f.life <= 0) { G.fires.splice(i, 1); continue; }
+    AU.loop('fire', clamp(f.r / 60, 0.5, 1.2) * Math.min(1, f.life / 2), f.x, f.y);
     if (f.life > 2 && Math.random() < dt * 30) part(f.x + rand(-f.r, f.r) * 0.7, f.y + rand(-f.r, f.r) * 0.7, rand(-10, 10), rand(-40, -10), rand(0.3, 0.6), rand(4, 8), Math.random() < 0.5 ? '#ff8a2a' : '#ffd25a', 0.92);
     if (Math.random() < dt * (SAVE.gfx === 'low' ? 1.5 : 3) && d2(f.x, f.y, G.cam.x, G.cam.y) < 1100 * 1100) { const q = part(f.x + rand(-f.r, f.r) * 0.5, f.y + rand(-f.r, f.r) * 0.5, G.wind.x * 2 + rand(-6, 6), -rand(20, 40), rand(3, 5), f.r * 0.3, 'rgba(38,32,28,.3)', 0.985, f.r * 0.35); q.kind = 3; } // smoke column
     queryAliens(f.x, f.y, f.r + 30);
@@ -513,6 +514,7 @@ function updateAreaEffects(dt) {
   for (let i = G.gas.length - 1; i >= 0; i--) {
     const g = G.gas[i]; g.life -= dt;
     if (g.life <= 0) { G.gas.splice(i, 1); continue; }
+    AU.loop('gas', Math.min(1, g.life / 2), g.x, g.y);
     if (!g.lit && (G.fires.some(f => d2(f.x, f.y, g.x, g.y) < (g.r * 0.8 + f.r) ** 2) || G.booms.some(b => b.t < 0.05 && b.r >= 60 && !b.stun && d2(b.x, b.y, g.x, g.y) < (g.r * 0.8) ** 2))) { g.lit = true; GAS_BOOMS.push(g); } // gas + fire = boom
     if (Math.random() < dt * 14) { const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * g.r; const q = part(g.x + Math.cos(a) * r, g.y + Math.sin(a) * r, rand(-15, 15), rand(-15, 15), rand(1.2, 2), rand(18, 30), 'rgba(150,230,90,.22)', 0.97, 30); q.kind = 3; }
     queryAliens(g.x, g.y, g.r + 30);
@@ -523,7 +525,7 @@ function updateAreaEffects(dt) {
     const g = GAS_BOOMS.pop(), k = G.gas.indexOf(g); if (k >= 0) G.gas.splice(k, 1);
     G.blastSrc = 'a gas explosion'; explode(g.x, g.y, g.r, 180, true); G.blastSrc = null;
     G.booms.push({ x: g.x, y: g.y, r: g.r * 1.4, t: 0.05, max: 0.8, color: '190,255,90' }); G.fires.push({ x: g.x, y: g.y, r: 70, life: 6, max: 6 });
-    msg('Gas ignited!', '#c8ff3a'); AU.play('bigboom'); addLight(g.x, g.y, 600, '210,255,120', 0.8, 1);
+    msg('Gas ignited!', '#c8ff3a'); AU.play('bigboom', 0, g.x, g.y); addLight(g.x, g.y, 600, '210,255,120', 0.8, 1);
   }
   for (let i = G.arcs.length - 1; i >= 0; i--) { G.arcs[i].t -= dt; if (G.arcs[i].t <= 0) G.arcs.splice(i, 1); }
   for (let i = G.beams.length - 1; i >= 0; i--) { const b = G.beams[i]; b.t += dt; if (b.t > b.max) G.beams.splice(i, 1); }
@@ -546,22 +548,23 @@ function updateAreaEffects(dt) {
     if (Math.random() < 0.7) { const a = Math.random() * TAU; part(L.x, L.y, Math.cos(a) * 140, Math.sin(a) * 140, 0.3, 3, Math.random() < 0.5 ? '#fff' : '#ff6a4a', 0.88); }
     if (Math.random() < dt * 8) decal(L.x + rand(-10, 10), L.y + rand(-10, 10), 22, 'rgba(20,10,5,.35)', 2);
     G.shake = Math.max(G.shake, 1.5);
-    AU.play('laser');
+    AU.loop('laser', Math.min(1, L.life), L.x, L.y);
   }
   for (let i = G.mines.length - 1; i >= 0; i--) {
     const m = G.mines[i];
     m.blink += dt;
-    if (m.arm > 0) { m.arm -= dt; continue; }
+    if (m.arm > 0) { m.arm -= dt; if (m.arm <= 0) AU.play('minearm', 0, m.x, m.y); continue; }
     let boom = false; // only bugs set mines off
     {
       queryAliens(m.x, m.y, 40);
       for (let n = 0; n < nearN; n++) { const a = A[NEAR[n]]; if (a.emerge <= 0 && d2(m.x, m.y, a.x, a.y) < (a.r + 9) ** 2) { boom = true; break; } }
     }
-    if (boom) { G.mines.splice(i, 1); G.blastSrc = 'a mine'; explode(m.x, m.y, hasModule('robotics', 2) ? 78 : 62, 280, true); G.blastSrc = null; }
+    if (boom) { AU.play('minetrip', 0, m.x, m.y); G.mines.splice(i, 1); G.blastSrc = 'a mine'; explode(m.x, m.y, hasModule('robotics', 2) ? 78 : 62, 280, true); G.blastSrc = null; }
   }
   for (let i = G.shields.length - 1; i >= 0; i--) {
     const s = G.shields[i]; s.life -= dt;
-    if (s.life <= 0) { G.shields.splice(i, 1); burst(s.x, s.y, 30, '#9fe8ff', 160, 0.6, 3); continue; }
+    if (s.life <= 0) { G.shields.splice(i, 1); burst(s.x, s.y, 30, '#9fe8ff', 160, 0.6, 3); AU.play('shielddown', 0, s.x, s.y); continue; }
+    AU.loop('shield', Math.min(1, s.life), s.x, s.y);
     if (pAlive && p.hp < 100 && d2(p.x, p.y, s.x, s.y) < s.r * s.r) { p.hp = Math.min(100, p.hp + 6 * dt); if (Math.random() < dt * 6) part(p.x + rand(-10, 10), p.y + rand(-6, 6), 0, -30, 0.6, 3, '#9dffb0', 0.95); } // regroup: the dome heals
   }
 }

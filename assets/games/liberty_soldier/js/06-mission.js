@@ -166,7 +166,7 @@ function updateMission(dt) {
     G.extractT -= dt;
     G.extractSpawnT -= dt;
     if (G.extractSpawnT <= 0) { G.extractSpawnT = Math.max(4.5, 8 - G.level * 0.4) * G.diff.wave / hiveFactor(); spawnGroup(w.extract.x, w.extract.y, (2 + G.level * 0.8) * hiveFactor(), 520, 720, true); }
-    if (G.extractT <= 10 && !G.shuttle) { G.shuttle = { t: 0, state: 'approach', board: 0, ramp: 0, x: w.extract.x - 1500, y: w.extract.y - 500, h: 600 }; msg('Heron on approach', '#ffd23c'); AU.play('jet'); }
+    if (G.extractT <= 10 && !G.shuttle) { G.shuttle = { t: 0, state: 'approach', board: 0, ramp: 0, x: w.extract.x - 1500, y: w.extract.y - 500, h: 600 }; msg('Heron on approach', '#ffd23c'); AU.play('heron', 0, w.extract.x, w.extract.y); }
     if (G.extractT <= 0) { G.extractT = -1; G.shuttle.state = 'wait'; msg('Heron landed. Board the ramp!', '#ffd23c'); }
   }
   if (G.shuttle) updateHeron(dt);
