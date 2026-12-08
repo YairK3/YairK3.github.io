@@ -69,7 +69,7 @@ function drawMinimap() {
   mctx.strokeStyle = 'rgba(255,255,255,.22)'; mctx.lineWidth = 1;
   mctx.strokeRect((G.cam.x - VW / 2 / SCALE) * k, (G.cam.y - VH / 2 / SCALE) * k, VW / SCALE * k, VH / SCALE * k);
   for (const a of G.aliens) {
-    if (!(a.aggro || d2(a.x, a.y, p.x, p.y) < 700 * 700)) continue;
+    if (!(G.intel || a.aggro || d2(a.x, a.y, p.x, p.y) < 700 * 700)) continue;
     const big = a.type === 'brute' || a.type === 'charger' || a.type === 'titan' || a.type === 'spewer';
     mctx.fillStyle = a.aggro ? 'rgba(255,70,50,.95)' : 'rgba(255,150,120,.55)';
     const r = big ? 2 : 1.2; mctx.fillRect(a.x * k - r, a.y * k - r, r * 2, r * 2);
@@ -88,6 +88,7 @@ function drawMinimap() {
   }
   if (w.tower && !w.tower.dead) { mctx.fillStyle = '#ff6a3a'; mctx.beginPath(); mctx.moveTo(w.tower.x * k, w.tower.y * k - 5); mctx.lineTo(w.tower.x * k + 4, w.tower.y * k + 3); mctx.lineTo(w.tower.x * k - 4, w.tower.y * k + 3); mctx.closePath(); mctx.fill(); }
   if (w.blackbox && !w.blackbox.delivered && !w.blackbox.carried) { mctx.fillStyle = '#ffd23c'; mctx.fillRect(w.blackbox.x * k - 2.5, w.blackbox.y * k - 2.5, 5, 5); }
+  objMini(mctx, k, pulse);
   for (const sd of G.sampleDrops) { mctx.fillStyle = '#7dff8a'; miniDiamond(mctx, sd.x * k, sd.y * k, 3); mctx.fill(); }
   for (const t of G.turrets) { mctx.fillStyle = '#7dff6a'; mctx.fillRect(t.x * k - 2, t.y * k - 2, 4, 4); }
   for (const s of G.shields) { mctx.strokeStyle = 'rgba(160,230,255,.8)'; mctx.lineWidth = 1; mctx.beginPath(); mctx.arc(s.x * k, s.y * k, Math.max(2.5, s.r * k), 0, TAU); mctx.stroke(); }
@@ -159,6 +160,7 @@ function draw(dt) {
   drawBile(vis);
   drawBreaches();
   drawSamples(w, vis);
+  drawObjectives(vis);
   if (w.tower && vis(w.tower.x, w.tower.y, 100)) drawTower(w.tower);
 
   // landed pods stay planted
@@ -496,7 +498,7 @@ function drawPlayer(p) {
   ctx.fillStyle = '#0b0d10'; ctx.fillRect(4.2, -4.6, 2.4, 9.2); ctx.fillRect(5.5, -1.1, 3.4, 2.2);
   ctx.fillStyle = '#6ff0ff'; ctx.fillRect(5, -3.6, 0.9, 7.2);
   { const gt = (G.t * 0.45 + p.walk * 0.05) % 1.6; if (gt < 0.5) { ctx.fillStyle = 'rgba(255,255,255,' + Math.sin(gt / 0.5 * Math.PI) * 0.95 + ')'; ctx.fillRect(4.6, -4 + gt / 0.5 * 7, 1.6, 1.2); } } // visor glint
-  if (G.world.blackbox && G.world.blackbox.carried) { ctx.fillStyle = '#16181b'; ctx.fillRect(-20, -7, 12, 14); ctx.fillStyle = '#f2c230'; ctx.fillRect(-20, -1, 12, 2); } // carrying the black box
+  { const cr = carrying(); if (cr === G.world.blackbox) { ctx.fillStyle = '#16181b'; ctx.fillRect(-20, -7, 12, 14); ctx.fillStyle = '#f2c230'; ctx.fillRect(-20, -1, 12, 2); } else if (cr) drawCell(-14, 0, 0.8); } // carrying the black box or a power cell
   if (CM.ready) { // holding the beacon
     ctx.fillStyle = 'rgb(' + catRgb(CM.ready) + ')'; ctx.beginPath(); ctx.arc(6, -10, 3.6, 0, TAU); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(6, -10, 1.5, 0, TAU); ctx.fill();
@@ -608,6 +610,7 @@ function drawTacticalMap() {
   for (const t of w.terminals) { const x = ox + t.x * k, y = oy + t.y * k; ctx.fillStyle = t.done ? '#50dc8c' : '#4fc3ff'; ctx.fillRect(x - 6, y - 6, 12, 12); if (!t.done) { ctx.strokeStyle = 'rgba(79,195,255,' + (0.3 + 0.5 * pulse) + ')'; ctx.lineWidth = 1.5; ctx.strokeRect(x - 9 - pulse * 3, y - 9 - pulse * 3, 18 + pulse * 6, 18 + pulse * 6); } label('UPLINK ' + t.label + (t.done ? ' ✓' : ''), x, y - 12, t.done ? '#50dc8c' : '#4fc3ff'); }
   if (w.tower && !w.tower.dead) { const x = ox + w.tower.x * k, y = oy + w.tower.y * k; ctx.fillStyle = '#ff6a3a'; ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.lineTo(x + 7, y + 5); ctx.lineTo(x - 7, y + 5); ctx.closePath(); ctx.fill(); label('SPORE TOWER', x, y - 12, '#ff6a3a'); }
   if (w.blackbox && !w.blackbox.delivered && !w.blackbox.carried) { const x = ox + w.blackbox.x * k, y = oy + w.blackbox.y * k; ctx.fillStyle = '#ffd23c'; ctx.fillRect(x - 4, y - 4, 8, 8); label('BLACK BOX', x, y - 10, '#ffd23c'); }
+  objTactical(ctx, ox, oy, k, label, pulse);
   for (const sd of G.sampleDrops) { const x = ox + sd.x * k, y = oy + sd.y * k; ctx.fillStyle = '#7dff8a'; ctx.beginPath(); ctx.moveTo(x, y - 5); ctx.lineTo(x + 5, y); ctx.lineTo(x, y + 5); ctx.lineTo(x - 5, y); ctx.closePath(); ctx.fill(); label('SAMPLES', x, y - 9, '#7dff8a'); }
   for (const t of G.turrets) { ctx.fillStyle = '#7dff6a'; ctx.fillRect(ox + t.x * k - 3, oy + t.y * k - 3, 6, 6); }
   { const x = ox + w.extract.x * k, y = oy + w.extract.y * k; ctx.strokeStyle = '#ffd23c'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, 9, 0, TAU); ctx.stroke(); if (G.phase === 'exfil') { ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,210,60,' + (1 - pulse) + ')'; ctx.beginPath(); ctx.arc(x, y, 10 + pulse * 12, 0, TAU); ctx.stroke(); } label('EXTRACTION', x, y - 14, '#ffd23c'); }
@@ -621,7 +624,7 @@ function drawTacticalMap() {
   ctx.textAlign = 'left'; ctx.font = '700 18px "Barlow Condensed", sans-serif'; label('TACTICAL MAP · ' + w.name.toUpperCase(), ox, oy - 22, '#e8ecf1');
   ctx.textAlign = 'right'; ctx.font = '600 14px "Barlow Condensed", sans-serif';
   const left = Math.max(0, MISSION_LIMIT - (G.clock || 0));
-  label('GRID ' + gx + gy + '  ·  ' + (G.phase === 'obj' ? 'UPLINKS ' + doneCount() + '/3  ·  NESTS ' + (w.nests.length - nestsLeft()) + '/' + w.nests.length : 'EXTRACT') + '  ·  ' + (G.departed ? 'DESTROYER GONE' : 'DESTROYER ' + fmtTime(Math.ceil(left))), ox + S, oy - 22, '#c8d0da');
+  label('GRID ' + gx + gy + '  ·  ' + (G.phase === 'obj' ? mainShort() + '  ·  NESTS ' + (w.nests.length - nestsLeft()) + '/' + w.nests.length : 'EXTRACT') + '  ·  ' + (G.departed ? 'DESTROYER GONE' : 'DESTROYER ' + fmtTime(Math.ceil(left))), ox + S, oy - 22, '#c8d0da');
   // legend
   const items = [['#4fc3ff', 'sq', 'Uplink'], ['#ff9a3a', 'dia', 'Nest'], ['#ffd23c', 'ring', 'Extraction'], ['#e0c84a', 'sq', 'Supply cache'], ['#7dff6a', 'sq', 'Sentry'], ['#ff4632', 'dot', 'Hunting bug']];
   ctx.font = '600 13px "Barlow Condensed", sans-serif'; ctx.textAlign = 'left';
@@ -700,6 +703,7 @@ function drawMarkers() {
   for (const b of G.beacons) if (b.landed) pts.push([b.x, b.y, 'rgb(' + catRgb(b.c) + ')', '']);
   if (w.tower && !w.tower.dead) pts.push([w.tower.x, w.tower.y, '#ff6a3a', 'SPORE TOWER']);
   if (w.blackbox && !w.blackbox.delivered && !w.blackbox.carried) pts.push([w.blackbox.x, w.blackbox.y, '#ffd23c', 'BLACK BOX']);
+  for (const q of objPoints()) pts.push(q.slice(0, 4));
   for (const sd of G.sampleDrops) pts.push([sd.x, sd.y, '#7dff8a', 'SAMPLES']);
   const p = G.player;
   // keep markers inside a frame that leaves room for the compass on top and the weapon panel at the bottom

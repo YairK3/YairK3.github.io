@@ -1,0 +1,383 @@
+/* ===================== extra objectives =====================
+   Main objective rotation (w.main): 'uplink' (3 uplinks, 06-mission), 'cells' (carry 3 power cells to a generator, then hold it
+   while it spins up) or 'alpha' (track and kill one big armoured brute that roams with a guard; a signal ping shows roughly where it is).
+   Extra optionals (w.optional): 'eggs' (destroy an egg clutch before it hatches into a breach) and 'post' (plant a listening post
+   near a nest without being hunted; reward: every bug shows on the minimap). Mission 1 is always uplinks. Placement uses its own RNG,
+   so the seeded layout in genWorld never shifts. Nests stay on every map (hiveFactor and the breach pacing depend on them). */
+const MAINS = ['uplink', 'cells', 'alpha'];
+/* the main objective for a level: never the same as the level before */
+function mainFor(level) {
+  let m = 'uplink';
+  for (let L = 2; L <= level; L++) { const opts = MAINS.filter(x => x !== m); m = opts[(mulberry32((L * 7919) ^ 0x0b1ec7)() * opts.length) | 0]; }
+  return m;
+}
+function genObjectives(w, level) {
+  const rnd = mulberry32((level * 40503) ^ 0x0b7ec7), W = w.W, H = w.H;
+  w.main = mainFor(level);
+  const clear = (x, y, pad) => x > 200 && y > 200 && x < W - 200 && y < H - 200 &&
+    !w.rocks.some(r => d2(x, y, r.x, r.y) < (r.r + pad) ** 2) && !w.pools.some(q => d2(x, y, q.x, q.y) < (q.r + pad) ** 2) && !w.maws.some(m => d2(x, y, m.x, m.y) < (m.r + pad) ** 2) && !w.props.some(o => d2(x, y, o.x, o.y) < (pad + 60) ** 2);
+  const around = (cx, cy, lo, hi, pad) => {
+    for (let i = 0; i < 300; i++) { const a = rnd() * TAU, d = lo + rnd() * (hi - lo), x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d; if (clear(x, y, pad)) return { x, y }; }
+    return { x: clamp(cx + lo, 250, W - 250), y: cy };
+  };
+  const slots = w.terminals.slice();
+  if (w.main === 'cells') { // the generator takes the uplink spot nearest the middle, two cells the other two, the third sits by the farthest nest
+    slots.sort((a, b) => d2(a.x, a.y, W / 2, H / 2) - d2(b.x, b.y, W / 2, H / 2));
+    const g = slots[0];
+    w.gen = { x: g.x, y: g.y, r: 85, cells: 0, spin: 0, active: false, done: false, spawnT: 3 };
+    const far = w.nests.slice().sort((a, b) => d2(b.x, b.y, g.x, g.y) - d2(a.x, a.y, g.x, g.y))[0];
+    const c3 = far ? around(far.x, far.y, 200, 270, 30) : around(g.x, g.y, 900, 1300, 30);
+    w.cells = [slots[1], slots[2], c3].map(s => ({ x: s.x, y: s.y, carried: false, delivered: false, cool: 0, touched: false }));
+    w.terminals = [];
+  } else if (w.main === 'alpha') { // the alpha starts at the uplink spot farthest from the landing zone
+    slots.sort((a, b) => d2(b.x, b.y, w.start.x, w.start.y) - d2(a.x, a.y, w.start.x, w.start.y));
+    w.den = { x: slots[0].x, y: slots[0].y };
+    w.terminals = [];
+  }
+  // optionals: from mission 2, half the maps swap the tower / black box for one of the new ones (and power-cell maps never get the black box)
+  let opt = w.optional;
+  const swap = rnd() < 0.5;
+  if (level >= 2 && (swap || (w.main === 'cells' && opt === 'blackbox'))) opt = rnd() < 0.5 ? 'eggs' : 'post';
+  if (opt !== w.optional) { delete w.tower; delete w.blackbox; w.optional = opt; }
+  const keys = () => [w.start, w.extract].concat(slots, w.nests);
+  const spot = (minStart, pad) => {
+    for (let i = 0; i < 400; i++) {
+      const x = 300 + rnd() * (W - 600), y = 300 + rnd() * (H - 600);
+      if (d2(x, y, w.start.x, w.start.y) < minStart * minStart || d2(x, y, w.extract.x, w.extract.y) < 600 * 600) continue;
+      if (keys().some(k => d2(x, y, k.x, k.y) < 420 * 420) || !clear(x, y, pad)) continue;
+      return { x, y };
+    }
+    return around(W / 2, H / 2, 200, 500, pad);
+  };
+  if (opt === 'eggs') {
+    const c = spot(1100, 70), eggs = [];
+    for (let k = 0; k < 7; k++) { const a = k / 6 * TAU + rnd() * 0.5, d = k ? 28 + rnd() * 18 : 0; eggs.push({ x: c.x + Math.cos(a) * d, y: c.y + Math.sin(a) * d, r: 11 + rnd() * 3, ph: rnd() * TAU, hp: 90, dead: false }); }
+    w.clutch = { x: c.x, y: c.y, eggs, hatchAt: 540 + rnd() * 240, warned: 0, done: false, hatched: false, touched: false };
+  } else if (opt === 'post') {
+    const n = w.nests[(rnd() * w.nests.length) | 0], c = around(n.x, n.y, 700, 820, 40); // outside the range where the nest sends out hunting bugs (650)
+    w.post = { x: c.x, y: c.y, prog: 0, planting: false, done: false };
+  }
+}
+
+/* story lines for the new objectives (the Chorus campaign, 02b-story), shown like the uplink lines */
+const RELAY_LINES = ['Oath Actual: "Warden script on the relay: it was built to answer the Chorus."', 'Varga: "Whoever built this heard the tone long before we did."', 'Oath Actual: "Last core. The relay is listening. I recommend we let it."'];
+function storyLine(t) { setTimeout(() => { if (G.state === 'play' && t) msg(t, '#9ad8ff'); }, 1800); }
+
+/* runtime setup, called at the end of startMission */
+function objStart() {
+  const w = G.world;
+  G.alpha = null; G.alphaPing = null; G.alphaPingT = 3; G.alphaSeen = false; G.intel = false;
+  if (w.main === 'alpha') spawnAlphaPack(w);
+}
+function spawnAlphaPack(w) {
+  const pt = { wx: w.den.x, wy: w.den.y, members: [], alerted: false };
+  const a = spawnAlien('brute', w.den.x, w.den.y, false, true);
+  if (!a) return;
+  a.alpha = true; a.emerge = 0; a.r = 34; a.hp = a.max = a.hp * Math.min(6, 3 + G.level * 0.4); a.patrol = pt; a.offX = 0; a.offY = 0; pt.members.push(a);
+  const n = 4 + Math.min(3, (G.level / 3) | 0);
+  for (let i = 0; i < n; i++) {
+    const g = spawnAlien(i % 2 ? 'hunter' : alienType(), w.den.x + rand(-60, 60), w.den.y + rand(-60, 60), false, true);
+    if (g) { g.emerge = 0; g.patrol = pt; g.offX = rand(-55, 55); g.offY = rand(-55, 55); pushOut(g, g.r); pt.members.push(g); }
+  }
+  G.patrols.push(pt); G.alpha = a;
+}
+function mainDone() {
+  const w = G.world;
+  if (w.main === 'cells') return w.gen.done;
+  if (w.main === 'alpha') return !!w.alphaDead;
+  return w.terminals.every(t => t.done);
+}
+/* what the soldier is carrying with both hands (black box or a power cell), or null */
+function carrying() {
+  const w = G.world;
+  if (w.blackbox && w.blackbox.carried) return w.blackbox;
+  if (w.cells) for (const c of w.cells) if (c.carried) return c;
+  return null;
+}
+function dropCarried(p, cool) {
+  const c = carrying(); if (!c) return false;
+  c.carried = false; c.x = p.x; c.y = p.y; if (cool) c.cool = 1;
+  return true;
+}
+/* E near the listening post starts planting it */
+function objInteract(p) {
+  const po = G.world.post;
+  if (po && !po.done && !po.planting && d2(p.x, p.y, po.x, po.y) < 40 * 40) { po.planting = true; po.prog = 0; msg('Planting the listening post: stay unseen', '#9fd0ff'); AU.play('beep', 0); return true; }
+  return false;
+}
+
+function updateObjectives(dt) {
+  const w = G.world, p = G.player, alive = !p.dead && p.dropT <= 0;
+  const L = lvlScale(G.level);
+  // power cells and the generator
+  if (w.main === 'cells' && G.phase === 'obj') {
+    const g = w.gen;
+    for (const c of w.cells) {
+      if (c.delivered) continue;
+      if (c.cool) c.cool = Math.max(0, c.cool - dt);
+      if (c.carried) {
+        c.x = p.x; c.y = p.y;
+        if (d2(p.x, p.y, g.x, g.y) < g.r * g.r) {
+          c.carried = false; c.delivered = true; c.x = g.x; c.y = g.y; g.cells++;
+          msg(g.cells < 3 ? 'Warden core installed (' + g.cells + '/3)' : 'All Warden cores installed', '#4fc3ff'); AU.play('done'); storyLine(RELAY_LINES[g.cells - 1]);
+          if (g.cells < 3) { grantBonus('napalm2', 2); spawnGroup(g.x, g.y, (2 + L * 0.6) * hiveFactor(), 480, 680, true); }
+        }
+      } else if (alive && !carrying() && p.diveT <= 0 && p.ragT <= 0 && !c.cool && d2(p.x, p.y, c.x, c.y) < 28 * 28) {
+        c.carried = true; msg('Warden core picked up: carry it to the relay (E to drop)', '#ffd23c'); AU.play('pickup');
+        if (!c.touched) { c.touched = true; spawnGroup(c.x, c.y, (2 + L * 0.8) * hiveFactor(), 480, 680, true); } // the bugs feel it move
+      }
+    }
+    if (g.cells >= 3 && !g.done) {
+      const inside = alive && d2(p.x, p.y, g.x, g.y) < 150 * 150;
+      if (!g.active) { g.active = true; msg('The relay is waking: hold the area', '#4fc3ff'); AU.play('alarm'); spawnGroup(g.x, g.y, (3 + L * 1.5) * hiveFactor(), 500, 700, true); }
+      if (inside) {
+        const before = g.spin; g.spin = Math.min(1, g.spin + dt / 20);
+        if (((before * 20) | 0) !== ((g.spin * 20) | 0)) AU.play('upload');
+      }
+      g.spawnT -= dt;
+      if (g.spawnT <= 0) { g.spawnT = Math.max(5, 9 - L * 0.4) * G.diff.wave / hiveFactor(); spawnGroup(g.x, g.y, (2 + L * 0.7) * hiveFactor(), 480, 680, true); }
+      if (g.spin >= 1) { g.done = true; msg('Warden relay online', '#4fc3ff'); storyLine('Oath Actual: "The relay is answering the Chorus. In a voice I do not know."'); grantBonus('nuke', 1); AU.play('done'); checkObjectives(); }
+    }
+  }
+  // the alpha: signal pings until you get close, a roar for help at half health, samples when it dies
+  if (w.main === 'alpha' && !w.alphaDead) {
+    const a = G.alpha;
+    if (!a || a.hp <= 0) alphaDown(a);
+    else {
+      const d = Math.hypot(a.x - p.x, a.y - p.y);
+      if (!G.alphaSeen && alive && d < 600) { G.alphaSeen = true; msg('Cantor located: kill it!', '#ff6a3a'); AU.play('roar'); grantBonus('napalm2', 2); }
+      if (!G.alphaSeen) {
+        G.alphaPingT -= dt;
+        if (G.alphaPingT <= 0) {
+          G.alphaPingT = 15;
+          const r = clamp(d * 0.22, 90, 420), oa = Math.random() * TAU, od = Math.random() * r * 0.7;
+          G.alphaPing = { x: a.x + Math.cos(oa) * od, y: a.y + Math.sin(oa) * od, r, t: 0 };
+          AU.play('beep', 0);
+        }
+      }
+      if (G.alphaPing) G.alphaPing.t += dt;
+      if (!a.roared && a.hp < a.max * 0.5) { a.roared = true; startBreach(a.x + rand(-80, 80), a.y + rand(-80, 80), Math.round((4 + L) * hiveFactor())); msg('The Cantor calls the swarm!', '#ff6a3a'); }
+    }
+  }
+  // egg clutch: hatches into a breach at a set mission time unless every egg is destroyed
+  const cl = w.clutch;
+  if (cl && !cl.done && !cl.hatched && !G.tut) {
+    for (const f of G.fires) if (d2(f.x, f.y, cl.x, cl.y) < (f.r + 60) ** 2) damageEggs(f.x, f.y, f.r, 60 * dt, true);
+    const left = cl.hatchAt - (G.clock || 0);
+    if (left <= 120 && cl.warned < 1) { cl.warned = 1; msg('The brood farm hatches in 2 minutes', '#c8ff6a'); }
+    if (left <= 30 && cl.warned < 2) { cl.warned = 2; msg('The brood farm is about to hatch!', '#c8ff6a'); AU.play('alarm'); }
+    if (left <= 0 && !cl.done) {
+      cl.hatched = true;
+      for (const e of cl.eggs) if (!e.dead) { e.dead = true; burst(e.x, e.y, 10, '#b8e05a', 120, 0.6, 3); }
+      startBreach(cl.x, cl.y, Math.round(8 + L * 1.5)); msg('The brood farm hatched', '#ff9a3a');
+    }
+  }
+  // listening post: plant it (6 s) without a hunting bug close by
+  const po = w.post;
+  if (po && po.planting && !po.done) {
+    let why = null;
+    if (!alive || d2(p.x, p.y, po.x, po.y) > 50 * 50) why = 'Planting interrupted';
+    else for (const a of G.aliens) if (a.aggro && a.hp > 0 && d2(a.x, a.y, p.x, p.y) < 450 * 450) { why = 'Spotted: planting interrupted'; break; }
+    if (why) { po.planting = false; po.prog = 0; msg(why, '#ff9a6a'); }
+    else {
+      const before = po.prog; po.prog = Math.min(1, po.prog + dt / 6);
+      if (((before * 10) | 0) !== ((po.prog * 10) | 0)) AU.play('upload');
+      if (po.prog >= 1) { po.done = true; po.planting = false; G.optDone = true; G.intel = true; G.carried.c += 2; msg('Listening post online: Oath Actual tracks every bug (+2 samples)', '#7dff8a'); AU.play('sting'); storyLine('Oath Actual: "I can hear all of them now. I wish I could not."'); }
+    }
+  }
+}
+function alphaDown(a) {
+  const w = G.world; w.alphaDead = true;
+  const x = a ? a.x : w.den.x, y = a ? a.y : w.den.y;
+  w.samples.push({ x: x + 14, y, rare: true, taken: false }, { x: x - 14, y: y + 8, rare: false, taken: false }, { x, y: y - 16, rare: false, taken: false });
+  G.booms.push({ x, y, r: 110, t: 0, max: 0.8 }); burst(x, y, 40, '#ff6a3a', 220, 1, 5); G.shake = Math.max(G.shake, 12);
+  msg('Cantor down! It dropped samples', '#ff6a3a'); AU.play('sting'); storyLine('Varga: "One voice fewer. The Chorus will notice the gap."');
+  if (G.phase === 'obj') grantBonus('nuke', 1);
+  checkObjectives();
+}
+/* eggs: explosions, fire and bullets pop them */
+function damageEggs(x, y, r, dmg, quiet) {
+  const cl = G.world.clutch; if (!cl || cl.done || cl.hatched || d2(x, y, cl.x, cl.y) > (r + 70) ** 2) return false;
+  let hit = false;
+  for (const e of cl.eggs) {
+    if (e.dead || d2(x, y, e.x, e.y) > (r + e.r) ** 2) continue;
+    hit = true; e.hp -= dmg; e.flash = 0.08;
+    if (e.hp <= 0) { e.dead = true; burst(e.x, e.y, 14, '#b8e05a', 140, 0.6, 3); decal(e.x, e.y, 16, 'rgba(150,200,60,.45)', 1); AU.play('die', 0, e.x, e.y); }
+  }
+  if (hit && !cl.touched) { cl.touched = true; spawnGroup(cl.x, cl.y, (2 + lvlScale(G.level) * 0.6) * hiveFactor(), 420, 600, true); }
+  if (hit && cl.eggs.every(e => e.dead)) { cl.done = true; G.optDone = true; G.carried.c += 2; G.carried.r += 1; msg('Brood farm destroyed (+2 samples, +1 rare)', '#7dff8a'); AU.play('sting'); storyLine('Varga: "Tollmen bait, burned. Put it on their invoice."'); }
+  return hit && !quiet;
+}
+function bulletEgg(b) {
+  const cl = G.world.clutch; if (!cl || cl.done || cl.hatched || d2(b.x, b.y, cl.x, cl.y) > 70 * 70) return false;
+  for (const e of cl.eggs) if (!e.dead && d2(b.x, b.y, e.x, e.y) < e.r * e.r) { damageEggs(e.x, e.y, 0, b.dmg); return true; }
+  return false;
+}
+
+/* ---------- HUD text ---------- */
+function mainCards(card, pips) {
+  const w = G.world;
+  if (w.main === 'cells') {
+    const g = w.gen, c = carrying(), held = c && c !== w.blackbox;
+    let h = card('b' + (g.done ? ' ok' : ''), 'WAKE THE RELAY', g.cells + '/3', held ? 'Carry the core to the relay' : pips(g.cells, 3));
+    if (g.active && !g.done) h += card('b sub up', 'RELAY WAKING', Math.floor(g.spin * 100) + '%', 'Stay near the relay', g.spin);
+    return h;
+  }
+  if (w.main === 'alpha') {
+    const a = G.alpha;
+    if (w.alphaDead) return card('o ok', 'KILL THE CANTOR', '✔');
+    return card('o', 'KILL THE CANTOR', '', G.alphaSeen ? 'Its back is the weak spot' : 'Follow its song on the map', G.alphaSeen && a ? a.hp / a.max : null);
+  }
+  const done = doneCount();
+  let h = card('b' + (done === 3 ? ' ok' : ''), 'UPLOAD DATA', done + '/3', pips(done, 3));
+  for (const t of w.terminals) if (t.inside && !t.done && t.unlocked) h += card('b sub up', 'UPLOADING ' + t.label, Math.floor(t.progress * 100) + '%', '', t.progress);
+  return h;
+}
+function extraOptCard(card) {
+  const w = G.world;
+  if (w.clutch) { const cl = w.clutch, left = cl.hatchAt - (G.clock || 0); return card('g opt' + (cl.done ? ' ok' : ''), 'BROOD FARM', cl.done ? '✔' : cl.hatched ? '✖' : fmtTime(Math.max(0, Math.ceil(left))), cl.hatched ? 'Hatched' : 'Optional · Tollmen eggs: destroy them'); }
+  if (w.post) { const po = w.post; return card('b opt' + (po.done ? ' ok' : ''), 'LISTENING POST', po.done ? '✔' : po.planting ? Math.floor(po.prog * 100) + '%' : '', 'Optional · plant it unseen (E)', po.planting ? po.prog : null); }
+  return '';
+}
+function mainShort() { // tactical map header
+  const w = G.world;
+  if (w.main === 'cells') return 'CORES ' + w.gen.cells + '/3';
+  if (w.main === 'alpha') return 'CANTOR ' + (w.alphaDead ? '✓' : 'AT LARGE');
+  return 'UPLINKS ' + doneCount() + '/3';
+}
+function mainStat() { // pause screen tile: [label, value]
+  const w = G.world;
+  if (w.main === 'cells') return ['Cores', w.gen.cells + '/3'];
+  if (w.main === 'alpha') return ['Cantor', w.alphaDead ? 'DOWN' : 'ALIVE'];
+  return ['Uplinks', doneCount() + '/3'];
+}
+function mainBrief(objRow) {
+  const w = G.world;
+  if (w.main === 'cells') return objRow('b', '▲', 'Warden relay', 'Carry 3 Warden cores to the old relay, then hold it while it wakes. You can\'t shoot while carrying a core.');
+  if (w.main === 'alpha') return objRow('o', '✸', 'The Cantor', 'Kill the Cantor, the huge brute that leads the Chorus here. Follow its song on the map and hit its back.');
+  return objRow('b', '▲', '3 Uplinks', 'Upload data at 3 uplinks: type each one\'s code, then hold it for 16 s.');
+}
+function optBrief(objRow) {
+  const w = G.world;
+  if (w.optional === 'tower') return objRow('o opt', '✦', 'Spore tower', 'Optional. It jams stratagems nearby; explosives or heavy rounds bring it down.', 'Optional');
+  if (w.optional === 'eggs') return objRow('g opt', '●', 'Brood farm', 'Optional. Tollmen bait eggs. Destroy them before they hatch into a breach.', 'Optional');
+  if (w.optional === 'post') return objRow('b opt', '◉', 'Listening post', 'Optional. Plant it near a nest without being hunted. Oath Actual then tracks every bug.', 'Optional');
+  return objRow('y opt', '■', 'Black box', 'Optional. Carry it to the landing pad.', 'Optional');
+}
+
+/* ---------- markers: [x, y, colour, label, compass priority] for the minimap, tactical map, edge markers and compass ---------- */
+function objPoints() {
+  const w = G.world, out = [];
+  if (G.phase === 'obj') {
+    if (w.main === 'cells') {
+      const g = w.gen;
+      if (!g.done) out.push([g.x, g.y, '#4fc3ff', 'WARDEN RELAY', 2, 'gen']);
+      for (const c of w.cells) if (!c.delivered && !c.carried) out.push([c.x, c.y, '#5affc8', 'WARDEN CORE', 2, 'cell']);
+    }
+    if (w.main === 'alpha' && !w.alphaDead) {
+      if (G.alphaSeen && G.alpha) out.push([G.alpha.x, G.alpha.y, '#ff4a2a', 'CANTOR', 2, 'alpha']);
+      else if (G.alphaPing) out.push([G.alphaPing.x, G.alphaPing.y, '#ff6a3a', 'CHORUS SIGNAL', 2, 'ping']);
+    }
+  }
+  const cl = w.clutch; if (cl && !cl.done && !cl.hatched) out.push([cl.x, cl.y, '#c8ff6a', 'BROOD FARM', 1, 'eggs']);
+  const po = w.post; if (po && !po.done) out.push([po.x, po.y, '#9fd0ff', 'LISTENING POST', 1, 'post']);
+  return out;
+}
+function objMini(c, k, pulse) {
+  const pg = G.alphaPing;
+  if (G.world.main === 'alpha' && !G.world.alphaDead && !G.alphaSeen && pg) { const f = clamp(pg.t / 15, 0, 1); c.strokeStyle = 'rgba(255,106,58,' + (0.9 - f * 0.6) + ')'; c.lineWidth = 1.2; c.beginPath(); c.arc(pg.x * k, pg.y * k, Math.max(3, pg.r * k), 0, TAU); c.stroke(); }
+  for (const q of objPoints()) {
+    if (q[5] === 'ping') continue;
+    const x = q[0] * k, y = q[1] * k; c.fillStyle = q[2];
+    if (q[5] === 'gen') { c.fillRect(x - 4.5, y - 4.5, 9, 9); c.strokeStyle = 'rgba(79,195,255,' + (0.25 + 0.5 * pulse) + ')'; c.lineWidth = 1; c.strokeRect(x - 6 - pulse * 2, y - 6 - pulse * 2, 12 + pulse * 4, 12 + pulse * 4); }
+    else if (q[5] === 'alpha') { c.beginPath(); c.arc(x, y, 3.5 + pulse, 0, TAU); c.fill(); }
+    else { c.beginPath(); c.arc(x, y, 2.6, 0, TAU); c.fill(); }
+  }
+}
+function objTactical(c, ox, oy, k, label, pulse) {
+  const pg = G.alphaPing;
+  if (G.world.main === 'alpha' && !G.world.alphaDead && !G.alphaSeen && pg) { const f = clamp(pg.t / 15, 0, 1); c.strokeStyle = 'rgba(255,106,58,' + (0.9 - f * 0.6) + ')'; c.lineWidth = 2; c.setLineDash([6, 5]); c.beginPath(); c.arc(ox + pg.x * k, oy + pg.y * k, Math.max(6, pg.r * k), 0, TAU); c.stroke(); c.setLineDash([]); }
+  for (const q of objPoints()) {
+    const x = ox + q[0] * k, y = oy + q[1] * k;
+    c.fillStyle = q[2];
+    if (q[5] === 'gen') c.fillRect(x - 6, y - 6, 12, 12);
+    else if (q[5] !== 'ping') { c.beginPath(); c.arc(x, y, q[5] === 'alpha' ? 7 : 5, 0, TAU); c.fill(); }
+    label(q[3] + (q[5] === 'gen' ? ' ' + G.world.gen.cells + '/3' : ''), x, y - 12, q[2]);
+  }
+}
+
+/* ---------- world drawing (under the bugs) ---------- */
+function drawObjectives(vis) {
+  const w = G.world, p = G.player, t = G.t;
+  ctx.textAlign = 'center'; ctx.font = '700 11px "Barlow Condensed", sans-serif';
+  if (w.gen && vis(w.gen.x, w.gen.y, 160)) drawGenerator(w.gen);
+  if (w.cells) for (const c of w.cells) if (!c.carried && !c.delivered && vis(c.x, c.y, 30)) {
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(c.x + 3, c.y + 7, 10, 5, 0, 0, TAU); ctx.fill();
+    drawCell(c.x, c.y, 1);
+    ctx.fillStyle = '#5affc8'; ctx.textAlign = 'center'; ctx.font = '700 11px "Barlow Condensed", sans-serif'; ctx.fillText('WARDEN CORE', c.x, c.y - 18);
+  }
+  if (G.alpha && G.alpha.hp > 0 && vis(G.alpha.x, G.alpha.y, 80)) { // a red ring marks the alpha
+    const a = G.alpha; ctx.strokeStyle = 'rgba(255,60,30,' + (0.45 + 0.25 * Math.sin(t * 4)) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(a.x, a.y, a.r + 12, 0, TAU); ctx.stroke();
+  }
+  const cl = w.clutch;
+  if (cl && vis(cl.x, cl.y, 90)) {
+    ctx.fillStyle = 'rgba(60,70,20,.35)'; ctx.beginPath(); ctx.ellipse(cl.x, cl.y, 70, 58, 0, 0, TAU); ctx.fill();
+    { const bx = cl.x + 58, by = cl.y + 30; ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(bx - 11, by - 6, 26, 18); ctx.fillStyle = '#5a4a32'; ctx.fillRect(bx - 13, by - 9, 26, 18); ctx.strokeStyle = '#2e2418'; ctx.lineWidth = 1.5; ctx.strokeRect(bx - 13, by - 9, 26, 18); ctx.strokeStyle = '#e0b040'; ctx.beginPath(); ctx.arc(bx, by, 5, 0, TAU); ctx.stroke(); } // Tollmen bait crate with its toll seal
+    for (const e of cl.eggs) {
+      if (e.dead) { ctx.fillStyle = 'rgba(120,150,60,.6)'; ctx.beginPath(); ctx.arc(e.x, e.y, e.r * 0.6, 0, TAU); ctx.fill(); continue; }
+      const s = 1 + 0.06 * Math.sin(t * 3 + e.ph) * (cl.warned ? 2.5 : 1);
+      ctx.fillStyle = e.flash > 0 ? '#ffffff' : '#d8d2a0'; ctx.beginPath(); ctx.ellipse(e.x, e.y, e.r * s, e.r * 1.2 * s, e.ph, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(70,60,30,.8)'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = 'rgba(170,230,80,' + (0.35 + 0.25 * Math.sin(t * 4 + e.ph)) + ')'; ctx.beginPath(); ctx.ellipse(e.x, e.y, e.r * 0.45 * s, e.r * 0.6 * s, e.ph, 0, TAU); ctx.fill();
+      if (e.flash > 0) e.flash -= 1 / 60;
+    }
+    if (!cl.done && !cl.hatched && d2(p.x, p.y, cl.x, cl.y) < 300 * 300) { ctx.fillStyle = '#c8ff6a'; ctx.fillText('TOLLMEN BROOD FARM', cl.x, cl.y - 62); }
+  }
+  const po = w.post;
+  if (po && vis(po.x, po.y, 60)) {
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(po.x + 3, po.y + 5, 12, 5, 0, 0, TAU); ctx.fill();
+    if (po.done) { // planted spike with a little dish
+      ctx.fillStyle = '#3a4048'; ctx.fillRect(po.x - 2, po.y - 26, 4, 28); ctx.fillStyle = '#9aa4ae'; ctx.beginPath(); ctx.ellipse(po.x, po.y - 26, 9, 4, -0.3, 0, TAU); ctx.fill();
+      ctx.fillStyle = Math.sin(t * 6) > 0 ? '#9fd0ff' : '#2a4a6a'; ctx.beginPath(); ctx.arc(po.x, po.y - 30, 2, 0, TAU); ctx.fill();
+    } else { // the case on the ground
+      ctx.fillStyle = '#2c3238'; ctx.fillRect(po.x - 11, po.y - 6, 22, 12); ctx.fillStyle = '#9fd0ff'; ctx.fillRect(po.x - 11, po.y - 1, 22, 2);
+      if (po.planting) { ctx.strokeStyle = '#9fd0ff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(po.x, po.y, 26, -Math.PI / 2, -Math.PI / 2 + po.prog * TAU); ctx.stroke(); }
+      const dd = d2(p.x, p.y, po.x, po.y);
+      if (dd < 120 * 120) { ctx.fillStyle = '#9fd0ff'; ctx.fillText(po.planting ? 'PLANTING… STAY HIDDEN' : dd < 40 * 40 ? '[E] PLANT LISTENING POST' : 'LISTENING POST', po.x, po.y - 16); }
+    }
+  }
+}
+function drawCell(x, y, s) {
+  ctx.fillStyle = '#1c2228'; ctx.fillRect(x - 6 * s, y - 9 * s, 12 * s, 18 * s);
+  ctx.fillStyle = 'rgba(90,255,200,' + (0.6 + 0.3 * Math.sin(G.t * 5)) + ')'; ctx.fillRect(x - 4 * s, y - 6 * s, 8 * s, 12 * s);
+  ctx.fillStyle = '#c8ccd0'; ctx.fillRect(x - 7 * s, y - 10 * s, 14 * s, 3 * s); ctx.fillRect(x - 7 * s, y + 7 * s, 14 * s, 3 * s);
+}
+function drawGenerator(g) {
+  const t = G.t, col = g.done ? '80,220,140' : '79,195,255';
+  ctx.strokeStyle = 'rgba(' + col + ',.35)'; ctx.lineWidth = 2; ctx.setLineDash([10, 8]); ctx.lineDashOffset = -t * 20;
+  ctx.beginPath(); ctx.arc(g.x, g.y, g.r, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+  if (g.active && !g.done) { ctx.strokeStyle = 'rgb(' + col + ')'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(g.x, g.y, g.r + 8, -Math.PI / 2, -Math.PI / 2 + g.spin * TAU); ctx.stroke(); }
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(g.x + 5, g.y + 8, 40, 26, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#4c463c'; ctx.beginPath(); for (let k = 0; k < 8; k++) { const a = k / 8 * TAU + Math.PI / 8; ctx.lineTo(g.x + Math.cos(a) * 34, g.y + Math.sin(a) * 28); } ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#26221c'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.strokeStyle = 'rgba(' + col + ',.55)'; ctx.lineWidth = 1.5; for (let k = 0; k < 8; k++) { const a = k / 8 * TAU + 0.4; ctx.beginPath(); ctx.moveTo(g.x + Math.cos(a) * 22, g.y + Math.sin(a) * 18); ctx.lineTo(g.x + Math.cos(a) * 29, g.y + Math.sin(a) * 24); ctx.stroke(); } // Warden glyphs
+  ctx.fillStyle = '#5e574a'; ctx.beginPath(); ctx.arc(g.x, g.y - 4, 16, 0, TAU); ctx.fill();
+  const spin = g.done ? t * 6 : g.active ? t * (1 + g.spin * 5) : 0; // turbine blades
+  ctx.strokeStyle = g.done || g.active ? 'rgb(' + col + ')' : '#7a838c'; ctx.lineWidth = 3;
+  for (let k = 0; k < 3; k++) { const a = spin + k / 3 * TAU; ctx.beginPath(); ctx.moveTo(g.x, g.y - 4); ctx.lineTo(g.x + Math.cos(a) * 13, g.y - 4 + Math.sin(a) * 13); ctx.stroke(); }
+  for (let k = 0; k < 3; k++) { // sockets light up as cells go in
+    const sx = g.x - 20 + k * 20, sy = g.y + 18;
+    ctx.fillStyle = '#15191d'; ctx.fillRect(sx - 5, sy - 4, 10, 8);
+    if (k < g.cells) { ctx.fillStyle = '#5affc8'; ctx.fillRect(sx - 3, sy - 2, 6, 4); }
+  }
+  if (d2(G.player.x, G.player.y, g.x, g.y) < 260 * 260) { ctx.fillStyle = 'rgb(' + col + ')'; ctx.textAlign = 'center'; ctx.font = '700 11px "Barlow Condensed", sans-serif'; ctx.fillText(g.done ? 'WARDEN RELAY ONLINE' : 'WARDEN RELAY ' + g.cells + '/3', g.x, g.y - 40); }
+}
+/* lights for renderLighting (08-fx): L = light map, E = glow map */
+function objLights(L, E) {
+  const w = G.world, t = G.t;
+  if (w.gen) { const col = w.gen.done ? '80,230,150' : '80,190,255'; L(w.gen.x, w.gen.y, 170, col, 0.5); E(w.gen.x, w.gen.y - 4, 14, col, w.gen.active || w.gen.done ? 0.9 : 0.3); }
+  if (w.cells) for (const c of w.cells) if (!c.delivered && !c.carried) { L(c.x, c.y, 90, '90,255,200', 0.5); E(c.x, c.y, 9, '90,255,200', 0.8); }
+  const cl = w.clutch; if (cl && !cl.done && !cl.hatched) { L(cl.x, cl.y, 140, '170,230,80', 0.35 + 0.1 * Math.sin(t * 3)); E(cl.x, cl.y, 24, '170,230,80', 0.4); }
+  const po = w.post; if (po) E(po.x, po.y - (po.done ? 30 : 0), 6, '160,210,255', po.done ? (Math.sin(t * 6) > 0 ? 1 : 0.1) : 0.5);
+  if (G.alpha && G.alpha.hp > 0) L(G.alpha.x, G.alpha.y, 110, '255,70,40', 0.35);
+}

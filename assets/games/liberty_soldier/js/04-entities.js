@@ -233,7 +233,7 @@ function killPlayer() {
     p.weapons[1] = null; p.cur = 0;
   }
   if (G.carried.c + G.carried.r > 0) { G.sampleDrops.push({ x: p.x, y: p.y, c: G.carried.c, r: G.carried.r }); G.carried.c = G.carried.r = 0; msg('Samples dropped. Recover them!', '#7dff8a'); }
-  if (G.world.blackbox && G.world.blackbox.carried) { const b = G.world.blackbox; b.carried = false; b.x = p.x; b.y = p.y; }
+  dropCarried(p); // black box or power cell
   if (G.departed) { p.respawnT = 999; msg('No destroyer, no reinforcements.', '#ff6b5a'); G.overT = 2.5; G.result = 'lose'; G.failWhy = 'Killed after the destroyer left orbit'; }
   else if (G.lives > 0) { G.lives--; p.respawnT = hasModule('hellpod', 3) ? 2 : 4; msg('Reinforcing… (' + G.lives + ' left)', '#ff6b5a'); }
   else { p.respawnT = 999; msg('No reinforcements left.', '#ff6b5a'); G.overT = 2.5; G.result = 'lose'; G.failWhy = 'Out of reinforcements'; }
@@ -343,8 +343,8 @@ function updatePlayer(dt) {
   p.sprint = wantSprint && p.stam > 0.02;
   const lungs = hasBooster('lungs'), heat = G.hz && G.hz.k === 'heat' ? 0.5 : 1;
   if (p.sprint) p.stam = Math.max(0, p.stam - dt * (lungs ? 0.18 : 0.28)); else p.stam = Math.min(1, p.stam + dt * (len > 0.1 ? 0.12 : 0.22) * (lungs ? 1.4 : 1) * heat);
-  const wcur = curWeapon(), bb = G.world.blackbox;
-  const sp = 165 * (p.sprint ? 1.55 : 1) * (p.reloadT > 0 ? 0.85 : 1) * (wcur.def.heavy ? 0.85 : 1) * (bb && bb.carried ? 0.65 : 1) * (G.hz && G.hz.quake > 0 ? 0.55 : 1);
+  const wcur = curWeapon(), held = carrying();
+  const sp = 165 * (p.sprint ? 1.55 : 1) * (p.reloadT > 0 ? 0.85 : 1) * (wcur.def.heavy ? 0.85 : 1) * (held ? 0.65 : 1) * (G.hz && G.hz.quake > 0 ? 0.55 : 1);
   const k = 1 - Math.exp(-dt * 14);
   p.vx = lerp(p.vx, mx * sp, k); p.vy = lerp(p.vy, my * sp, k);
   p.x += p.vx * dt; p.y += p.vy * dt;
@@ -359,7 +359,7 @@ function updatePlayer(dt) {
     p.reloadT -= dt;
     if (p.reloadT <= 0) { w.ammo = d.mag; w.mags--; p.reloadT = 0; }
   } else {
-    const firing = mouse.down && !mouse.consumed && !(G.world.blackbox && G.world.blackbox.carried && !d.oneHand);
+    const firing = mouse.down && !mouse.consumed && !(held && !d.oneHand);
     if (!firing && (p.heat || 0) > 4 && Math.random() < dt * 12) { const q = part(p.x + Math.cos(p.ang) * 24, p.y + Math.sin(p.ang) * 24, rand(-10, 10), -rand(10, 30), 0.9, 3, 'rgba(190,190,190,.35)', 0.95, 8); q.kind = 3; } // muzzle smoke after a burst
     if (!firing) p.heat = Math.max(0, (p.heat || 0) - dt * 6);
     if (firing && !G.menu.ready && !G.menu.open && !p.sprint && p.fireT <= 0) {
@@ -852,6 +852,7 @@ function updateBullets(dt) {
       if (b.from !== 1) {
         hitA = bulletAlienAt(b, b.x, b.y);
         if (hitA) { dead = true; break; }
+        if (w.clutch && bulletEgg(b)) { dead = true; break; }
         if (w.tower && !w.tower.dead && d2(b.x, b.y, w.tower.x, w.tower.y) < w.tower.r * w.tower.r) { damageTower(b.dmg * (b.pen >= 2 ? 1 : 0.25)); dead = true; break; }
         if (b.flame) for (const nst of w.nests) if (!nst.dead) for (const h of nst.holes) if (!h.dead && d2(b.x, b.y, h.x, h.y) < h.r * h.r) damageHole(nst, h, b.dmg * 0.1, true); // bug holes only fear explosives
       } else if (shieldBlocks(b.x, b.y)) {
@@ -937,6 +938,7 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
     if (nst.dead || d2(x, y, nst.x, nst.y) > (r + 140) ** 2) continue;
     for (const h of nst.holes) { if (h.dead) continue; const d = Math.sqrt(d2(x, y, h.x, h.y)); if (d < r + h.r) damageHole(nst, h, dmg * (1 - 0.5 * d / (r + h.r))); }
   }
+  if (G.world.clutch) damageEggs(x, y, r, dmg);
   const tw = G.world.tower;
   if (tw && !tw.dead) { const d = Math.sqrt(d2(x, y, tw.x, tw.y)); if (d < r + tw.r) damageTower(dmg * (1 - 0.5 * d / (r + tw.r))); }
   const p = G.player;

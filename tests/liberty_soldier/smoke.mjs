@@ -131,6 +131,41 @@ try {
     await page.close();
   }
 
+  console.log('Objectives: power cells, alpha hunt, egg clutch, listening post');
+  {
+    let page = await open(null);
+    const pick = await page.evaluate(() => { const r = {}; for (let L = 2; L <= 30; L++) { const m = mainFor(L); if (!r[m]) r[m] = L; const o = genWorld(L).optional; if (!r[o]) r[o] = L; } return r; });
+    await page.close();
+    check(pick.cells && pick.alpha && pick.eggs && pick.post, 'missions 2-30 include every new objective (' + JSON.stringify(pick) + ')');
+    const lvl = async L => { page = await open({ level: L, best: L, difficulty: 1, tutDone: true }); await deploy(page); await page.evaluate(() => __g.god()); };
+    await lvl(pick.cells);
+    for (let i = 0; i < 3; i++) {
+      await page.evaluate(i => { const c = G.world.cells[i]; G.aliens.length = 0; __g.tp(c.x, c.y); }, i); await sleep(250);
+      check(await page.evaluate(i => G.world.cells[i].carried, i), 'walking over power cell ' + (i + 1) + ' picks it up');
+      await page.evaluate(() => { const g = G.world.gen; G.aliens.length = 0; __g.tp(g.x, g.y); }); await sleep(250);
+      check(await page.evaluate(i => G.world.cells[i].delivered, i), 'carrying it to the generator installs it');
+    }
+    await page.evaluate(() => { G.world.gen.spin = 0.98; G.world.nests.forEach(n => { n.dead = true; n.holes.forEach(h => { h.dead = true; }); }); }); await sleep(800);
+    check(await page.evaluate(() => G.world.gen.done && G.phase === 'exfil'), 'the generator spins up and the mission moves to extraction');
+    await page.close();
+    await lvl(pick.alpha);
+    const a0 = await page.evaluate(() => ({ ok: !!G.alpha && G.alpha.alpha && G.alpha.hp > ALIENS.brute.hp * 2.5, n: G.world.samples.length }));
+    check(a0.ok, 'an alpha mission spawns a big brute');
+    await page.evaluate(() => { const a = G.alpha; a.hp = 1; damageAlien(a, 50, 1, 0); }); await sleep(300);
+    check(await page.evaluate(n => G.world.alphaDead && G.world.samples.length === n + 3, a0.n), 'killing the alpha completes it and drops samples');
+    await page.close();
+    await lvl(pick.eggs);
+    await page.evaluate(() => { const c = G.world.clutch; explode(c.x, c.y, 90, 600, false); }); await sleep(300);
+    check(await page.evaluate(() => G.world.clutch.done && G.optDone), 'a blast on the egg clutch destroys it');
+    await page.close();
+    await lvl(pick.post);
+    await page.evaluate(() => { const po = G.world.post; G.aliens.length = 0; G.breachEv.length = 0; __g.tp(po.x, po.y); }); await sleep(200);
+    await page.evaluate(() => { interact(); window.__hold = setInterval(() => { const po = G.world.post; G.aliens.length = 0; __g.tp(po.x, po.y); }, 100); });
+    await page.waitForFunction(() => G.world.post.done, null, { timeout: 12000 }).catch(() => {});
+    check(await page.evaluate(() => G.world.post.done && G.intel), 'planting the listening post unseen completes it');
+    await page.close();
+  }
+
   console.log('Loss: out of reinforcements with samples carried');
   {
     const page = await open({ level: 2, best: 2, difficulty: 1, tutDone: true, samples: { c: 10, r: 0 } });

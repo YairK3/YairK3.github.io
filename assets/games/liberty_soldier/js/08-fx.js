@@ -203,6 +203,7 @@ function renderLighting(w, sx, sy, vis, dt) {
     E(tm.x + 33, tm.y - 28, 7, tm.done ? '90,255,150' : '255,60,40', tm.done || Math.sin(t * 5) > 0 ? 0.9 : 0.1);
     if (tm.done) { gg.globalAlpha = 1; gg.strokeStyle = 'rgba(120,255,170,.35)'; gg.lineWidth = 8 / SCALE; gg.beginPath(); gg.moveTo(tm.x + 12, tm.y - 10); gg.lineTo(tm.x + 12, cy - VH / 2 / SCALE - 60); gg.stroke(); }
   }
+  objLights(L, E);
   { const e = w.extract; if (G.phase === 'exfil') for (let k = 0; k < 6; k += 1.5) { const a = (k | 0) / 6 * TAU; L(e.x + Math.cos(a) * 88, e.y + Math.sin(a) * 88, 110, '255,240,200', 0.5); E(e.x + Math.cos(a) * 88, e.y + Math.sin(a) * 88, 8, '255,250,220', 1); }
     if (e.term) E(e.term.x, e.term.y - 2, 12, '255,210,80', G.phase === 'exfil' ? 0.9 : 0.2); }
   if (G.phase === 'exfil') L(w.extract.x, w.extract.y, 260, '255,210,80', 0.45 + 0.1 * Math.sin(t * 3));
