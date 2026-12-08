@@ -312,10 +312,13 @@ function bindLoadout() {
     const cost = UNLOCK_COST[c.id], locked = !isUnlocked(c.id);
     tip.innerHTML = '<b>' + c.name + '</b><span class="code">' + arrowsHtml(c.code) + '</span><small>' + c.desc + '</small><small>' + (c.falcon ? 'Falcon-1: ' + falconMax(c) + ' uses, then a ' + Math.round(falconRearm() * briefCdMul()) + ' s rearm' : Math.round(callinCd(c) * briefCdMul()) + ' s cooldown') + '</small>' + (locked ? '<small class="lk">Locked · click to unlock for ' + cost.c + ' samples' + (cost.r ? ' + ' + cost.r + ' rare' : '') + '</small>' : '') + (c.pod && WEAPONS[c.pod] ? weaponPreviewHtml(c.pod, false) : '');
     tip.classList.remove('hidden');
-    const r = b.getBoundingClientRect(), br = box.getBoundingClientRect();
-    tip.style.left = Math.min(r.left - br.left, br.width - 270) + 'px'; tip.style.top = (r.bottom - br.top + 6) + 'px';
+    // fixed to the window, so it never changes the tab's scroll height (that made the cards jump under the cursor); below the card, or above it when there's no room
+    const r = b.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
+    tip.style.left = clamp(r.left, 8, innerWidth - tw - 8) + 'px';
+    tip.style.top = (r.bottom + 6 + th <= innerHeight - 8 ? r.bottom + 6 : Math.max(8, r.top - 6 - th)) + 'px';
   };
   box.onmouseleave = () => $('lo-tip').classList.add('hidden');
+  { const tab = box.closest('.br-tab'); if (tab) tab.onscroll = () => $('lo-tip').classList.add('hidden'); } // a fixed tooltip would drift off its card while scrolling
   box.onclick = e => {
     const b = e.target.closest('[data-id]'); if (!b) return;
     const id = b.dataset.id, sel = SAVE.loadout, i = sel.indexOf(id);
