@@ -343,7 +343,18 @@ function setBriefTab(id) {
   for (const b of document.querySelectorAll('.br-tabs button')) b.classList.toggle('on', b.dataset.tab === id);
   for (const t of document.querySelectorAll('.br-tab')) t.classList.toggle('hidden', t.dataset.tab !== id);
   const tip = $('lo-tip'); if (tip) tip.classList.add('hidden');
+  if (id === 'loadout') lockPrimPrev();
 }
+/* the weapon preview keeps one height for every primary, so hovering a longer one doesn't push the panel */
+function lockPrimPrev() {
+  const box = $('primPrev'); if (!box || !box.offsetParent) return;
+  const keep = box.innerHTML; box.style.minHeight = '';
+  let h = 0;
+  for (const k of PRIMARIES) { box.innerHTML = primPrevHtml(k); h = Math.max(h, box.offsetHeight); }
+  box.innerHTML = keep; box.style.minHeight = h + 'px';
+  const cv = box.querySelector('.wp-cv'); if (cv) startWeaponDemo(cv, box.dataset.id || primaryId());
+}
+addEventListener('resize', () => { if (G.state === 'menu') lockPrimPrev(); });
 function showStart() {
   G.state = 'menu';
   const w = G.world, med = SAVE.medals && SAVE.medals[SAVE.level];
@@ -388,10 +399,10 @@ function showStart() {
     '<div class="brief-foot"><div class="bf-slots" id="bfSlots"></div><span class="bf-diff" id="bfDiff"></span><span class="lo-samples" id="bfSamples"></span><button class="deploy" id="playBtn"><span class="fill"></span><b>HOLD TO DEPLOY</b></button></div>'
   , 'wide brief', 'war-bg');
   document.querySelector('.br-tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; AU.init(); AU.play('beep', 1); setBriefTab(b.dataset.tab); };
-  setBriefTab(G.briefTab);
   bindLoadout();
   bindShip();
   bindSetup();
+  setBriefTab(G.briefTab);
   bindHoldDeploy();
   startPlanet();
   const goMission = n => { SAVE.level = clamp(n, 1, SAVE.best); saveGame(); AU.init(); AU.play('beep', 1); startMission(SAVE.level); showStart(); };
@@ -566,9 +577,12 @@ function startWeaponDemo(cv, id) {
   };
   requestAnimationFrame(loop);
 }
+function primPrevHtml(id) {
+  return '<b class="wp-name">' + WEAPONS[id].name + (isUnlocked(id) ? '' : ' <span class="lk">🔒 ' + UNLOCK_COST[id].c + ' samples' + (UNLOCK_COST[id].r ? ' + ' + UNLOCK_COST[id].r + ' rare' : '') + '</span>') + '</b><small>' + PRIMARY_DESC[id] + '</small>' + weaponPreviewHtml(id, true);
+}
 function showPrimaryPreview(id) {
   const box = $('primPrev'); if (!box) return;
-  box.innerHTML = '<b class="wp-name">' + WEAPONS[id].name + (isUnlocked(id) ? '' : ' <span class="lk">🔒 ' + UNLOCK_COST[id].c + ' samples' + (UNLOCK_COST[id].r ? ' + ' + UNLOCK_COST[id].r + ' rare' : '') + '</span>') + '</b><small>' + PRIMARY_DESC[id] + '</small>' + weaponPreviewHtml(id, true);
+  box.innerHTML = primPrevHtml(id); box.dataset.id = id;
   startWeaponDemo(box.querySelector('.wp-cv'), id);
 }
 /* briefing: difficulty slider, melee choice, tutorial toggle */
