@@ -151,7 +151,7 @@ function renderLighting(w, sx, sy, vis, dt) {
     L(p.x, p.y, 210, '255,225,190', 0.6);
     lg.save(); lg.translate(p.x, p.y); lg.rotate(p.ang); lg.globalAlpha = 0.95;
     lg.drawImage(FX.cone, 0, -260, 560, 520); lg.restore();
-    castShadows(lg, w, p.x, p.y, 520, 0.75, amb, vis, true, Math.cos(p.ang), Math.sin(p.ang), Math.cos(0.62)); // rocks and big bugs block the flashlight
+    castShadows(lg, w, p.x, p.y, 520, 0.75, amb, vis, false, Math.cos(p.ang), Math.sin(p.ang), Math.cos(0.62)); // rocks block the flashlight
     gg.save(); gg.translate(p.x, p.y); gg.rotate(p.ang); gg.globalAlpha = 0.1; gg.drawImage(FX.cone, 0, -150, 330, 300); gg.restore(); // faint beam haze for the bloom
     E(p.x + Math.cos(p.ang) * 6, p.y + Math.sin(p.ang) * 6, 14, '120,240,255', 0.8); // helmet visor
     if (G.menu.ready) E(p.x + Math.cos(p.ang - 1) * 12, p.y + Math.sin(p.ang - 1) * 12, 26, catRgb(G.menu.ready), 1); // beacon in hand
