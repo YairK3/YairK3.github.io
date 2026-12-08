@@ -478,6 +478,7 @@ function buildAlienGrid() {
   if (!AG.head || AG.w !== w) { AG.gw = Math.ceil(w.W / AG.cs); AG.gh = Math.ceil(w.H / AG.cs); AG.head = new Int32Array(AG.gw * AG.gh); AG.w = w; }
   AG.head.fill(-1);
   const A = G.aliens;
+  if (A.length > AG.next.length) AG.next = new Int32Array(A.length * 2); // past 1024 bugs the links would be lost and queryAliens would never end
   for (let i = 0; i < A.length; i++) {
     const a = A[i];
     const c = clamp((a.x / AG.cs) | 0, 0, AG.gw - 1) + clamp((a.y / AG.cs) | 0, 0, AG.gh - 1) * AG.gw;
@@ -495,7 +496,7 @@ function queryAliens(x, y, rad) {
 }
 
 function spawnAlien(type, x, y, aggro, force) {
-  if (G.aliens.length >= G.maxAliens && !force) return null;
+  if (G.aliens.length >= (force ? G.maxAliens * 2 : G.maxAliens)) return null; // forced spawns (breaches, the titan) may pass the cap, but not without end
   const d = ALIENS[type];
   const hp = d.hp * (1 + (lvlScale(G.level) - 1) * 0.08) * G.diff.hp;
   const a = {
