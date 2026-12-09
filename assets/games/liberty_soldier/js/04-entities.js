@@ -59,6 +59,8 @@ const BARKS = {
   kills: ['Bugs down!', 'That\'s how Liberty does it!', 'Next!', 'Keep them coming!'],
   nest: ['Nest\'s gone!', 'Hole sealed for good!'],
   extract: ['Heron, we\'re ready!', 'Hold the pad!'],
+  leg: ['Leg\'s hit. Stim it.', 'Leg\'s gone stiff!', 'Can\'t run on this leg!'],
+  arm: ['Arm\'s hit. Aim\'s off.', 'Can\'t hold it steady!', 'Arm\'s shot. Stim it.'],
 };
 function bark(kind) {
   if ((G.barkCD || 0) > 0) return;
@@ -120,7 +122,7 @@ function screenToWorld(sx, sy) { return { x: (sx - VW / 2) / SCALE + G.cam.x, y:
 function startReload() {
   const p = G.player, w = curWeapon();
   if (p.reloadT > 0 || p.dead || w.ammo >= w.def.mag || w.mags <= 0) return;
-  p.reloadT = p.reloadMax = w.def.reload * (p.cur === 1 && hasModule('engineering', 3) ? 0.75 : 1); AU.play('reload', w.id); if (w.def.mag > 1) bark('reload'); // single-shot weapons reload every shot: no bark spam
+  p.reloadT = p.reloadMax = w.def.reload * (p.cur === 1 && hasModule('engineering', 3) ? 0.75 : 1) * (injured('arm') ? INJ.armReload : 1); AU.play('reload', w.id); if (w.def.mag > 1) bark('reload'); // single-shot weapons reload every shot: no bark spam
   if (w.def.mag > 1) { const md = decal(p.x + rand(-6, 6), p.y + rand(-6, 6), 3, '#25272b', 6); md.rot = p.ang + rand(-1, 1); } // the old magazine drops, with whatever was left in it
   if (G.tut) G.tut.reloaded = true;
 }
@@ -141,8 +143,8 @@ function throwGrenade() {
 }
 function useStim() {
   const p = G.player;
-  if (p.dead || p.stims <= 0 || (p.hp >= 100 && !(hasModule('medical') && p.stam < 1))) return; // with the Medical Bay a stim at full health still refills stamina
-  p.stims--; p.healT = 1; G.stat.stim = 0.9; AU.play('stim'); if (hasModule('medical')) p.stam = 1;
+  if (p.dead || p.stims <= 0 || (p.hp >= 100 && !(hasModule('medical') && p.stam < 1) && !injNeedsStim(p))) return; // with the Medical Bay a stim at full health still refills stamina; a stim also fixes hurt limbs and bleeding
+  p.stims--; p.healT = 1; G.stat.stim = 0.9; AU.play('stim'); if (hasModule('medical')) p.stam = 1; injStim(p);
   burst(p.x, p.y, 12, '#7dff8a', 80, 0.6, 3);
 }
 /* melee: V or middle mouse. Hits every alien in an arc in front of the soldier. */
@@ -180,7 +182,8 @@ function startDive() {
   let mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), my = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
   if (!mx && !my) { mx = Math.cos(p.ang); my = Math.sin(p.ang); }
   const l = Math.hypot(mx, my) || 1;
-  p.stam -= 0.25; p.diveA = Math.atan2(my, mx); p.dvx = mx / l * 165 * 1.6; p.dvy = my / l * 165 * 1.6; p.diveT = 0.45;
+  const dl = injured('leg') ? INJ.legDive : 1; // a hurt leg: a short dive
+  p.stam -= 0.25; p.diveA = Math.atan2(my, mx); p.dvx = mx / l * 165 * 1.6 * dl; p.dvy = my / l * 165 * 1.6 * dl; p.diveT = 0.45;
   AU.play('swing');
 }
 
@@ -189,6 +192,7 @@ function aimPoint(maxD) {
   const p = G.player;
   const m = screenToWorld(mouse.sx, mouse.sy);
   let tx = m.x, ty = m.y;
+  if (p.sway) { const c = Math.cos(p.sway), s = Math.sin(p.sway), ox = tx - p.x, oy = ty - p.y; tx = p.x + ox * c - oy * s; ty = p.y + ox * s + oy * c; } // a hurt arm wobbles the aim
   const dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy);
   if (d > maxD) { tx = p.x + (dx / d) * maxD; ty = p.y + (dy / d) * maxD; }
   return { x: clamp(tx, 20, G.world.W - 20), y: clamp(ty, 20, G.world.H - 20) };
@@ -246,7 +250,7 @@ function respawn() {
     const nx = x + Math.cos(a) * r, ny = y + Math.sin(a) * r;
     if (freeSpot(nx, ny, 20)) { x = nx; y = ny; break; }
   }
-  p.x = x; p.y = y; p.vx = p.vy = 0; p.hp = 100; p.dead = false; p.ragT = p.diveT = p.proneT = p.jumpT = p.healT = 0; p.stam = 1; p.dropT = 2.8; p.inv = 0; p.reinforce = true; // blue beam first, then the pod (steerable with WASD)
+  injClear(p); p.x = x; p.y = y; p.vx = p.vy = 0; p.hp = 100; p.dead = false; p.ragT = p.diveT = p.proneT = p.jumpT = p.healT = 0; p.stam = 1; p.dropT = 2.8; p.inv = 0; p.reinforce = true; // blue beam first, then the pod (steerable with WASD)
   msg('WASD: steer your pod onto bugs', '#5aaaff');
   p.weapons[0] = makeWeapon(primaryId()); p.cur = 0; p.reloadT = 0;
   p.stims = Math.max(p.stims, 2); p.nades = Math.max(p.nades, 2);
@@ -300,9 +304,10 @@ function updatePlayer(dt) {
   p.meleeT = Math.max(0, p.meleeT - dt); p.swing = Math.max(0, p.swing - dt); p.climbT = Math.max(0, (p.climbT || 0) - dt);
   if (p.hp < 35) { p.heartT = (p.heartT || 0) - dt; if (p.heartT <= 0) { p.heartT = 0.9; AU.play('heart'); } }
   if (p.healT > 0) { p.healT -= dt; p.hp = Math.min(100, p.hp + 100 * dt); }
+  updateInjury(p, dt); // limb injuries: aim sway, bleeding (04c-injury)
 
   // aim
-  { const m = screenToWorld(mouse.sx, mouse.sy); p.ang = Math.atan2(m.y - p.y, m.x - p.x); }
+  { const m = screenToWorld(mouse.sx, mouse.sy); p.ang = Math.atan2(m.y - p.y, m.x - p.x) + (p.sway || 0); }
 
   // ragdoll (flung by a blast), dive and getting up: no other actions
   if (p.ragT > 0) {
@@ -342,9 +347,10 @@ function updatePlayer(dt) {
   const wantSprint = (keys.ShiftLeft || keys.ShiftRight) && len > 0.1;
   p.sprint = wantSprint && p.stam > 0.02;
   const lungs = hasBooster('lungs'), heat = G.hz && G.hz.k === 'heat' ? 0.5 : 1;
-  if (p.sprint) p.stam = Math.max(0, p.stam - dt * (lungs ? 0.18 : 0.28)); else p.stam = Math.min(1, p.stam + dt * (len > 0.1 ? 0.12 : 0.22) * (lungs ? 1.4 : 1) * heat);
+  if (p.sprint) p.stam = Math.max(0, p.stam - dt * (lungs ? 0.18 : 0.28) * (injured('leg') ? 1.6 : 1)); else p.stam = Math.min(1, p.stam + dt * (len > 0.1 ? 0.12 : 0.22) * (lungs ? 1.4 : 1) * heat);
   const wcur = curWeapon(), held = carrying();
-  const sp = 165 * (p.sprint ? 1.55 : 1) * (p.reloadT > 0 ? 0.85 : 1) * (wcur.def.heavy ? 0.85 : 1) * (held ? 0.65 : 1) * (G.hz && G.hz.quake > 0 ? 0.55 : 1);
+  const slow = (p.reloadT > 0 ? 0.85 : 1) * (wcur.def.heavy ? 0.85 : 1) * (held ? 0.65 : 1) * (G.hz && G.hz.quake > 0 ? 0.55 : 1);
+  const sp = 165 * (p.sprint ? (injured('leg') ? INJ.legSprint : 1.55) : 1) * slow * injSpeed(p, slow); // a hurt leg limps (capped against the other slows)
   const k = 1 - Math.exp(-dt * 14);
   p.vx = lerp(p.vx, mx * sp, k); p.vy = lerp(p.vy, my * sp, k);
   p.x += p.vx * dt; p.y += p.vy * dt;
@@ -369,7 +375,7 @@ function updatePlayer(dt) {
         let a = p.ang;
         if (d.arc) { fireArc(p, d, mx2, my2); G.shots++; }
         else for (let pi = 0; pi < (d.pellets || 1); pi++) { // the scattergun fires several pellets
-          a = p.ang + (Math.random() - 0.5) * d.spread;
+          a = p.ang + (Math.random() - 0.5) * d.spread * (injured('arm') ? INJ.armSpread : 1);
           const nb = fireBullet(mx2, my2, a, d.speed * (d.flame ? rand(0.8, 1.1) : d.pellets ? rand(0.85, 1.1) : 1), d.dmg, 0, d.range / d.speed, d.blast, d.color);
           if (nb) { nb.flame = !!d.flame; nb.inc = !!d.incendiary; nb.pierce = !!d.pierce; nb.pen = d.pen; nb.impact = d.impact || 0; if (d.pierce) nb.hits = []; nb.pb = 16; } // pb: also checks the 16 units between the body and the muzzle
           if (!d.flame) G.shots++;
@@ -382,7 +388,7 @@ function updatePlayer(dt) {
         }
         if (d.backblast) { for (let i = 0; i < 6; i++) part(p.x - Math.cos(p.ang) * 14, p.y - Math.sin(p.ang) * 14, -Math.cos(p.ang + rand(-0.5, 0.5)) * 120, -Math.sin(p.ang + rand(-0.5, 0.5)) * 120, 0.5, 6, 'rgba(200,200,200,.6)', 0.9, 14); }
         G.shake = Math.max(G.shake, d.backblast || d.pierce ? 5 : d.flame ? 0.5 : 1.5);
-        G.kick.x -= Math.cos(p.ang) * (d.recoil || 0); G.kick.y -= Math.sin(p.ang) * (d.recoil || 0); G.bloom = Math.min(14, G.bloom + (d.recoil || 0) * 0.9); p.heat = (p.heat || 0) + 1; // recoil
+        G.kick.x -= Math.cos(p.ang) * (d.recoil || 0); G.kick.y -= Math.sin(p.ang) * (d.recoil || 0); G.bloom = Math.min(injured('arm') ? 20 : 14, G.bloom + (d.recoil || 0) * (injured('arm') ? 1.6 : 0.9) + (injured('arm') ? 1.5 : 0)); p.heat = (p.heat || 0) + 1; // recoil
         const kick = d.backblast || d.pierce ? 120 : d.flame ? 1 : 8; p.vx -= Math.cos(p.ang) * kick; p.vy -= Math.sin(p.ang) * kick;
         if (d.flame) AU.loop('flame'); else AU.play(d.sound);
         G.noise = Math.max(G.noise || 0, (d.flame ? 220 : d.blast || d.backblast ? 520 : d.pierce ? 480 : d.oneHand ? 300 : 380) * (hasModule('scramblers', 3) ? 0.7 : 1)); // bugs hear gunfire
@@ -596,7 +602,9 @@ function updateBreaches(dt) {
 /* brutes and chargers turn slowly (rad/s), so you can get round to their unarmoured back */
 const HEAVY_TURN = 1.1;
 function heavyTurn(a, dx, dy, dt, rate) { const d = angDiff(a.ang, Math.atan2(dy, dx)); a.ang += clamp(d, -rate * dt, rate * dt); }
-function bugHit(dmg, a) { const p = G.player; if (p.diveT > 0.2 || p.jumpT > 0) return; for (const sh of G.shields) if (d2(p.x, p.y, sh.x, sh.y) < sh.r * sh.r && d2(a.x, a.y, sh.x, sh.y) >= sh.r * sh.r) return; hurtPlayer(dmg, false, a.x, a.y); }
+function bugHit(dmg, a) { const p = G.player; if (p.diveT > 0.2 || p.jumpT > 0) return; for (const sh of G.shields) if (d2(p.x, p.y, sh.x, sh.y) < sh.r * sh.r && d2(a.x, a.y, sh.x, sh.y) >= sh.r * sh.r) return;
+  const hp0 = p.hp; hurtPlayer(dmg, false, a.x, a.y);
+  if (!p.dead) injHit(hp0 - p.hp, a.type === 'brute' || a.type === 'charger' || a.type === 'titan' ? 'heavy' : Math.abs(angDiff(p.ang, Math.atan2(a.y - p.y, a.x - p.x))) < 1 ? 'front' : 'side'); } // heavy hits can injure a limb
 /* bile spewer artillery: an arcing glob with a ground marker, splash damage and a lingering puddle */
 function lobBile(x, y, tx, ty) { G.lobs.push({ sx: x, sy: y, tx, ty, t: 0, flight: 1.1 }); AU.play('acid', 0, x, y); }
 /* armour: pen below armour bounces off with sparks, equal pen does half damage, higher pen full. pen undefined = ignores armour (fire, lasers, crushing). */
@@ -869,7 +877,7 @@ function updateBullets(dt) {
       } else if (shieldBlocks(b.x, b.y)) {
         dead = true; burst(b.x, b.y, 6, '#9fe8ff', 80, 0.3, 2.5); break;
       } else if (!p.dead && p.dropT <= 0 && d2(b.x, b.y, p.x, p.y) < (p.r + 5) * (p.r + 5)) {
-        hurtPlayer(b.dmg, false, b.x - b.vx, b.y - b.vy); dead = true;
+        { const hp0 = p.hp; hurtPlayer(b.dmg, false, b.x - b.vx, b.y - b.vy); if (!p.dead) injHit(hp0 - p.hp, 'front'); } dead = true;
         decal(b.x, b.y, 10, 'rgba(240,170,40,.35)', 1);
         break;
       }
@@ -962,7 +970,9 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
       if (dealt >= 15 && hp0 - p.hp >= 8 && !p.dead) { // ragdoll: flung away, spinning (not when the shield pack soaked it)
         p.ragT = 0.6; p.diveT = 0; p.proneT = 0; p.ragAng = p.ang;
         p.rvx = (p.x - x) / (d || 1) * 520; p.rvy = (p.y - y) / (d || 1) * 520; p.spin = (Math.random() < 0.5 ? -1 : 1) * rand(10.5, 21);
+        p.ragLand = 1; // may hurt a leg on landing (updateInjury)
       }
+      if (!p.dead) injHit(hp0 - p.hp, 'blast', d < (r + p.r) * 0.45); // a blast at your feet hurts a leg, farther out an arm
     }
   }
 }
@@ -1004,7 +1014,7 @@ function updateEffects(dt) {
     const l = G.lobs[i]; l.t += dt;
     if (l.t < l.flight) continue;
     if (shieldBlocks(l.tx, l.ty)) { burst(l.tx, l.ty, 12, '#9fe8ff', 120, 0.4, 3); AU.play('shieldhit', 0, l.tx, l.ty); G.lobs.splice(i, 1); continue; } // splashes on the dome
-    if (!pl.dead && d2(pl.x, pl.y, l.tx, l.ty) < (60 + pl.r) ** 2) { G.stat.bile = 1.2; hurtPlayer(28, false, l.tx, l.ty); }
+    if (!pl.dead && d2(pl.x, pl.y, l.tx, l.ty) < (60 + pl.r) ** 2) { G.stat.bile = 1.2; const hp0 = pl.hp; hurtPlayer(28, false, l.tx, l.ty); if (!pl.dead) injHit(hp0 - pl.hp, 'bile'); }
     G.puddles.push({ x: l.tx, y: l.ty, r: 52, life: 4, max: 4 });
     burst(l.tx, l.ty, 14, '#ffb21e', 140, 0.5, 3); decal(l.tx, l.ty, 40, 'rgba(230,150,20,.4)', 1); AU.play('acid', 0, l.tx, l.ty);
     G.lobs.splice(i, 1);

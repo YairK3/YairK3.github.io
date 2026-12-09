@@ -697,3 +697,13 @@ button[data-tip], .lo-card[data-tip], input[data-tip] { cursor: pointer; }
 .perks li.on { color: #cfe3c8; } .perks em { font-style: normal; display: inline-block; min-width: 26px; color: #8a96a4; } .perks li.on em { color: #ffd23c; }
 .restart.off { opacity: .45; cursor: default; }
 .setcols .vetbox .restart { margin: 8px 0 0; width: 100%; font-size: 13px; }
+
+/* limb injury doll beside the HP bar (04c-injury, 10-hud) */
+#doll { width: 15px; height: 22px; margin: -3px 0; flex: none; overflow: visible; }
+#doll * { stroke: rgba(0,0,0,.6); stroke-width: .8; paint-order: stroke; }
+#doll * { fill: rgba(232,236,241,.5); transition: fill .2s; }
+#doll.leg .d-l, #doll.arm .d-a { fill: #ff3a24; filter: drop-shadow(0 0 2px #ff3a24); animation: dollPulse .7s infinite alternate; }
+#doll.bleed .d-t { fill: #c8281e; animation: dollPulse .45s infinite alternate; }
+#doll.new { animation: dollPop .3s; }
+@keyframes dollPulse { from { opacity: 1; } to { opacity: .45; } }
+@keyframes dollPop { 0% { transform: scale(1.6); } 100% { transform: none; } }

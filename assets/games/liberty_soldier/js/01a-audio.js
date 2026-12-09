@@ -243,6 +243,7 @@ const AU = (() => {
     hurt() { tone(160, 0.2, 'sawtooth', 0.25, 0.5); hiss(0.15, 0.2, 800); },
     stim() { hiss(0.08, 0.15, 5000, 2, 1, 0, 'bandpass'); hiss(0.3, 0.18, 6000, 1, 0.3, 0.05); tone(700, 0.3, 'sine', 0.15, 1.5, 0.05); },
     heart() { tone(55, 0.14, 'sine', 0.5, 0.7); tone(55, 0.12, 'sine', 0.38, 0.7, 0.2); },
+    injury() { hiss(0.04, 0.3, 2600, 3, 0.5, 0, 'bandpass'); tone(120, 0.28, 'triangle', 0.28, 0.55); tone(380, 0.18, 'sine', 0.07, 0.6, 0.07); }, // a limb takes a bad hit: crack and a dull thud
     pdeath() { tone(140, 0.7, 'sawtooth', 0.3, 0.3); tone(55, 1, 'sine', 0.5, 0.5, 0.1); },
     /* ---- interface ---- */
     beep(n) { tone(520 + (n || 0) * 80, 0.06, 'square', 0.12); },

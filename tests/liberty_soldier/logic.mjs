@@ -219,6 +219,31 @@ try {
     });
     check(r.bad === 0 && r.n > 0, 'positions and health stay finite through a 4 s brawl (' + JSON.stringify(r) + ')');
   }
+
+  console.log('Limb injuries');
+  {
+    const r = await page.evaluate(() => {
+      const p = G.player, out = {}, tut = G.tut;
+      injClear(p); p.dead = false; p.hp = 100;
+      G.tut = { i: 0 }; out.noTut = !injure('leg', 1) && !injured('leg'); G.tut = null;
+      out.legHit = injure('leg', 1) && injured('leg');
+      out.armHit = injure('arm', 1) && injured('arm');
+      p.walk = 0; out.legSlow = injSpeed(p, 1) < 0.8;
+      out.capped = injSpeed(p, 0.3) >= 0.9 * 0.99; // stacked with a big slow the leg adds nothing more
+      out.sway = (updateInjury(p, 0.016), true);
+      out.chance = injChance(5) === 0 && injChance(40) > 0;
+      p.hp = 100; p.stims = 1; useStim(); out.stimCures = !injured('leg') && !injured('arm') && p.stims === 0;
+      p.bleed = 3; p.hp = 6; for (let i = 0; i < 100; i++) updateInjury(p, 0.05); out.bleedSafe = p.hp >= 5 && p.bleed <= 0;
+      G.tut = tut; injClear(p);
+      return out;
+    });
+    check(r.noTut, 'no injuries in the tutorial');
+    check(r.legHit && r.armHit, 'legs and arms can be injured independently');
+    check(r.legSlow && r.capped, 'a hurt leg slows you, capped against other slows');
+    check(r.chance, 'light hits never injure, heavy ones can');
+    check(r.stimCures, 'a stim at full health cures injuries');
+    check(r.bleedSafe, 'bleeding stops and never kills');
+  }
 } catch (e) {
   failures.push('crashed: ' + (e && e.message || e));
   console.log('  FAIL crashed: ' + (e && e.stack || e));

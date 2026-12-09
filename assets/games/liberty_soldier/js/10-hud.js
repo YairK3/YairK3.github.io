@@ -144,6 +144,7 @@ function updateHUD(dt) {
     const pk = p.pack, sh = pk && pk.id === 'shieldpack' ? pk.sh / pk.maxSh : 0;
     HUD.set('shFill', 'width', (sh * 100).toFixed(1) + '%');
     HUD.set('wpn', 'cls', (hp < 35 && !p.dead ? 'low' : '') + (p.healT > 0 ? ' heal' : ''));
+    { const dc = injDollCls(p); if (HUD.dollCls !== dc) { HUD.dollCls = dc; $('doll').setAttribute('class', dc); } } // limb doll (an SVG: className is read-only)
   }
   HUD.set('stFill', 'width', (clamp(p.stam, 0, 1) * 100).toFixed(1) + '%');
   HUD.set('nadeTxt', 'html', SMALL.nade + '<span>' + p.nades + '</span><small>/' + maxNades() + '</small>');

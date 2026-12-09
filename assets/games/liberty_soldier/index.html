@@ -28,6 +28,7 @@
     <div class="w-vit">
       <svg class="vi" viewBox="0 0 16 16"><path d="M6 1.5h4v4.5h4.5v4H10v4.5H6V10H1.5V6H6z"/></svg>
       <div class="hpb2" id="hpBar"><i id="shFill"></i><i id="hpTrail"></i><i id="hpFill"></i><span id="hpNum"></span></div>
+      <svg id="doll" class="doll" viewBox="0 0 20 30"><circle class="d-h" cx="10" cy="3.6" r="2.9"/><path class="d-t" d="M6.3 7.6h7.4l.6 9.6H5.7z"/><path class="d-a" d="M5.6 7.8l-2.4 1-1.6 8.4 2 .4 1.7-6.4zM14.4 7.8l2.4 1 1.6 8.4-2 .4-1.7-6.4z"/><path class="d-l" d="M5.8 17.8h3.8l-.5 11.2H6zM10.4 17.8h3.8l-.2 11.2h-3.1z"/></svg>
     </div>
     <div class="w-stam"><i id="stFill"></i></div>
     <div class="w-kit"><span id="nadeTxt" class="it"></span><span id="stimTxt" class="it"></span><span id="wAlt"></span></div>
@@ -63,7 +64,7 @@ let failed=false;
 window.addEventListener('error',e=>{failed=true;const l=$('loading');if(l&&l.isConnected)l.textContent='Something went wrong: '+e.message;});
 (async function(){
  const BASE='js/',VER='2026-12-09c2';window.__VER=VER;/* bump VER (and the style.css tag) whenever any js/ or css file changes */
- const FILES=[['01-core.js'],['01a-audio.js'],['02-data.js'],['02b-story.js'],['03-world.js','Scanning planet…'],['04-entities.js'],['05-callins.js'],['06-mission.js'],['06b-objectives.js'],['07-art.js'],['08-fx.js'],['09-render.js'],['10-hud.js'],['11-main.js','Preparing drop…']];
+ const FILES=[['01-core.js'],['01a-audio.js'],['02-data.js'],['02b-story.js'],['03-world.js','Scanning planet…'],['04-entities.js'],['04c-injury.js'],['05-callins.js'],['06-mission.js'],['06b-objectives.js'],['07-art.js'],['08-fx.js'],['09-render.js'],['10-hud.js'],['11-main.js','Preparing drop…']];
  for(const[f]of FILES){const l=document.createElement('link');l.rel='preload';l.as='script';l.href=BASE+f+'?v='+VER;document.head.appendChild(l);}
  let n=0;
  for(const[f,msg]of FILES){

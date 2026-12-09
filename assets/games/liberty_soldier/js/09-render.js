@@ -431,10 +431,12 @@ function drawPlayer(p) {
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   const sp = Math.hypot(p.vx, p.vy) / 165, wk = Math.min(1, sp), st = Math.sin(p.walk * 6) * 5 * wk * (p.sprint ? 1.4 : 1); // feet come together at rest
   if (p.ragT <= 0 && p.diveT <= 0 && p.proneT <= 0) { if (p.sprint && sp > 0.5) ctx.scale(1.06, 0.96); else { const bob = 1 + Math.sin(G.t * 2) * 0.012 + Math.abs(Math.cos(p.walk * 6)) * 0.02 * wk; ctx.scale(bob, bob); } } // sprint lean / breathing and step bob
+  const limp = p.inj && p.inj.leg && p.ragT <= 0 && p.diveT <= 0 && p.proneT <= 0 ? wk : 0; // hurt leg: a lurch onto the good leg each step
+  if (limp) { const lp = Math.max(0, Math.sin(p.walk * 6)); ctx.translate(-lp * 1.2 * limp, lp * 1.8 * limp); ctx.rotate(lp * 0.08 * limp); }
   ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(0, 0, 14, 15, 0, 0, TAU); ctx.fill(); // dark underlay: readable on snow
   // legs and boots: thighs swing from the hips, toe caps catch the light
-  ctx.strokeStyle = '#2a2e26'; ctx.lineWidth = 4.2; ctx.beginPath(); ctx.moveTo(-2, -5); ctx.lineTo(-1 + st * 0.9, -7); ctx.moveTo(-2, 5); ctx.lineTo(-1 - st * 0.9, 7); ctx.stroke();
-  for (let s = -1; s <= 1; s += 2) { const by = s * 7, bxx = s < 0 ? -1 + st : -1 - st;
+  ctx.strokeStyle = '#2a2e26'; ctx.lineWidth = 4.2; ctx.beginPath(); ctx.moveTo(-2, -5); ctx.lineTo(-1 + st * 0.9, -7); ctx.moveTo(-2, 5); ctx.lineTo(-1 - st * (limp ? 0.4 : 0.9), 7); ctx.stroke();
+  for (let s = -1; s <= 1; s += 2) { const by = s * 7, bxx = s < 0 ? -1 + st : -1 - st * (limp ? 0.45 : 1);
     ctx.fillStyle = '#16191d'; ctx.beginPath(); ctx.ellipse(bxx, by, 5.8, 3.6, 0, 0, TAU); ctx.fill();
     ctx.fillStyle = 'rgba(160,170,180,.35)'; ctx.beginPath(); ctx.ellipse(bxx + 2.4, by + ly * 1.2, 2.2, 1.6, 0, 0, TAU); ctx.fill(); }
   // cape: dark navy, shaded along its length, with folds, a yellow border and our own chevron emblem; flutters more when moving fast
@@ -499,6 +501,9 @@ function drawPlayer(p) {
   ctx.fillStyle = '#3a3e36'; ctx.fillRect(3, -4.5, 3, 3); ctx.fillRect(3, 1.5, 3, 3); // chest pouches
   for (let s = -1; s <= 1; s += 2) { ctx.fillStyle = '#d9d0b2'; ctx.beginPath(); ctx.ellipse(1, s * 10.5, 5.2, 3.5, -s * 0.2, 0, TAU); ctx.fill(); soldierLit(1, s * 10.5, 5.2, 3.5, lx, ly, 0.6);
     ctx.strokeStyle = '#f2c230'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(1, s * 10.5, 5.2, 3.5, -s * 0.2, 0, TAU); ctx.stroke(); }
+  if (p.inj && (p.inj.arm || p.inj.leg)) { ctx.fillStyle = '#c42a1e'; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 0.8; // red field dressings: on the left shoulder for an arm, the right hip for a leg
+    if (p.inj.arm) { ctx.beginPath(); ctx.rect(-0.6, -14.2, 2.6, 7.4); ctx.fill(); ctx.stroke(); }
+    if (p.inj.leg) { ctx.beginPath(); ctx.ellipse(-7.5, 9.5, 2.8, 2.2, 0.5, 0, TAU); ctx.fill(); ctx.stroke(); } }
   // angular helmet with a black T-visor and a glint that sweeps across it (blue glow stays in the glow map)
   ctx.fillStyle = '#d4cbad'; ctx.beginPath();
   for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + Math.PI / 6, rr = k === 0 || k === 5 ? 7.8 : 7; if (k) ctx.lineTo(1 + Math.cos(a) * rr, Math.sin(a) * rr); else ctx.moveTo(1 + Math.cos(a) * rr, Math.sin(a) * rr); }
@@ -758,7 +763,11 @@ function drawMarkers() {
 }
 /* crosshair: blooms with recoil; a ring around it shows the magazine (red when low) or the reload filling up */
 function drawCrosshair() {
-  const x = mouse.sx, y = mouse.sy;
+  let x = mouse.sx, y = mouse.sy;
+  { const p = G.player; if (p && p.sway && !p.dead) { // hurt arm: the crosshair wobbles round the soldier with the aim
+    const px = (p.x - G.cam.x) * SCALE + VW / 2, py = (p.y - G.cam.y) * SCALE + VH / 2, c = Math.cos(p.sway), s = Math.sin(p.sway), ox = x - px, oy = y - py;
+    x = px + ox * c - oy * s; y = py + ox * s + oy * c;
+    ctx.strokeStyle = 'rgba(255,90,70,.55)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(mouse.sx, mouse.sy, 4, 0, TAU); ctx.moveTo(mouse.sx, mouse.sy); ctx.lineTo(x, y); ctx.stroke(); } } // a faint mark where you point, tied to where the shot goes
   const bl = G.bloom; // crosshair blooms with recoil
   ctx.beginPath(); ctx.arc(x, y, 9 + bl, 0, TAU);
   ctx.moveTo(x - 15 - bl, y); ctx.lineTo(x - 5 - bl, y); ctx.moveTo(x + 5 + bl, y); ctx.lineTo(x + 15 + bl, y);
