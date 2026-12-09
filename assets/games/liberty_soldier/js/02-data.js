@@ -13,6 +13,10 @@ const WEAPONS = {
   smg: { name: 'SMG-9 Ranger', short: 'SMG', flags: 'One-handed: fires while carrying the black box', mag: 40, mags: 7, maxMags: 9, recoil: 1.2, rate: 0.07, dmg: 14, spread: 0.1, speed: 900, reload: 1.3, range: 520, sound: 'smg', color: '#ffe27a', pen: 1, oneHand: true }, // one-handed: fires while carrying the black box
   dmr: { name: 'MR-3 Marksman', short: 'MARKSMAN', mag: 15, mags: 6, maxMags: 8, recoil: 5, rate: 0.32, dmg: 75, spread: 0.008, speed: 1500, reload: 2.0, range: 950, sound: 'dmr', color: '#fff0a0', pen: 2 },
   gl: { name: 'GL-6 Grenade Launcher', short: 'GL', recoil: 5, mag: 8, mags: 3, maxMags: 4, rate: 0.45, dmg: 0, blast: { r: 65, dmg: 180 }, spread: 0.03, speed: 520, reload: 2.8, range: 480, sound: 'gl', color: '#ffb347', pen: 2 },
+  /* sidearms (key 3): one-handed, quick to draw, endless spare magazines (inf) */
+  pistol: { name: 'PS-4 Steward', short: 'STEWARD', side: true, oneHand: true, inf: true, mag: 15, mags: 4, maxMags: 4, recoil: 1.5, rate: 0.16, dmg: 24, spread: 0.06, speed: 950, reload: 1.0, range: 560, sound: 'pistol', color: '#ffe27a', pen: 1, noise: 260, flags: 'Endless spare mags, quiet' },
+  revolver: { name: 'HR-6 Magistrate', short: 'MAGISTRATE', side: true, oneHand: true, inf: true, mag: 6, mags: 4, maxMags: 4, recoil: 5, rate: 0.42, dmg: 95, spread: 0.02, speed: 1300, reload: 2.0, range: 720, sound: 'revolver', color: '#fff0a0', pen: 2, noise: 400, flags: 'Six heavy rounds, pierces light armour' },
+  mpistol: { name: 'MP-3 Hornet', short: 'HORNET', side: true, oneHand: true, inf: true, mag: 24, mags: 4, maxMags: 4, recoil: 1, rate: 0.045, burst: 3, gap: 0.26, dmg: 16, spread: 0.13, speed: 900, reload: 1.3, range: 480, sound: 'mpistol', color: '#ffe27a', pen: 1, noise: 300, flags: 'Three-round bursts' },
 };
 
 /* Stratagems. Pick up to 5 on the briefing screen; extraction is always added. No code may be a prefix of another. */
@@ -37,6 +41,7 @@ const CALLINS = [
   { id: 'rail', name: 'Railgun', code: 'DRDULR', cd: 110, delay: 1.5, kind: 'pod', pod: 'rail', icon: 'rail', cat: 'weapon', tint: '#4fc3ff', desc: 'Pierces every alien in a line.' },
   { id: 'gl', name: 'Grenade Launcher', code: 'DLULD', cd: 110, delay: 1.5, kind: 'pod', pod: 'gl', icon: 'gl', cat: 'weapon', tint: '#4fc3ff', desc: 'Explosive rounds, 8 per magazine.' },
   { id: 'arc', name: 'Arc Thrower', code: 'DRULR', cd: 110, delay: 1.5, kind: 'pod', pod: 'arc', icon: 'arc', cat: 'weapon', tint: '#4fc3ff', desc: 'Lightning that chains through up to 5 bugs. Great against swarms.' },
+  { id: 'walker', name: 'Oathkeeper Walker', code: 'LDRDU', cd: 300, delay: 2.0, kind: 'pod', pod: 'walker', icon: 'walker', cat: 'weapon', uses: 2, tint: '#4fc3ff', desc: 'A two-legged combat walker. E to board. Autocannon and a rocket pod; it soaks the hits until it breaks.' },
   /* backpacks: one on your back at a time (X uses it); dropped where you die */
   { id: 'jump', name: 'Jump Pack', code: 'DUUDU', cd: 90, delay: 1.5, kind: 'pod', pod: 'jump', icon: 'jump', cat: 'pack', tint: '#4fc3ff', desc: 'X: leap over bugs and rocks; landing knocks small bugs away. Recharges in 5 s.' },
   { id: 'dog', name: 'Guard Dog', code: 'DUULR', cd: 120, delay: 1.5, kind: 'pod', pod: 'dog', icon: 'dog', cat: 'pack', tint: '#4fc3ff', desc: 'A drone circles you and shoots nearby bugs.' },
@@ -62,9 +67,20 @@ const START_UNLOCKED = ['strafe', 'barrage', 'sentry', 'mg', 'resupply', 'precis
 const UNLOCK_COST = { napalm: { c: 6, r: 0 }, heavy: { c: 6, r: 0 }, laser: { c: 10, r: 2 }, stun: { c: 6, r: 0 }, mortar: { c: 8, r: 0 }, shield: { c: 5, r: 0 }, rsentry: { c: 8, r: 1 },
   rocket: { c: 6, r: 0 }, flame: { c: 6, r: 0 }, rail: { c: 8, r: 1 }, gl: { c: 6, r: 0 },
   smg: { c: 4, r: 0 }, dmr: { c: 6, r: 1 }, // primaries too (rifle and scattergun are free)
-  jump: { c: 5, r: 0 }, dog: { c: 8, r: 1 }, shieldpack: { c: 6, r: 1 } }; // backpacks (the supply pack is free)
+  revolver: { c: 6, r: 1 }, mpistol: { c: 5, r: 0 }, contact: { c: 4, r: 0 }, firebrand: { c: 6, r: 0 }, stunnade: { c: 5, r: 0 }, smokecan: { c: 4, r: 0 }, // sidearms and throwables (Steward and frag are free)
+  walker: { c: 10, r: 2 }, jump: { c: 5, r: 0 }, dog: { c: 8, r: 1 }, shieldpack: { c: 6, r: 1 } }; // backpacks (the supply pack is free)
 const PRIMARIES = ['rifle', 'shotgun', 'smg', 'dmr'];
 const PRIMARY_DESC = { rifle: 'All-rounder. 30 rounds.', shotgun: 'Eight incendiary pellets. Deadly up close; bugs keep burning.', smg: 'Fast and one-handed: shoots while carrying the black box.', dmr: 'Slow, accurate, hard-hitting. Pierces light armour.' };
+const SIDEARMS = ['pistol', 'revolver', 'mpistol'];
+const SIDEARM_DESC = { pistol: 'Service pistol. Fast, quiet, never runs dry.', revolver: 'Six slow, heavy rounds. Punches through light armour.', mpistol: 'Three-round bursts. Hoses down small bugs.' };
+/* throwables (G), one type per mission, picked on the briefing. extra = carried count vs. frag; seal = drops into bug holes and seals them */
+const THROWABLES = {
+  frag: { name: 'HG-1 Frag', short: 'FRAG', extra: 0, seal: true, col: '#3a4a2a', desc: 'Big blast after a 1.6 s fuse. Seals bug holes.' },
+  contact: { name: 'HG-3 Contact', short: 'CONTACT', extra: 0, seal: true, col: '#7a3328', desc: 'Goes off the moment it touches a bug or the ground. Smaller blast. Seals bug holes.' },
+  firebrand: { name: 'HG-5 Firebrand', short: 'FIREBRAND', extra: -1, seal: true, col: '#b4502a', desc: 'Small blast, then the ground burns for 8 s. Seals bug holes.' },
+  stunnade: { name: 'HG-7 Stun', short: 'STUN', extra: -1, seal: false, col: '#2f6a8c', desc: 'Freezes bugs nearby: small ones 4 s, heavies 2 s. Harmless to you. Bounces off bug holes.' },
+  smokecan: { name: 'HG-2 Smoke', short: 'SMOKE', extra: 1, seal: false, col: '#8a8f94', desc: 'A cloud for 12 s. Bugs can\'t see through it. Lose a hunt or slip past a patrol.' },
+};
 
 /* boosters: one passive perk per mission, picked on the briefing screen */
 const BOOSTERS = {
@@ -73,6 +89,35 @@ const BOOSTERS = {
   packed: { name: 'Packed Pod', desc: 'Reinforce with full ammo, grenades and stims.' },
   budget: { name: 'Extra Reinforcements', desc: '+2 reinforcements every mission.' },
 };
+
+/* armour sets: picked on the briefing Loadout tab. The weight class trades speed and stamina regen against damage taken;
+   each set carries one passive (`pas`, checked with armourHas(k)). 'oathline' is the default and plays exactly like the old soldier. */
+const ARMOUR_WT = {
+  light: { name: 'Light', spd: 1.1, stam: 1.3, dmg: 1.2, pips: 1 },
+  medium: { name: 'Medium', spd: 1, stam: 1, dmg: 1, pips: 2 },
+  heavy: { name: 'Heavy', spd: 0.88, stam: 0.75, dmg: 0.78, pips: 3 },
+};
+const ARMOUR_PAS = {
+  quiet: { name: 'Low Profile', desc: 'Bugs spot you 25% closer and hear your shots 25% less far.' },
+  hands: { name: 'Fast Hands', desc: 'Reload 25% faster.' },
+  none: { name: 'Standard Issue', desc: 'No passive. No surprises.' },
+  medkit: { name: 'Field Kit', desc: '+2 stims.' },
+  bandolier: { name: 'Bandolier', desc: '+2 grenades.' },
+  lining: { name: 'Blast Lining', desc: 'Explosions do half damage to you and never knock you down.' },
+};
+const ARMOURS = [
+  { id: 'skein', name: 'LC-11 Skein', wt: 'light', pas: 'quiet', col: '#4fd1c5' },
+  { id: 'courier', name: 'LC-14 Courier', wt: 'light', pas: 'hands', col: '#e8a23a' },
+  { id: 'oathline', name: 'LC-30 Oath Line', wt: 'medium', pas: 'none', col: '#f2c230' },
+  { id: 'mender', name: 'LC-36 Mender', wt: 'medium', pas: 'medkit', col: '#6fdc7a' },
+  { id: 'bulwark', name: 'LC-60 Bulwark', wt: 'heavy', pas: 'bandolier', col: '#e0603a' },
+  { id: 'anvil', name: 'LC-68 Anvil', wt: 'heavy', pas: 'lining', col: '#7ab0e8' },
+];
+const ARMOUR_BY_ID = Object.fromEntries(ARMOURS.map(a => [a.id, a]));
+const DEFAULT_ARMOUR = 'oathline';
+Object.assign(UNLOCK_COST, { skein: { c: 5, r: 0 }, courier: { c: 5, r: 0 }, bulwark: { c: 6, r: 0 }, anvil: { c: 8, r: 1 }, mender: { c: 4, r: 0 } }); // the Oath Line is free
+function armourTip(a) { const w = ARMOUR_WT[a.wt], pc = v => (v > 1 ? '+' : '') + Math.round((v - 1) * 100) + '%';
+  return a.name + ' · ' + w.name + '&#10;' + (a.wt === 'medium' ? 'Speed, stamina and damage taken: standard' : 'Speed ' + pc(w.spd) + ' · Stamina regen ' + pc(w.stam) + ' · Damage taken ' + pc(w.dmg)) + '&#10;' + ARMOUR_PAS[a.pas].name + ': ' + ARMOUR_PAS[a.pas].desc; }
 
 /* planet hazards: one per mission from mission 2 (frost worlds never get heat) */
 const HAZARDS = {
@@ -113,6 +158,7 @@ const ORDER_TYPES = [
   { k: 'caches', text: n => 'Open ' + n + ' supply caches', goal: 10 },
   { k: 'extract', text: n => 'Extract ' + n + ' times', goal: 3 },
   { k: 'samples', text: n => 'Extract with ' + n + ' samples', goal: 20 },
+  { k: 'flyer', text: n => 'Kill ' + n + ' descants', goal: 25, min: 3 }, // min: only offered once that mission is reached
 ];
 /* balance stops growing with the mission number here; past it the difficulty slider is the knob (the planet itself still changes) */
 const SCALE_CAP = 10;
@@ -177,6 +223,9 @@ const ALIENS = {
   brute: { name: 'Brute', r: 26, hp: 460, speed: 68, dmg: 30, atk: 1.3, color: '#b8622c', dark: '#5a2a10', armor: 1, front: 3, rear: 1 },
   charger: { name: 'Charger', r: 28, hp: 650, speed: 62, dmg: 40, atk: 1.4, color: '#a85a24', dark: '#4a2210', armor: 1, front: 3, rear: 1 },
   titan: { name: 'Bile Titan', r: 60, hp: 4000, speed: 40, dmg: 45, atk: 2, color: '#9a5a2a', dark: '#3e200c', armor: 4 },
+  // fly: ignores rocks, circles you and dives (04-entities updateFlyer); under: tunnels and bursts up beneath you (updateBurrower)
+  flyer: { name: 'Descant', r: 11, hp: 30, speed: 215, dmg: 11, atk: 1, color: '#b07a3a', dark: '#4a2a10', armor: 0, fly: 1 },
+  burrower: { name: 'Undertone', r: 17, hp: 170, speed: 150, dmg: 22, atk: 1.1, color: '#9a6a3a', dark: '#4a2e14', armor: 1, back: 0, under: 1 },
 };
 
 /* biomes, by mission: 1 hive, 2 ash, 3 frost, 4 hive ... Each has its own ground, rocks, haze, cracks, pools, light and weather. */

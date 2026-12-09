@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-09 (5)
+- Armour: pick one of six LC armour sets on the Loadout tab. Light runs faster and tires less but takes more damage, heavy shrugs off hits but plods. Each set has one passive (Low Profile, Fast Hands, Field Kit, Bandolier, Blast Lining), and you can see the weight on your soldier.
+- Sidearms: press 3 for the PS-4 Steward, HR-6 Magistrate or MP-3 Hornet. One-handed, quick to draw, endless spare mags; you switch to it when everything else is empty.
+- Throwable types on the briefing: Frag, Contact, Firebrand, Stun and Smoke. Smoke blinds bugs; Stun and Smoke don't seal bug holes.
+- Limb injuries: heavy hits can hurt a leg (limp, short sprint and dive) or an arm (shaky aim, slower reload), and very heavy hits can cause brief bleeding. A stim fixes it all. A body doll by the HP bar shows what's hurt.
+- New stratagem: Oathkeeper Walker (← ↓ → ↓ ↑, 2 per mission). Call down a two-legged walker, press E to climb in: autocannon on left click, rocket salvos on right click or F, 1000 armour that takes the hits for you, stomps small bugs flat. When its armour breaks it throws you out and blows up 2 s later. E climbs out; it waits where you park it.
+- New bug: the Descant, a winged Brood flyer from mission 3. It circles, screeches, marks a spot with a growing shadow, then dives. Step aside.
+- New optional objective: the Belfry, a spire that keeps loosing Descants while you're near. Only explosives and heavy rounds (pen 3+) hurt it. +3 samples, +1 rare.
+- New bug: the Undertone (mission 4+) tunnels under you as a moving mound and bursts up. Move when the mound swells.
+- New Major Order: kill 25 descants.
+
 ## 2026-12-09 (4)
 - Fixed: objective waves (uplinks, the relay and its cores, extraction, tremors) could spawn nothing on later missions, because the bugs placed at the start filled the bug limit (mission 10 Hard: an uplink wave got 0 of 18). The starting bugs now fill at most 60% of the limit, and objective waves may pass it.
 - Fixed: extraction was nearly empty (about 9% strength, since every nest is dead by then). It now runs at 80%, and two breaches open near the pad at 40 s and 20 s.

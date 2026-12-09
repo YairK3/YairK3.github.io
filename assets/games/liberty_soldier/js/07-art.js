@@ -486,6 +486,7 @@ function bakeChunk(g, q) { // a small lit stone: soft shadow, dark body, mid fac
 function stampScar(g, s) {
   if (s.k === 2) { g.globalAlpha = 0.85; g.drawImage(ART.hazeDark, s.x - s.r * 1.5, s.y - s.r * 1.5, s.r * 3, s.r * 3); } // soft scorch
   else if (s.k === 4) { if (!FX.craters) return; const img = FX.craters[s.r < 40 ? 0 : s.r < 90 ? 1 : 2]; g.save(); g.translate(s.x, s.y); g.rotate(s.rot); g.globalAlpha = 0.9; g.drawImage(img, -s.r, -s.r, s.r * 2, s.r * 2); g.restore(); }
+  else if (s.k === 8) { g.save(); g.translate(s.x, s.y); g.rotate(s.rot); g.fillStyle = s.c; g.beginPath(); g.ellipse(-2, 0, s.r * 0.75, s.r * 0.55, 0, 0, TAU); g.fill(); for (const a of [-0.5, 0, 0.5]) { g.beginPath(); g.ellipse(s.r * 0.55 + Math.cos(a) * s.r * 0.35, Math.sin(a) * s.r * 0.7, s.r * 0.38, s.r * 0.18, a, 0, TAU); g.fill(); } g.restore(); } // walker footprint: pad + three toes
   else { g.save(); g.translate(s.x, s.y); g.rotate(s.rot); g.globalAlpha = 1; g.fillStyle = s.c; g.beginPath(); g.ellipse(1.3, 0, 3.6, 1.9, 0, 0, TAU); g.fill(); g.beginPath(); g.ellipse(-3.8, 0, 1.7, 1.6, 0, 0, TAU); g.fill(); g.restore(); } // boot print: sole + heel
   g.globalAlpha = 1;
 }
@@ -744,7 +745,7 @@ function drawRock(rk) {
    Legs (2-bone IK, tripod gait), mandibles, antennae, glows, hurt flash (baked white silhouettes) and the contact shadow are live. */
 const BUG = { body: '#c9822e', edge: '#6e3c12', hi: '#f2c45a', head: '#8e4a1a', bile: '#ffb21e', mand: '#efe2c4' };
 const BUG_NB = 24, BUG_LA = Math.atan2(LIGHT_Y, LIGHT_X);
-const BUG_ORDER = ['skitter', 'hunter', 'spitter', 'brute', 'charger', 'spewer', 'titan'];
+const BUG_ORDER = ['skitter', 'hunter', 'spitter', 'brute', 'charger', 'spewer', 'titan', 'flyer', 'burrower'];
 const BUG_SPR = { px: 0, q: 0, bt: -1, c: {}, sil: {}, corpse: {}, legs: {}, shadow: null }, BUG_LF = 16, LEG_STUB = { gait: 0, leg: 0 };
 const BUG_LEG = new Float32Array(36);
 const BUG_COL = { // c chitin, p plates, h head, leg colours
@@ -755,8 +756,10 @@ const BUG_COL = { // c chitin, p plates, h head, leg colours
   brute: { c: [150, 74, 32], p: [196, 108, 48], h: [112, 52, 22], s: [238, 196, 112], lg: ['#1e0e06', '#8a4a20', '#d08a48'] },
   charger: { c: [136, 68, 28], p: [182, 98, 42], h: [100, 46, 18], s: [226, 196, 150], lg: ['#1c0c04', '#7e421c', '#c88444'] },
   titan: { c: [124, 70, 34], p: [170, 100, 50], h: [90, 46, 22], s: [224, 186, 120], lg: ['#1a0c06', '#6e3e1c', '#b47a44'] },
+  flyer: { c: [104, 60, 36], p: [164, 104, 56], h: [84, 44, 24], s: [236, 200, 140], lg: ['#1a0c06', '#5e3418', '#a8703c'] },
+  burrower: { c: [118, 86, 56], p: [158, 120, 80], h: [96, 66, 40], s: [214, 196, 156], lg: ['#1a1008', '#6a4a2a', '#b08a5a'] },
 };
-const BUG_VS = { skitter: 1.35, hunter: 1.35, spitter: 1.35, spewer: 1.2, brute: 1.1, charger: 1.05, titan: 1 }; // drawn bigger than the hitbox
+const BUG_VS = { skitter: 1.35, hunter: 1.35, spitter: 1.35, spewer: 1.2, brute: 1.1, charger: 1.05, titan: 1, flyer: 1.35, burrower: 1.2 }; // drawn bigger than the hitbox
 function bmix(c, k) { // k > 0 toward warm white, k < 0 toward black
   if (k >= 0) return 'rgb(' + (c[0] + (255 - c[0]) * k | 0) + ',' + (c[1] + (238 - c[1]) * k | 0) + ',' + (c[2] + (196 - c[2]) * k | 0) + ')';
   k = 1 + k; return 'rgb(' + (c[0] * k | 0) + ',' + (c[1] * k | 0) + ',' + (c[2] * k | 0) + ')';
@@ -863,11 +866,24 @@ const BUG_ART = {
     front(g, C, L, u) { bPlate(g, 0.86, 0, 0.4, 0.45, C.h, L, u, 1);
       for (let s = -1; s <= 1; s += 2) { bSpike(g, 0.8, s * 0.3, s * 2.5, 0.4, 0.08, C.s, L, u); bSpike(g, 1.05, s * 0.3, s * 0.9, 0.22, 0.05, C.s, L, u); }
       g.fillStyle = '#1a0702'; bE(g, 1.16, 0, 0.1, 0.2); g.fill(); bEyes(g, 1.0, 0, 0.28, 0.06, u); } },
+  flyer: { a: [-2.05, -0.46, 0.1, 0.46], f: [-0.32, -0.5, 1.08, 0.5], piv: -0.05, // Descant: a long ringed tail with a sting, a big-eyed head (wings are live)
+    abd(g, C, L, u) { bE(g, -0.95, 0, 0.98, 0.32); litPath(g, -0.95, 0, 0.98, 0.32, C.c, L[0], L[1], u, 0);
+      for (let k = 0; k < 5; k++) bPlate(g, -0.3 - k * 0.3, 0, 0.17, 0.34 - k * 0.04, C.p, L, u, 0.9);
+      bSpike(g, -1.62, 0, Math.PI, 0.4, 0.09, C.s, L, u); },
+    front(g, C, L, u) { bPlate(g, 0.12, 0, 0.4, 0.38, C.p, L, u, 1); bPlate(g, 0.66, 0, 0.27, 0.3, C.h, L, u, 0.8); bEyes(g, 0.78, 0, 0.18, 0.09, u); } },
+  burrower: { a: [-1.55, -0.92, 0.45, 0.92], f: [0.05, -0.9, 1.5, 0.9], piv: 0.2, // Undertone: a ribbed digger with a pale spade head
+    abd(g, C, L, u) { bE(g, -0.5, 0, 1.0, 0.8); litPath(g, -0.5, 0, 1.0, 0.8, C.c, L[0], L[1], u, 0);
+      for (let k = 0; k < 4; k++) bPlate(g, -1.05 + k * 0.32, 0, 0.2, 0.7 - Math.abs(k - 1.5) * 0.1, C.p, L, u, 0.7);
+      for (let s = -1; s <= 1; s += 2) bSpike(g, -0.4, s * 0.72, s * 2.0, 0.24, 0.08, C.s, L, u); },
+    front(g, C, L, u) { bPlate(g, 0.4, 0, 0.36, 0.42, C.h, L, u, 0.8);
+      g.beginPath(); g.moveTo(0.6, -0.86); g.quadraticCurveTo(1.6, -0.5, 1.45, 0); g.quadraticCurveTo(1.6, 0.5, 0.6, 0.86); g.quadraticCurveTo(0.95, 0, 0.6, -0.86); g.closePath(); litPath(g, 1.0, 0, 0.5, 0.8, C.s, L[0], L[1], u, 1.1);
+      for (let s = -1; s <= 1; s += 2) bSpike(g, 0.95, s * 0.7, s * 0.6, 0.3, 0.08, C.s, L, u); // digging claws
+      bEyes(g, 0.62, 0, 0.2, 0.05, u); } },
 };
 function bugPx() { return clamp(Math.round(BASE_SCALE * DPR * 4) / 4, 1, 3); }
 function bugCheck() { // also bakes a few missing sprites per frame in the background so new bugs never stall a frame
   const px = bugPx();
-  if (BUG_SPR.px === px) { if (BUG_SPR.bt !== G.t && BUG_SPR.q < 455) { BUG_SPR.bt = G.t; for (let n = 0; n < 4 && BUG_SPR.q < 455; n++, BUG_SPR.q++) { const q = BUG_SPR.q, t = BUG_ORDER[q / 65 | 0], i = q % 65, R = ALIENS[t].r;
+  if (BUG_SPR.px === px) { if (BUG_SPR.bt !== G.t && BUG_SPR.q < BUG_ORDER.length * 65) { BUG_SPR.bt = G.t; for (let n = 0; n < 4 && BUG_SPR.q < BUG_ORDER.length * 65; n++, BUG_SPR.q++) { const q = BUG_SPR.q, t = BUG_ORDER[q / 65 | 0], i = q % 65, R = ALIENS[t].r;
     if (i < 48) bugSprite(t, R, i & 1 ? 'f' : 'a', i >> 1); else if (i < 64) bugLegFrame(t, R, i - 48); else bugCorpse(t, R); } } return; }
   BUG_SPR.q = 0;
   BUG_SPR.px = px; BUG_SPR.c = {}; BUG_SPR.sil = {}; BUG_SPR.corpse = {}; BUG_SPR.legs = {};
@@ -926,7 +942,7 @@ function bugLegFrame(type, R, f) { // legs baked per gait frame (BUG_LF per stri
   LEG_STUB.gait = f / BUG_LF * TAU / 1.4; bugLegs(g, LEG_STUB, R, LW[0], LW[1], 0, BUG_COL[type]);
   return c;
 }
-const BUG_LEGW = { skitter: [2.2, 1.75], hunter: [1.9, 2.15], spitter: [2.6, 1.55], spewer: [3.2, 1.5], brute: [4.4, 1.3], charger: [4.6, 1.28], titan: [7, 1.25] };
+const BUG_LEGW = { skitter: [2.2, 1.75], hunter: [1.9, 2.15], spitter: [2.6, 1.55], spewer: [3.2, 1.5], brute: [4.4, 1.3], charger: [4.6, 1.28], titan: [7, 1.25], flyer: [1.5, 1.1], burrower: [3.6, 1.35] };
 function bugJaws(a, R, open, dark) { // animated mandibles (and antennae on the small ones)
   const t = a.type, big = t === 'brute' || t === 'charger' || t === 'titan';
   const hx = R * (t === 'skitter' ? 0.92 : t === 'hunter' ? 0.98 : t === 'spitter' ? 0.92 : t === 'spewer' ? 0.98 : t === 'charger' ? 1.12 : t === 'titan' ? 1.18 : 1.1);
@@ -947,6 +963,8 @@ function bugJaws(a, R, open, dark) { // animated mandibles (and antennae on the 
   }
 }
 function drawAlien(a) {
+  if (a.type === 'flyer') { drawFlyerShadow(a); drawFlyer(a); return; }
+  if (a.under) { drawMound(a); return; }
   bugCheck();
   const ga0 = ctx.globalAlpha;
   if (a.stalk) { // a Stalker fades almost out of sight until something reveals it
@@ -1011,6 +1029,93 @@ function drawAlien(a) {
     }
   }
   ctx.globalAlpha = ga0;
+}
+/* Descant: the body is drawn at (x, y) (that is where you shoot it); its shadow falls on the ground away from the light, farther and
+   softer the higher it flies (a.h). Drawn after the soldier (09-render) so it sits above the ground layer. */
+function drawFlyerShadow(a) {
+  bugCheck();
+  const h = a.h || 0, R = a.r, k = 1 - Math.min(0.5, h / 160), s = a.emerge > 0 ? clamp(1 - a.emerge / 0.5, 0.05, 1) : 1;
+  ctx.save(); ctx.globalAlpha *= 1 - Math.min(0.35, h / 200);
+  ctx.translate(a.x + R * 0.2 + h * 0.9, a.y + R * 0.3 + h * 1.3); ctx.rotate(a.ang); ctx.scale(k * s * BUG_VS.flyer, k * s * BUG_VS.flyer);
+  ctx.drawImage(BUG_SPR.shadow, -R * 1.6, -R * 1.8, R * 3.2, R * 3.6); // soft wingspan blur
+  const fl = a.state === 2 ? 0.45 : 0.3 + 0.7 * Math.abs(Math.cos(G.t * 30 + a.leg * 7));
+  ctx.fillStyle = 'rgba(8,4,2,.62)'; bE(ctx, -R * 0.6, 0, R * 1.3, R * 0.32); ctx.fill(); bE(ctx, R * 0.55, 0, R * 0.42, R * 0.36); ctx.fill(); // body silhouette
+  ctx.fillStyle = 'rgba(8,4,2,.36)'; for (let sd = -1; sd <= 1; sd += 2) { flyerWing(R, sd, 1.75, 0.55, a.state === 2 ? 1.1 : 0.35, fl); ctx.fill(); }
+  ctx.restore();
+}
+function flyerWing(R, side, len, wid, sw, flap) { // one membrane wing in the bug's frame, rooted at the thorax
+  const rx = R * 0.12, ry = side * R * 0.18, ex = rx - R * sw, ey = ry + side * R * len * flap;
+  ctx.beginPath(); ctx.moveTo(rx, ry);
+  ctx.quadraticCurveTo(rx + R * 0.35, ry + side * R * len * flap * 0.55, ex, ey);
+  ctx.quadraticCurveTo(rx - R * wid, ry + side * R * len * flap * 0.5, rx - R * 0.15, ry);
+  ctx.closePath();
+}
+function drawFlyer(a) {
+  bugCheck();
+  const ga0 = ctx.globalAlpha, t = 'flyer', R = a.r, h = a.h || 0, vs = BUG_VS[t], dive = a.state === 2;
+  const s = (a.emerge > 0 ? clamp(1 - a.emerge / 0.5, 0.05, 1) : 1) * (1 + h / 260); // a little bigger the higher (closer) it is
+  ctx.save(); ctx.translate(a.x, a.y); ctx.rotate(a.ang); ctx.scale(s * vs, s * vs); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const lf = bugLegFrame(t, R, 0); ctx.drawImage(lf, -lf.e * R * 0.7, -lf.e * R * 0.7, lf.e * 1.4 * R, lf.e * 1.4 * R); // legs tucked in flight
+  const ph = G.t * (dive ? 14 : a.state === 1 ? 40 : 30) + a.leg * 7, fl = dive ? 0.45 : 0.3 + 0.7 * Math.abs(Math.cos(ph)); // diving: wings swept back
+  for (let ghost = 1; ghost >= 0; ghost--) { // a faint motion ghost of the last wingbeat, then the wings
+    const f2 = ghost ? 0.3 + 0.7 * Math.abs(Math.cos(ph - 0.6)) : fl;
+    for (let pair = 0; pair < 2; pair++) for (let side = -1; side <= 1; side += 2) {
+      flyerWing(R, side, pair ? 1.35 : 1.75, pair ? 0.7 : 0.55, (dive ? 1.1 : 0.35) + pair * 0.45, f2);
+      ctx.fillStyle = ghost ? 'rgba(230,214,180,.12)' : 'rgba(232,216,178,' + (pair ? 0.3 : 0.38) + ')'; ctx.fill();
+      if (!ghost) { ctx.strokeStyle = 'rgba(70,36,14,.75)'; ctx.lineWidth = 0.9; ctx.stroke();
+        ctx.strokeStyle = 'rgba(90,50,20,.45)'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(R * 0.1, side * R * 0.2); ctx.lineTo(R * 0.1 - R * ((dive ? 1.1 : 0.35) + pair * 0.45) * 0.8, side * R * 0.2 + side * R * (pair ? 1.35 : 1.75) * f2 * 0.8); ctx.stroke(); } // a vein
+    }
+  }
+  let la = (BUG_LA - a.ang) / TAU * BUG_NB; la = ((Math.round(la) % BUG_NB) + BUG_NB) % BUG_NB;
+  const sa = bugSprite(t, R, 'a', la), sf = bugSprite(t, R, 'f', la), flash = a.flash > 0 ? Math.min(1, a.flash / 0.06) * 0.9 : 0;
+  const curl = dive ? 0 : Math.sin(G.t * 6 + a.leg) * 0.08; // the tail sways
+  ctx.save(); ctx.rotate(curl); ctx.drawImage(sa, sa.ox * R, sa.oy * R, sa.w * R, sa.h * R);
+  if (flash) { ctx.globalAlpha = ga0 * flash; ctx.drawImage(BUG_SPR.sil[t + 'a'], sa.ox * R, sa.oy * R, sa.w * R, sa.h * R); ctx.globalAlpha = ga0; }
+  ctx.restore();
+  bugJaws(a, R, a.state === 1 ? 0.6 : 0.15 + 0.1 * Math.sin(G.t * 9 + a.leg), false);
+  ctx.drawImage(sf, sf.ox * R, sf.oy * R, sf.w * R, sf.h * R);
+  if (flash) { ctx.globalAlpha = ga0 * flash; ctx.drawImage(BUG_SPR.sil[t + 'f'], sf.ox * R, sf.oy * R, sf.w * R, sf.h * R); ctx.globalAlpha = ga0; }
+  if (a.state === 1 && Math.sin(G.t * 40) > 0) { const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,110,50,.35)'; bE(ctx, -R * 0.4, 0, R * 1.3, R * 0.6); ctx.fill(); ctx.globalCompositeOperation = go; } // screeching
+  if (a.burn > 0) { const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,120,30,' + (0.25 + 0.15 * Math.sin(G.t * 25 + a.leg * 7)) + ')'; bE(ctx, -R * 0.5, 0, R * 1.2, R * 0.6); ctx.fill(); ctx.globalCompositeOperation = go; }
+  ctx.restore();
+  if (a.stun > 0) { ctx.strokeStyle = 'rgba(140,220,255,' + (0.5 + 0.4 * Math.sin(G.t * 12)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(a.x, a.y, a.r + 5, 0, TAU); ctx.stroke(); }
+  ctx.globalAlpha = ga0;
+}
+/* Undertone underground: a dirt mound that ripples along; swelling (about to burst) it grows, cracks and glows */
+function drawMound(a) {
+  const R = a.r, sw = a.state === 1 ? 1 - clamp(a.stT / 0.7, 0, 1) : 0, still = !a.aggro, pal = G.world ? G.world.pal : null;
+  const rx = R * (1.25 + sw * 0.5), ry = R * (0.95 + sw * 0.4), bob = Math.sin(G.t * 14 + a.leg) * (still ? 0.3 : 1.2);
+  ctx.save(); ctx.translate(a.x, a.y); ctx.rotate(a.ang);
+  ctx.fillStyle = 'rgba(0,0,0,' + (still ? 0.12 : 0.28) + ')'; bE(ctx, R * 0.25, R * 0.25, rx * 1.1, ry * 1.05); ctx.fill();
+  const g = ctx.createRadialGradient(-rx * 0.3, -ry * 0.35, 0, 0, 0, rx);
+  const dirt = pal ? pal.dirt : '#6e5232', top = pal ? pal.rim : '#a88a5c';
+  g.addColorStop(0, top); g.addColorStop(0.55, dirt); g.addColorStop(1, 'rgba(30,20,10,.9)');
+  ctx.globalAlpha *= still ? 0.55 : 1;
+  ctx.fillStyle = g; bE(ctx, bob, 0, rx, ry); ctx.fill();
+  ctx.strokeStyle = 'rgba(30,18,8,.6)'; ctx.lineWidth = 1.4; ctx.beginPath(); // clods and cracks
+  for (let k = 0; k < 5; k++) { const an = k * 1.3 + a.leg, l = rx * (0.4 + 0.15 * (k % 2)); ctx.moveTo(Math.cos(an) * rx * 0.15, Math.sin(an) * ry * 0.15); ctx.lineTo(Math.cos(an) * l, Math.sin(an) * l * ry / rx); }
+  ctx.stroke();
+  if (!still) { ctx.fillStyle = 'rgba(30,20,10,.45)'; for (let k = 1; k <= 3; k++) { bE(ctx, -rx - k * R * 0.55, Math.sin(G.t * 9 + k) * 2, R * (0.42 - k * 0.09), R * (0.32 - k * 0.07)); ctx.fill(); } } // the furrow behind it
+  if (sw > 0) { ctx.strokeStyle = 'rgba(255,150,50,' + (0.4 + 0.5 * sw) + ')'; ctx.lineWidth = 2; ctx.beginPath(); for (let k = 0; k < 6; k++) { const an = k * 1.05 + 0.3; ctx.moveTo(0, 0); ctx.lineTo(Math.cos(an) * rx * 0.85, Math.sin(an) * ry * 0.85); } ctx.stroke(); }
+  ctx.restore();
+}
+/* screen-space warnings (from drawTelegraphs, above the lighting): a Descant's dive spot as a growing dark shadow with a red ring,
+   an Undertone's burst ring while its mound swells */
+function drawFlyerMarks() {
+  const z = SCALE;
+  for (const a of G.aliens) {
+    if (a.hp <= 0) continue;
+    let x, y, f, R;
+    if (a.type === 'flyer' && (a.state === 1 || a.state === 2)) { x = a.tx; y = a.ty; f = a.state === 1 ? 1 - clamp(a.stT / 0.6, 0, 1) * 0.6 : 1; R = 26; }
+    else if (a.type === 'burrower' && a.state === 1) { x = a.x; y = a.y; f = 1 - clamp(a.stT / 0.7, 0, 1); R = 50; }
+    else continue;
+    const sx = (x - G.cam.x) * z + VW / 2, sy = (y - G.cam.y) * z + VH / 2;
+    if (sx < -100 || sy < -100 || sx > VW + 100 || sy > VH + 100) continue;
+    const pulse = 0.5 + 0.5 * Math.sin(G.t * 26), r = R * z * (0.45 + 0.55 * f);
+    ctx.fillStyle = 'rgba(10,4,2,' + (0.12 + 0.18 * f) + ')'; ctx.beginPath(); ctx.ellipse(sx, sy, r, r * 0.7, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,80,40,' + (0.6 + 0.4 * pulse) + ')'; ctx.lineWidth = 3; ctx.setLineDash([7, 5]);
+    ctx.beginPath(); ctx.ellipse(sx, sy, R * z, R * z * 0.7, 0, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+  }
 }
 /* corpse decal: the bug flipped on its back with its legs curled, charred; baked once per type; fades after 20 s */
 const CORPSE_STUB = { type: 'skitter', leg: 0, state: 0 };

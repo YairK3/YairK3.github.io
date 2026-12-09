@@ -284,8 +284,8 @@ button.deploy:disabled { opacity: .4; cursor: not-allowed; }
 .restart { display: block; margin: 14px auto 0; background: none; border: 1px solid #3c4450; color: #8a96a4; font: inherit; font-size: 13px; padding: 4px 12px; cursor: pointer; }
 .restart:hover { color: #e8ecf1; border-color: #5a6472; }
 .restart.armed { color: #ff6b5a; border-color: #ff6b5a; }
-#primSeg, #boostSeg { display: flex; flex-wrap: wrap; row-gap: 4px; }
-#primSeg button, #boostSeg button { padding: 4px 10px; }
+#primSeg, #boostSeg, #sideSeg, #nadeSeg { display: flex; flex-wrap: wrap; row-gap: 4px; }
+#primSeg button, #boostSeg button, #sideSeg button, #nadeSeg button { padding: 4px 10px; }
 
 /* weapon previews */
 #primPrev { margin-top: 8px; }
@@ -418,6 +418,14 @@ button.big, .ship-card { clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px)
 #wpn.low #hpFill { background: linear-gradient(#ff7a6a, #e8402e); animation: blink .5s infinite alternate; }
 #wpn.low { border-left-color: var(--red); box-shadow: inset 6px 0 18px -10px var(--red); }
 #wpn.heal #hpFill { background: linear-gradient(#b8ffc0, #6ee07a); }
+/* piloting the walker: armour bar in steel blue, rocket pips, pilot health in the stamina strip */
+#wpn.mech #hpFill { background: linear-gradient(#bfe8ff, #4fc3ff); }
+#wpn.mech.low #hpFill { background: linear-gradient(#ff7a6a, #e8402e); }
+#wpn.mech #stFill { background: #7dff8a; }
+#wpn.mech #slot { color: #4fc3ff; }
+#magPips i.rk { width: 4px; }
+#magPips i.rk.on { background: #ff9a4a; }
+#magPips .rkl { font-size: 11px; letter-spacing: 1px; opacity: .7; margin-left: 4px; }
 .w-stam { height: 3px; margin: 4px 0 0 20px; background: rgba(255,255,255,.08); }
 .w-stam i { display: block; height: 100%; background: #9fe8ff; transition: width .1s linear; }
 #wpn .w-kit { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
@@ -697,3 +705,33 @@ button[data-tip], .lo-card[data-tip], input[data-tip] { cursor: pointer; }
 .perks li.on { color: #cfe3c8; } .perks em { font-style: normal; display: inline-block; min-width: 26px; color: #8a96a4; } .perks li.on em { color: #ffd23c; }
 .restart.off { opacity: .45; cursor: default; }
 .setcols .vetbox .restart { margin: 8px 0 0; width: 100%; font-size: 13px; }
+/* armour picker (Loadout tab) */
+.arm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.arm-grid .arm { position: relative; display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; gap: 1px 6px; padding: 5px 8px 5px 11px; text-align: left; border: 1px solid #3a4452; background: #1c2128; color: #e8ecf1; font: 600 14px 'Barlow Condensed', sans-serif; cursor: pointer; min-width: 0; overflow: hidden; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%); }
+.arm-grid .arm::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--ac); opacity: .55; }
+.arm-grid .arm b { grid-column: 1 / -1; font-weight: 700; letter-spacing: .04em; white-space: nowrap; }
+.arm-grid .arm em { font-style: normal; font-size: 12px; color: var(--ac); white-space: nowrap; } .arm-grid .arm em .smp { margin: 0 2px 1px 3px; width: 6px; height: 6px; }
+.arm-w { grid-row: 2; grid-column: 2; font-size: 11px; color: #8a96a4; letter-spacing: .1em; text-transform: uppercase; display: flex; align-items: center; gap: 4px; }
+.arm-grid .arm .pips { display: inline-flex; gap: 2px; } .arm-grid .arm .pips i { width: 4px; height: 9px; background: #3a4452; } .arm-grid .arm .pips i.on { background: #c9d2dc; }
+.arm-w { grid-row: 2; } .arm-grid .arm em { grid-row: 2; grid-column: 1; }
+.arm-grid .arm:hover { border-color: #6a7686; }
+.arm-grid .arm.on { border-color: var(--ac); background: linear-gradient(90deg, color-mix(in srgb, var(--ac) 22%, #1c2128), #1c2128 80%); box-shadow: 0 0 10px color-mix(in srgb, var(--ac) 30%, transparent); }
+.arm-grid .arm.on::before { opacity: 1; } .arm-grid .arm.on .pips i.on { background: var(--ac); }
+.arm-grid .arm.locked { opacity: .6; } .arm-grid .arm.locked em { color: #8a96a4; }
+.arm-grid .arm.shake { animation: shake .3s; }
+.bf-arm { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #c9d2dc; }
+.bf-arm i { width: 8px; height: 8px; transform: rotate(45deg); }
+/* sidearms and throwables */
+#nadeTxt .nk { font-style: normal; font-size: 11px; font-weight: 700; letter-spacing: .1em; color: #ffd23c; margin-left: 4px; }
+.bf-kit { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 700; letter-spacing: .1em; color: #c8d0d8; white-space: nowrap; }
+.bf-kit svg { width: 34px; height: 11px; fill: #c8d0d8; } .bf-kit .sm { width: 12px; height: 12px; fill: #c8d0d8; margin-left: 2px; }
+
+/* limb injury doll beside the HP bar (04c-injury, 10-hud) */
+#doll { width: 15px; height: 22px; margin: -3px 0; flex: none; overflow: visible; }
+#doll * { stroke: rgba(0,0,0,.6); stroke-width: .8; paint-order: stroke; }
+#doll * { fill: rgba(232,236,241,.5); transition: fill .2s; }
+#doll.leg .d-l, #doll.arm .d-a { fill: #ff3a24; filter: drop-shadow(0 0 2px #ff3a24); animation: dollPulse .7s infinite alternate; }
+#doll.bleed .d-t { fill: #c8281e; animation: dollPulse .45s infinite alternate; }
+#doll.new { animation: dollPop .3s; }
+@keyframes dollPulse { from { opacity: 1; } to { opacity: .45; } }
+@keyframes dollPop { 0% { transform: scale(1.6); } 100% { transform: none; } }

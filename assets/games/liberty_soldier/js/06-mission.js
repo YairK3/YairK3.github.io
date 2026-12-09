@@ -5,10 +5,11 @@ function startMission(level) {
   const w = G.world;
   G.aliens.length = 0; G.beacons.length = 0; G.pods.length = 0; G.turrets.length = 0; G.strikes.length = 0; G.zones = [];
   G.booms.length = 0; G.nades.length = 0; G.jets.length = 0; G.breaches.length = 0;
+  G.smokes.length = 0; // smoke grenade clouds
   G.lobs.length = 0; G.puddles.length = 0; G.patrols.length = 0; G.breachEv.length = 0; G.sampleDrops.length = 0;
   G.noise = 0; G.blastSrc = null; G.boomSnd = null; G.flash = 0; if (G.hitMark) G.hitMark.t = 0; for (const h of HITDIR) h.t = 0; G.orderDone = null; // nothing from the last mission may leak into this one
   G.carried = { c: 0, r: 0 }; G.optDone = false; G.kick.x = G.kick.y = 0; G.bloom = 0;
-  falconReset();
+  falconReset(); walkerReset();
   G.fires.length = 0; G.gas.length = 0; G.arcs.length = 0; G.beams.length = 0; G.lasers.length = 0; G.mines.length = 0; G.shields.length = 0;
   if (!SAVE.loadout) SAVE.loadout = DEFAULT_LOADOUT.slice();
   G.bonus = {};
@@ -37,7 +38,7 @@ function startMission(level) {
   G.maxAliens = Math.round((50 + lvlScale(level) * 7) * G.diff.cap);
   G.msgs = []; G.msgDirty = true; G.storyQ = []; G.exBreach = 0;
   // the bugs placed now fill at most 60% of the cap: the rest is room for nest spawns (objective waves may pass the cap)
-  const idleCap = Math.round(G.maxAliens * 0.6), room = () => G.aliens.length < idleCap;
+  const idleCap = Math.round(G.maxAliens * 0.6) - (G.world.roost ? 4 : 0), room = () => G.aliens.length < idleCap;
   // nest guards first, so every nest keeps its guard
   for (const n of w.nests) for (let i = 0; i < Math.max(1, Math.round((2 + lvlScale(level)) * G.diff.group)) && room(); i++) {
     const a = spawnAlien(i === 0 && level > 1 ? 'spitter' : 'skitter', n.x + rand(-90, 90), n.y + rand(-90, 90), false);
@@ -200,7 +201,7 @@ function updateMission(dt) {
     const bb = w.blackbox; // optional: carry the black box to the landing pad
     if (bb && !bb.delivered) {
       if (bb.carried) { bb.x = p.x; bb.y = p.y; if (d2(p.x, p.y, w.extract.x, w.extract.y) < 96 * 96) { bb.carried = false; bb.delivered = true; G.optDone = true; G.carried.c += 3; G.carried.r += 1; msg('Black box delivered (+3 samples, +1 rare)', '#7dff8a'); AU.play('sting'); } }
-      else if (p.diveT <= 0 && p.ragT <= 0 && d2(p.x, p.y, bb.x, bb.y) < 26 * 26 && !bb.cool && !carrying()) { bb.carried = true; msg('Black box picked up: carry it to the landing pad (E to drop)', '#ffd23c'); AU.play('pickup'); }
+      else if (!p.mech && p.diveT <= 0 && p.ragT <= 0 && d2(p.x, p.y, bb.x, bb.y) < 26 * 26 && !bb.cool && !carrying()) { bb.carried = true; msg('Black box picked up: carry it to the landing pad (E to drop)', '#ffd23c'); AU.play('pickup'); }
       if (bb.cool) bb.cool = Math.max(0, bb.cool - dt);
     }
   }
@@ -225,7 +226,7 @@ function updateReinforce(dt) {
 }
 /* Major Orders: one campaign goal at a time; progress counts in G.ord during a mission and is banked when it ends */
 function newOrder(prev) {
-  const pool = ORDER_TYPES.filter(o => !prev || o.k !== prev.k), o = pool[(Math.random() * pool.length) | 0];
+  const pool = ORDER_TYPES.filter(o => (!prev || o.k !== prev.k) && (!o.min || (SAVE.best || 1) >= o.min)), o = pool[(Math.random() * pool.length) | 0];
   return { k: o.k, goal: o.goal, prog: 0, n: (prev ? prev.n : 0) + 1, reward: { c: 8, r: 2 } };
 }
 function ensureOrder() { if (!SAVE.order || !ORDER_TYPES.some(o => o.k === SAVE.order.k)) SAVE.order = newOrder(null); }
@@ -394,7 +395,7 @@ const TUT_STEPS = [
   { text: () => 'Supply cache: walk to the crate and press <kbd>E</kbd>', start: t => { const p = G.player; for (let k = 0; k < 12; k++) { const a = p.ang + k * 0.5, x = p.x + Math.cos(a) * 150, y = p.y + Math.sin(a) * 150; if (freeSpot(x, y, 24)) { t.cache = { x, y, open: false, rot: 0.2 }; G.world.caches.push(t.cache); break; } } },
     done: t => !t.cache || t.cache.open },
   { info: true, text: () => 'Stealth: bugs only see you up close and not through rocks. A yellow <b>?</b> means one is getting suspicious; a red <b>!</b> means it saw you. Sprinting and gunfire give you away.' },
-  { text: () => 'Heal: <kbd>F</kbd> &nbsp;·&nbsp; Switch weapon: <kbd>Q</kbd> &nbsp;·&nbsp; Backpack: <kbd>X</kbd> &nbsp;·&nbsp; Pause: <kbd>Esc</kbd><br><small>Backpacks (jump pack, guard dog, supply, shield) are stratagems too. Spend samples on ship modules between missions.</small>', info: true },
+  { text: () => 'Stim: <kbd>F</kbd> heals and fixes hurt limbs &nbsp;·&nbsp; Switch weapon: <kbd>Q</kbd> &nbsp;·&nbsp; Backpack: <kbd>X</kbd> &nbsp;·&nbsp; Pause: <kbd>Esc</kbd><br><small>Backpacks (jump pack, guard dog, supply, shield) are stratagems too. Spend samples on ship modules between missions.</small>', info: true },
   { big: true, info: true, text: () => '<div class="tut-obj">' +
       '<div class="o b"><i>1</i><b>UPLOAD DATA</b><span>At each of the 3 uplinks press E, type the code, then defend it. Each gives a bonus stratagem.</span></div>' +
       '<div class="o p"><i>2</i><b>DESTROY THE BUG NESTS</b><span>Seal every bug hole with explosives. Grenades fall right in.</span></div>' +

@@ -178,6 +178,138 @@ try {
     check(r.sticky, 'the menu option is saved and defaults to Hold');
   }
 
+  console.log('Armour sets');
+  {
+    const r = await page.evaluate(() => {
+      const o = {}, keep = { armour: SAVE.armour, unlocked: SAVE.unlocked && SAVE.unlocked.slice() };
+      o.def = sanitizeSave({}).armour === DEFAULT_ARMOUR && sanitizeSave({ armour: 5 }).armour === DEFAULT_ARMOUR;
+      const w = ARMOUR_WT[ARMOUR_BY_ID[DEFAULT_ARMOUR].wt]; o.neutral = w.spd === 1 && w.stam === 1 && w.dmg === 1 && ARMOUR_BY_ID[DEFAULT_ARMOUR].pas === 'none';
+      o.valid = ARMOURS.every(a => ARMOUR_WT[a.wt] && ARMOUR_PAS[a.pas] && /^#[0-9a-f]{6}$/i.test(a.col)) && ['light', 'medium', 'heavy'].every(k => ARMOURS.filter(a => a.wt === k).length === 2);
+      o.noClash = ARMOURS.every(a => !CALLIN_BY_ID[a.id] && !WEAPONS[a.id]);
+      isUnlocked('x'); SAVE.unlocked = SAVE.unlocked.filter(id => id !== 'bulwark'); SAVE.armour = 'bulwark'; o.lockedFalls = armourId() === DEFAULT_ARMOUR;
+      SAVE.armour = 'nope'; o.badFalls = armourId() === DEFAULT_ARMOUR;
+      const n0 = maxNades(), s0 = maxStims();
+      SAVE.unlocked.push('bulwark', 'mender', 'anvil', 'skein'); SAVE.armour = 'bulwark'; o.nades = maxNades() - n0; o.heavy = armourWt().dmg < 1 && armourWt().spd < 1;
+      SAVE.armour = 'mender'; o.stims = maxStims() - s0;
+      SAVE.armour = 'skein'; o.light = armourWt().spd > 1 && armourWt().dmg > 1 && armourHas('quiet');
+      o.tips = ARMOURS.every(a => armourTip(a).includes(ARMOUR_PAS[a.pas].name));
+      SAVE.armour = keep.armour; SAVE.unlocked = keep.unlocked;
+      return o;
+    });
+    check(r.def && r.neutral, 'the default armour is the Oath Line with no stat change or passive');
+    check(r.valid && r.noClash, 'six armour sets, two per weight class, with valid passives, colours and unique ids');
+    check(r.lockedFalls && r.badFalls, 'a locked or unknown armour falls back to the default');
+    check(r.nades === 2 && r.stims === 2, 'Bandolier gives +2 grenades and Field Kit +2 stims');
+    check(r.heavy && r.light, 'heavy is slower and tougher, light faster and frailer');
+    check(r.tips, 'every armour tooltip names its passive');
+  }
+
+  console.log('Sidearms and throwables');
+  {
+    const r = await page.evaluate(() => {
+      const o = {};
+      const sv = sanitizeSave({ sidearm: 'revolver', nade: 'smokecan' }); o.save = sv.sidearm === 'revolver' && sv.nade === 'smokecan' && sanitizeSave({}).sidearm === 'pistol' && sanitizeSave({}).nade === 'frag';
+      SAVE.sidearm = 'revolver'; SAVE.nade = 'stunnade'; o.locked = sidearmId() === 'pistol' && nadeId() === 'frag'; // locked picks fall back
+      SAVE.unlocked = (SAVE.unlocked || START_UNLOCKED.slice()).concat(['revolver', 'mpistol', 'contact', 'firebrand', 'stunnade', 'smokecan']);
+      SAVE.sidearm = 'mpistol'; SAVE.nade = 'smokecan'; startMission(2); G.state = 'play'; G.aliens.length = 0;
+      const p = G.player; p.dropT = 0; G.intro = null;
+      o.slot = p.weapons[2] && p.weapons[2].id === 'mpistol' && maxNades() === 4 + Math.min(2, moduleLvl('armory')) + THROWABLES.smokecan.extra + (hasPerk('nade') ? 1 : 0);
+      swapWeapon(2); o.drawn = p.cur === 2 && p.fireT <= 0.1; swapWeapon(2); o.back = p.cur === 0;
+      // a burst: one click fires exactly three rounds
+      swapWeapon(2); p.fireT = 0; const w = p.weapons[2], a0 = w.ammo; mouse.down = true; mouse.consumed = false;
+      for (let i = 0; i < 30; i++) updatePlayer(0.016); mouse.down = false; for (let i = 0; i < 30; i++) updatePlayer(0.016);
+      o.burst = a0 - w.ammo;
+      // endless spare magazines
+      w.ammo = 0; const m0 = w.mags; startReload(); for (let i = 0; i < 120; i++) updatePlayer(0.016); o.inf = w.ammo === w.def.mag && w.mags === m0;
+      // fires one-handed while carrying
+      o.oneHand = SIDEARMS.every(k => WEAPONS[k].oneHand && WEAPONS[k].inf && AU.names().includes(WEAPONS[k].sound));
+      // out of ammo on the primary falls back to the sidearm
+      swapWeapon(0); p.weapons[0].ammo = 0; p.weapons[0].mags = 0; p.fireT = 0; mouse.down = true; updatePlayer(0.016); mouse.down = false; o.fallback = p.cur === 2;
+      // smoke blocks line of sight; stun grenade stuns; frag in a bug hole seals it, smoke doesn't
+      const x = p.x + 300, y = p.y; o.losBefore = lineOfSight(p.x, p.y, x, y);
+      nadeBlast({ x: p.x + 150, y: p.y, k: 'smokecan' }); for (let i = 0; i < 80; i++) updateSmokes(0.016);
+      o.smoke = !lineOfSight(p.x, p.y, x, y);
+      const b = spawnAlien('brute', p.x + 200, p.y + 200, true, true); b.emerge = 0; buildAlienGrid(); nadeBlast({ x: b.x, y: b.y, k: 'stunnade' }); o.stun = b.stun > 1.5;
+      const n = G.world.nests[0], h = n.holes.find(q => !q.dead);
+      G.nades.push({ x: h.x + 10, y: h.y, sx: h.x + 10, sy: h.y, tx: h.x + 10, ty: h.y, t: 0, flight: 0.01, fuse: 1.1, k: 'smokecan' });
+      for (let i = 0; i < 90; i++) updateEffects(0.016); o.smokeHole = !h.dead;
+      G.nades.push({ x: h.x + 10, y: h.y, sx: h.x + 10, sy: h.y, tx: h.x + 10, ty: h.y, t: 0, flight: 0.01, fuse: 1.6, k: 'frag' });
+      for (let i = 0; i < 90; i++) updateEffects(0.016); o.fragHole = h.dead;
+      SAVE.sidearm = 'pistol'; SAVE.nade = 'frag';
+      return o;
+    });
+    check(r.save, 'sidearm and throwable picks survive sanitizeSave, with defaults');
+    check(r.locked, 'locked picks fall back to the Steward and frag');
+    check(r.slot, 'the sidearm sits in slot 3 and the throwable changes the grenade count');
+    check(r.drawn && r.back, 'key 3 draws the sidearm fast and puts it away again');
+    check(r.burst === 3, 'the Hornet fires a three-round burst per click (' + r.burst + ')');
+    check(r.inf, 'sidearm reloads never use up spare magazines');
+    check(r.oneHand, 'every sidearm is one-handed, endless and has its own sound');
+    check(r.fallback, 'an empty primary falls back to the sidearm');
+    check(r.losBefore && r.smoke, 'a smoke cloud blocks line of sight');
+    check(r.stun, 'a stun grenade stuns a brute');
+    check(r.smokeHole && r.fragHole, 'smoke bounces off a bug hole, a frag seals it');
+  }
+
+  console.log('Walker');
+  {
+    const r = await page.evaluate(() => {
+      const o = {};
+      startMission(3); G.state = 'play'; G.aliens.length = 0; G.tut = null; const p = G.player; p.dropT = 0; G.cd = {};
+      const c = CALLIN_BY_ID.walker; o.icon = !!ICON[c.icon]; o.uses = usesLeft(c) === 2 && callinReady(c);
+      const wk = spawnWalker(p.x + 40, p.y); wk.deploy = 0;
+      o.board = walkerInteract(p) && p.mech === wk && p.r > 13;
+      const hp0 = p.hp; hurtPlayer(50, false, p.x + 30, p.y); o.soak = p.hp === hp0 && wk.hp < wk.maxHp;
+      for (let i = 0; i < 4; i++) { const a = spawnAlien('skitter', wk.x + Math.cos(wk.legA) * 12, wk.y + Math.sin(wk.legA) * 12, true, true); a.emerge = 0; }
+      buildAlienGrid(); walkerCrush(wk); o.crush = G.aliens.filter(a => a.hp > 0).length === 0;
+      walkerKey('KeyE'); o.exit = !p.mech && p.r === 13 && wk.pilot === false;
+      walkerInteract(p); hurtPlayer(1e6, false); o.eject = !p.mech && !p.dead && wk.doom > 0;
+      G.uses.walker = 2; o.limit = !callinReady(c) && notReadyReason(c) === 'no uses left';
+      startMission(4); o.clean = G.walkers.length === 0 && !G.player.mech && !(G.uses.walker);
+      return o;
+    });
+    check(r.icon && r.uses, 'the walker stratagem has an icon and 2 uses');
+    check(r.board, 'E next to a landed walker boards it (bigger hitbox)');
+    check(r.soak, 'damage goes to the walker, not the pilot');
+    check(r.crush, 'walking into skitters crushes them');
+    check(r.exit, 'E climbs out');
+    check(r.eject, 'a breached walker ejects the pilot alive and counts down to its blast');
+    check(r.limit, 'no third walker in one mission');
+    check(r.clean, 'walkers and uses do not carry over to the next mission');
+  }
+
+  console.log('Descants, Belfry and Undertones');
+  {
+    const r = await page.evaluate(() => {
+      const o = {};
+      const mix = L => { G.level = L; const n = {}; for (let i = 0; i < 4000; i++) { const t = alienType(); n[t] = (n[t] || 0) + 1; } return n; };
+      const m2 = mix(2), m4 = mix(4), m12 = mix(12);
+      o.early = !m2.flyer && !m2.burrower; o.later = m4.flyer > 0 && m4.burrower > 0 && m12.flyer / 4000 < 0.09 && m12.burrower / 4000 < 0.07;
+      o.roostEarly = [1, 2].every(L => !genWorld(L).roost);
+      const lv = []; for (let L = 3; L <= 30; L++) { G.level = L; const a = genWorld(L), b = genWorld(L); G.world = a; if (a.roost) lv.push(L); if (JSON.stringify(a.roost) !== JSON.stringify(b.roost)) o.notDet = true; if (a.roost && !freeSpot(a.roost.x, a.roost.y, 20)) o.inRock = true; }
+      o.roostSome = lv.length > 3 && lv.length < 26;
+      startMission(lv[0]); G.state = 'play'; G.diff = Object.assign({ speed: 1 }, DIFFS[2]);
+      const ro = G.world.roost; o.flock = G.aliens.filter(a => a.home === ro).length;
+      const hp0 = ro.hp; bulletRoost({ x: ro.x, y: ro.y - 5, vx: 1, vy: 0, dmg: 50, pen: 1, from: 0 }); o.rifle = ro.hp === hp0;
+      bulletRoost({ x: ro.x, y: ro.y - 70, vx: 1, vy: 0, dmg: 50, pen: 4, from: 0 }); o.heavy = ro.hp < hp0;
+      const c0 = G.carried.c; explode(ro.x, ro.y, 120, 5000, false); o.down = ro.dead && G.carried.c === c0 + 3 && G.carried.r === 1;
+      const p = G.player; p.dead = false; p.dropT = 0; G.aliens.length = 0; G.maxAliens = 500;
+      const f = spawnAlien('flyer', p.x + 250, p.y, true, true); f.emerge = 0; f.stT = 0; G.flyDive = 0;
+      let st = 0; for (let i = 0; i < 120; i++) { buildAlienGrid(); updateAliens(1 / 60); st |= 1 << f.state; }
+      o.dive = (st & 2) && (st & 4) && Number.isFinite(f.tx);
+      const b = spawnAlien('burrower', p.x + 400, p.y, true, true); b.emerge = 0; buildAlienGrid();
+      o.underSafe = b.under && bulletAlienAt({ pierce: false }, b.x, b.y) !== b;
+      b.hp = b.max = 1000; damageAlien(b, 100, 1, 0, true, 5); o.half = Math.abs(b.hp - 950) < 1e-6;
+      return o;
+    });
+    check(r.early && r.later, 'Descants join the mix from mission 3, Undertones from 4, both at modest weights');
+    check(r.roostEarly && r.roostSome && !r.notDet && !r.inRock, 'a Belfry stands on some maps from mission 3, never before, always in the same free spot');
+    check(r.flock >= 3, 'a Belfry starts with Descants circling it (' + r.flock + ')');
+    check(r.rifle && r.heavy && r.down, 'only pen 3+ rounds and blasts hurt a Belfry; destroying it pays samples');
+    check(r.dive, 'a Descant screeches, hovers, then dives at a marked spot');
+    check(r.underSafe && r.half, 'a tunnelling Undertone ignores bullets and takes half from blasts');
+  }
+
   console.log('Carry-over between missions');
   {
     const r = await page.evaluate(() => {
@@ -189,7 +321,7 @@ try {
       G.carried = { c: 9, r: 3 }; G.kills = 44; G.clock = 900; G.deaths = 3; G.noise = 500; G.blastSrc = 'x'; G.hitMark = { t: 1 };
       G.player.hp = 3; G.player.pack = makePack('jump');
       startMission(4);
-      const empty = ['fires', 'gas', 'strikes', 'mines', 'beacons', 'pods', 'turrets', 'booms', 'nades'];
+      const empty = ['fires', 'gas', 'strikes', 'mines', 'beacons', 'pods', 'turrets', 'booms', 'nades', 'smokes'];
       for (const k of empty) if (G[k].length) bad.push(k + ' not cleared (' + G[k].length + ')');
       if (G.aliens.some(a => a.aggro)) bad.push('aggro bugs kept');
       if (G.carried.c || G.carried.r) bad.push('carried samples kept');
@@ -241,7 +373,7 @@ try {
     const r = await page.evaluate(async () => {
       deploy(); __g.god();
       await new Promise(res => { const t0 = performance.now(), iv = setInterval(() => { if (G.state === 'play' && G.player.dropT <= 0 && !G.intro) { clearInterval(iv); res(); } else if (performance.now() - t0 > 15000) { clearInterval(iv); res(); } }, 100); });
-      const p = G.player; for (let i = 0; i < 40; i++) { const t = Math.random() * 6.28; spawnAlien(['skitter', 'hunter', 'spitter', 'brute', 'charger', 'spewer'][i % 6], p.x + Math.cos(t) * 320, p.y + Math.sin(t) * 320, true, true); }
+      const p = G.player; for (let i = 0; i < 40; i++) { const t = Math.random() * 6.28; spawnAlien(['skitter', 'hunter', 'spitter', 'brute', 'charger', 'spewer', 'flyer', 'burrower'][i % 8], p.x + Math.cos(t) * 320, p.y + Math.sin(t) * 320, true, true); }
       let bad = 0;
       for (let f = 0; f < 240; f++) {
         await new Promise(r => setTimeout(r, 16));
@@ -251,6 +383,31 @@ try {
       return { bad, n: G.aliens.length };
     });
     check(r.bad === 0 && r.n > 0, 'positions and health stay finite through a 4 s brawl (' + JSON.stringify(r) + ')');
+  }
+
+  console.log('Limb injuries');
+  {
+    const r = await page.evaluate(() => {
+      const p = G.player, out = {}, tut = G.tut;
+      injClear(p); p.dead = false; p.hp = 100;
+      G.tut = { i: 0 }; out.noTut = !injure('leg', 1) && !injured('leg'); G.tut = null;
+      out.legHit = injure('leg', 1) && injured('leg');
+      out.armHit = injure('arm', 1) && injured('arm');
+      p.walk = 0; out.legSlow = injSpeed(p, 1) < 0.8;
+      out.capped = injSpeed(p, 0.3) >= 0.9 * 0.99; // stacked with a big slow the leg adds nothing more
+      out.sway = (updateInjury(p, 0.016), true);
+      out.chance = injChance(5) === 0 && injChance(40) > 0;
+      p.hp = 100; p.stims = 1; useStim(); out.stimCures = !injured('leg') && !injured('arm') && p.stims === 0;
+      p.bleed = 3; p.hp = 6; for (let i = 0; i < 100; i++) updateInjury(p, 0.05); out.bleedSafe = p.hp >= 5 && p.bleed <= 0;
+      G.tut = tut; injClear(p);
+      return out;
+    });
+    check(r.noTut, 'no injuries in the tutorial');
+    check(r.legHit && r.armHit, 'legs and arms can be injured independently');
+    check(r.legSlow && r.capped, 'a hurt leg slows you, capped against other slows');
+    check(r.chance, 'light hits never injure, heavy ones can');
+    check(r.stimCures, 'a stim at full health cures injuries');
+    check(r.bleedSafe, 'bleeding stops and never kills');
   }
 } catch (e) {
   failures.push('crashed: ' + (e && e.message || e));
