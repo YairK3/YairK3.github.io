@@ -134,7 +134,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   if (FX.gradePal !== w.pal) { FX.gradePal = w.pal; FX.grade = ctx.createLinearGradient(0, 0, VW, VH); FX.grade.addColorStop(0, w.pal.grade[0]); FX.grade.addColorStop(0.55, w.pal.grade[1]); FX.grade.addColorStop(1, w.pal.grade[2]); }
   const amb = ambientNow(w.pal);
   lg.fillStyle = amb; lg.fillRect(0, 0, FX.light.width, FX.light.height);
-  if (G.hz && G.hz.k === 'ion' && G.hz.on > 0 && G.flash > 0.05) { lg.fillStyle = 'rgba(180,200,255,' + Math.min(0.6, G.flash * 3) + ')'; lg.globalCompositeOperation = 'lighter'; lg.fillRect(0, 0, FX.light.width, FX.light.height); lg.globalCompositeOperation = 'source-over'; } // lightning lights the ground
+  if (G.hz && G.hz.k === 'ion' && G.hz.on > 0 && G.flash > 0.05) { lg.fillStyle = 'rgba(180,200,255,' + Math.min(0.6, G.flash * 3) * SAVE.acc.flash + ')'; lg.globalCompositeOperation = 'lighter'; lg.fillRect(0, 0, FX.light.width, FX.light.height); lg.globalCompositeOperation = 'source-over'; } // lightning lights the ground
   gg.setTransform(1, 0, 0, 1, 0, 0); gg.globalCompositeOperation = 'source-over'; gg.globalAlpha = 1;
   gg.clearRect(0, 0, FX.glow.width, FX.glow.height);
   setT(lg, FX.lk); setT(gg, FX.gk);

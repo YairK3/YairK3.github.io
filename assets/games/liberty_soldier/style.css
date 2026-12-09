@@ -672,3 +672,21 @@ button[data-tip], .lo-card[data-tip], input[data-tip] { cursor: pointer; }
 #objectives .oc.mo, #objectives .oc.hz { opacity: 1; }
 #objectives .oc.ok { opacity: .8; }
 .mo-why { margin: 2px 0 4px; font-size: 13px; color: #cfd8e3; }
+
+/* mission modifiers, Daily Op, settings tab */
+.modrow { display: flex; flex-wrap: wrap; gap: 6px; }
+.mod, .daily { padding: 3px 9px; border: 1px solid #4a5462; background: #232830; color: #e8ecf1; font: 600 14px 'Barlow Condensed', sans-serif; cursor: pointer; }
+.mod.on, .daily.on { background: #ffd23c; color: #14171c; border-color: #ffd23c; }
+.mod:disabled { cursor: default; opacity: .85; }
+.daily { display: block; width: 100%; margin-top: 8px; text-align: center; font-size: 13px; letter-spacing: 1px; }
+.war-l .dbest { text-align: center; }
+.dbest { display: block; margin-top: 4px; color: #9aa4b2; font-size: 13px; }
+.dbest b { color: #ffd23c; }
+.setcols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.setcols .pz-opt { padding: 6px 0; }
+.savebtns { display: flex; gap: 8px; margin-bottom: 10px; }
+.savebtns .big { flex: 1; margin: 0; font-size: 16px; padding: 8px; }
+.foldin { padding: 4px 12px 10px; }
+#hud.noMap #mini, #hud.noMap #miniFrame { display: none; }
+.foldin .pz-opt { font-size: 14px; gap: 6px; } .foldin .seg { white-space: nowrap; } .foldin .seg button { padding: 3px 8px; margin-left: 3px; font-size: 13px; }
+.mod, .daily { color: #e8ecf1; } .set-col { align-self: start; }

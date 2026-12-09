@@ -10,7 +10,7 @@ const AU = (() => {
   let ctx = null, master = null, noise = null, sfx = null, musBus = null, revIn = null, lp = null, muffleUntil = 0, mus = null, curve = null, crackleBuf = null;
   let OUT = null; // where the current one-shot's layers go (its positional gain)
   const last = Object.create(null);
-  const GAP = { flameon: 0.3, cannon: 0.05, shieldhit: 0.08, minetrip: 0.05, dog: 0.07, sentry: 0.06, hit: 0.03, die: 0.04, boom: 0.04 };
+  const GAP = { flameon: 0.3, cannon: 0.05, shieldhit: 0.08, minetrip: 0.05, dog: 0.07, sentry: 0.06, hit: 0.03, die: 0.04, boom: 0.04, killtick: 0.04, crit: 0.05 };
   function init() {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
     try {
@@ -248,6 +248,8 @@ const AU = (() => {
     done() { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.18, 'triangle', 0.22, 1, i * 0.1)); },
     alarm() { tone(440, 0.3, 'sawtooth', 0.15, 0.7); tone(440, 0.3, 'sawtooth', 0.15, 0.7, 0.35); },
     tick() { tone(1400, 0.03, 'square', 0.08); },
+    killtick(n) { const k = Math.pow(2, (Math.min(n || 1, 10) - 1) / 12 * 2); tone(820 * k, 0.05, 'triangle', 0.1); tone(1640 * k, 0.04, 'sine', 0.05, 1, 0.02); }, // kill confirm: climbs a whole tone-step per chained kill
+    crit() { tone(1900, 0.07, 'square', 0.09); tone(2850, 0.12, 'triangle', 0.08, 1, 0.035); hiss(0.05, 0.1, 6000, 3, 1, 0, 'bandpass'); }, // weak-spot hit
     sting() { [196, 247, 294].forEach((f, i) => tone(f, 0.5, 'sawtooth', 0.12, 1, i * 0.12)); tone(98, 0.9, 'sine', 0.3, 1, 0.1); },
     lose() { [392, 330, 262, 196].forEach((f, i) => tone(f, 0.3, 'triangle', 0.22, 1, i * 0.18)); },
     upload() { tone(880, 0.05, 'sine', 0.06); },

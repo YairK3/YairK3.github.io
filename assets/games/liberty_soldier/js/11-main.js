@@ -98,7 +98,7 @@ function frame(now) {
   const rawDt = (now - lastT) / 1000; lastT = now;
   let dt = rawDt > 0.05 ? 0.05 : rawDt;
   if (dt <= 0) return;
-  if (G.stop > 0) { G.stop -= dt; dt *= 0.15; } // hitstop
+  if (G.stop > 0) { G.stop -= dt; if (SAVE.acc.stop) dt *= 0.15; } // hitstop (can be switched off in the settings)
   G.t += dt;
   updateZoom(dt);
   if (G.state === 'play') {

@@ -621,6 +621,8 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
     G.kills++; if (!a.tut) orderTick(a.type, 1);
     if (a.type === 'titan') { G.booms.push({ x: a.x, y: a.y, r: 160, t: 0, max: 1 }); burst(a.x, a.y, 60, '#ffb21e', 260, 1.2, 5); G.shake = Math.max(G.shake, 18); AU.play('bigboom', 0, a.x, a.y); msg('Bile Titan down!', '#ffb21e'); }
     G.streak = G.t - (G.lastKillT || 0) < 3 ? (G.streak || 0) + 1 : 1; G.lastKillT = G.t;
+    const chain = G.streak; // kill confirm: a tick that climbs with the chain, and a 2-frame hitstop for kills near you
+    if (!quiet && !a.tut) { AU.play('killtick', chain); if (kind === 'crit') AU.play('crit'); const pp = G.player; if (SAVE.acc.stop && G.stop < 0.02 && d2(a.x, a.y, pp.x, pp.y) < 450 * 450) G.stop = 0.02; }
     if (G.streak >= 5) { bark('kills'); G.streak = 0; }
     burst(a.x, a.y, a.type === 'brute' ? 26 : 12, a.d.color, 140, 0.6, 3.5);
     burst(a.x, a.y, 6, a.d.dark, 80, 0.8, 4);
@@ -629,7 +631,7 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
     const cd = decal(a.x, a.y, a.r, '', 3); cd.type = a.type; cd.rot = a.ang; // corpse, stays 20 s
     AU.play('die', 0, a.x, a.y);
     if (a.type === 'brute' || a.type === 'charger' || a.type === 'spewer' || a.type === 'titan') { G.stop = 0.06; G.shake = Math.max(G.shake, 8); } // a beat of hitstop on heavy kills
-  } else if (!quiet) AU.play(kind === 'crit' ? 'ping' : 'hit', 0, a.x, a.y);
+  } else if (!quiet) AU.play(kind === 'crit' ? 'crit' : 'hit', 0, a.x, a.y);
   return kind;
 }
 function updateAliens(dt) {
@@ -655,7 +657,7 @@ function updateAliens(dt) {
     a.atkT -= dt; a.leg += dt; a.gait = (a.gait || 0) + dt * (0.4 + Math.hypot(a.vx, a.vy) / (a.r * 0.9));
     let tx = p.x, ty = p.y;
     const dx = tx - a.x, dy = ty - a.y, dist = Math.hypot(dx, dy) || 1;
-    let wantX = 0, wantY = 0, spd = a.d.speed;
+    let wantX = 0, wantY = 0, spd = a.d.speed * G.diff.speed;
     a.losT = (a.losT || 0) - dt; a.alertT = Math.max(0, (a.alertT || 0) - dt);
     if (!a.aggro && pAlive && !G.tut) { // suspicion builds while a bug can see you; it turns on you when it fills
       let seen = false;

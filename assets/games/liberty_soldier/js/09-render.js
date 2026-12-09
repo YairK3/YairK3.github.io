@@ -114,8 +114,8 @@ function draw(dt) {
   if (!w) return;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.fillStyle = '#111'; ctx.fillRect(0, 0, VW, VH);
-  const sh = G.shake;
-  const so = shakeOffset(sh), sx = so[0] + G.kick.x, sy = so[1] + G.kick.y; // smooth shake + recoil/blast kick
+  const sh = G.shake * SAVE.acc.shake;
+  const so = shakeOffset(sh), sx = so[0] + G.kick.x * SAVE.acc.kick, sy = so[1] + G.kick.y * SAVE.acc.kick; // smooth shake + recoil/blast kick
   { const kd = Math.exp(-dt * 14); G.kick.x *= kd; G.kick.y *= kd; G.bloom = Math.max(0, G.bloom - dt * 25); }
   const cx = G.cam.x, cy = G.cam.y;
   const hw = VW / 2 / SCALE, hh = VH / 2 / SCALE;
@@ -303,7 +303,7 @@ function draw(dt) {
     ctx.save(); ctx.translate(VW / 2 + sx, VH / 2 + sy); ctx.scale(SCALE, SCALE); ctx.translate(-cx, -cy); drawParticles(vis, true); drawBooms(vis); ctx.restore();
     drawAtmosphere(sx, sy, dt); fxChroma(dt); }
   else { for (const l of LIGHTS) if (l.life > 0) l.life -= dt; G.ca = 0; }
-  if (G.flash > 0) { ctx.fillStyle = 'rgba(255,238,215,' + Math.min(0.9, G.flash) + ')'; ctx.fillRect(0, 0, VW, VH); G.flash = Math.max(0, G.flash - dt * 2.2); }
+  if (G.flash > 0) { ctx.fillStyle = 'rgba(255,238,215,' + Math.min(0.9, G.flash) * SAVE.acc.flash + ')'; ctx.fillRect(0, 0, VW, VH); G.flash = Math.max(0, G.flash - dt * 2.2); }
 
   // screen space overlays
   if (G.oob) { ctx.globalAlpha = 0.25 + 0.2 * Math.sin(G.t * 8); ctx.fillStyle = hurtVig; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; } // leaving the mission area
