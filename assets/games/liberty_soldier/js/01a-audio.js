@@ -209,6 +209,18 @@ const AU = (() => {
       const t0 = rand(170, 230); tone(t0, 0.2, 'sawtooth', 0.12, 1.4); tone(t0 * 1.5, 0.15, 'square', 0.05, 0.6);
       for (let i = 0; i < 7; i++) hiss(0.025, rand(0.2, 0.45), rand(3000, 7000), 2, 1, i * 0.022 + Math.random() * 0.01, 'bandpass', grit(3));
       hiss(0.3, 0.12, 6000, 0.8, 0.3, 0.02, 'highpass'); },
+    /* ---- support weapons with their own mechanics (04e-weapons2) ---- */
+    chargefire() { gun(0.55, 4200, 1800, 55, 1.6, 1.2, 3); tone(1500, 0.45, 'sawtooth', 0.06, 0.2); tone(90, 0.6, 'sine', 0.4, 0.4); hiss(0.45, 0.2, 7000, 1, 0.3, 0, 'highpass'); }, // EC-9: an electric thunderclap with a falling whine
+    chargeready() { tone(880, 0.08, 'sine', 0.08, 1); tone(1320, 0.14, 'sine', 0.07, 1, 0.08); }, // cooled down
+    chargewarn() { tone(1900, 0.05, 'square', 0.04, 1); tone(1900, 0.05, 'square', 0.04, 1, 0.09); }, // full charge
+    tube() { tone(120, 0.06, 'square', 0.3, 0.5); hiss(0.08, 0.6, 1500, 1, 0.5, 0, 'lowpass', grit(3)); hiss(0.8, 0.45, 320, 1.4, 6, 0.02, 'bandpass', null, 0.04); tone(48, 0.6, 'sawtooth', 0.14, 2, 0.02); hiss(1.1, 0.14, 3000, 1, 0.5, 0.1, 'highpass'); }, // DT-2: a deep pop and a long roar
+    tubedrop() { clank(260, 0.1, 0); clank(330, 0.07, 0.17); clank(290, 0.04, 0.31); }, // a hollow tube bouncing on the ground
+    acannon() { gun(0.75, 1900, 1100, 48, 1.8, 0.9, 3.6); tone(36, 0.3, 'sine', 0.35, 0.6); clank(500, 0.03, 0.04); }, // AC-5: a heavy, slow boom
+    acclip() { click(1500, 0.08, 0); for (let i = 0; i < 5; i++) click(2100 + i * 40, 0.04, 0.08 + i * 0.06); clank(560, 0.09, 0.42); }, // five rounds stripped in
+    acbolt() { click(1300, 0.1, 0); clank(420, 0.12, 0.14); click(2000, 0.08, 0.3); }, // bolt back and home
+    sinkout() { clank(600, 0.08, 0); hiss(0.7, 0.25, 3200, 0.8, 0.4, 0.02, 'highpass', null, 0.03); }, // hot sink out with a hiss
+    sinkin() { clank(720, 0.1, 0); click(2400, 0.07, 0.08); tone(400, 0.25, 'sine', 0.04, 3, 0.1); }, // fresh sink locks in and spins up
+    vent() { hiss(1.2, 0.3, 2600, 0.7, 0.3, 0, 'bandpass', null, 0.02); tone(220, 0.3, 'sawtooth', 0.05, 0.5); }, // overheat
     gl() { tone(190, 0.16, 'sine', 0.9, 0.35); hiss(0.1, 0.6, 700, 1, 0.4, 0, 'lowpass', grit(2)); click(1200, 0.1); clank(420, 0.08, 0.05); }, // GL-6: hollow thunk
     /* ---- weapon handling ---- */
     reload(id) {
@@ -345,6 +357,16 @@ const AU = (() => {
     shield: { make(g) { const t = ctx.createGain(); t.gain.value = 0.7; t.connect(g); lfo(t.gain, 3.5, 0.25);
       for (const [fr, ty] of [[110, 'sine'], [165.4, 'sine'], [220.9, 'triangle']]) { const o = ctx.createOscillator(); o.type = ty; o.frequency.value = fr; o.connect(t); o.start(); } }, vol: 0.12 },
   };
+  /* support weapons (04e-weapons2): the charge hum climbs in pitch, the heat beam sizzles; AU.tune(name, k) moves them */
+  const TUNE = Object.create(null);
+  LOOP_DEF.chargehum = { make(g) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1400; f.connect(g); const t = ctx.createGain(); t.gain.value = 0.8; t.connect(f); lfo(t.gain, 9, 0.2); const os = [];
+    for (const [fr, ty] of [[110, 'sawtooth'], [220.7, 'sine'], [331, 'triangle']]) { const o = ctx.createOscillator(); o.type = ty; o.frequency.value = fr; o.connect(t); o.start(); os.push([o, fr]); }
+    TUNE.chargehum = k => { const now = ctx.currentTime; for (const [o, fr] of os) o.frequency.setTargetAtTime(fr * (1 + k * 2.2), now, 0.04); f.frequency.setTargetAtTime(1400 + k * 2400, now, 0.05); }; }, vol: 0.12 };
+  LOOP_DEF.beam = { make(g) { const n = src(true); const b = ctx.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = 2200; b.Q.value = 1.4; n.connect(b); b.connect(g); const c = crackle(); const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2500; c.connect(hp); hp.connect(g);
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; const fg = ctx.createGain(); fg.gain.value = 0.6; f.connect(fg); fg.connect(g); lfo(fg.gain, 13, 0.25); const os = [];
+    for (const fr of [95, 190.6]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = fr; o.connect(f); o.start(); os.push([o, fr]); }
+    TUNE.beam = k => { const now = ctx.currentTime; for (const [o, fr] of os) o.frequency.setTargetAtTime(fr * (1 + k * 0.5), now, 0.05); b.frequency.setTargetAtTime(2200 + k * 1800, now, 0.05); }; }, vol: 0.2 };
+  function tune(name, k) { if (ctx && TUNE[name]) TUNE[name](k); }
   const LOOPS = Object.create(null);
   function src(loop) { const s = ctx.createBufferSource(); s.buffer = noise; s.loop = true; s.start(0, Math.random()); return s; }
   function bed(g, rate) { const s = ctx.createBufferSource(); s.buffer = SMP[g][0]; s.loop = true; s.playbackRate.value = rate || 1; s.start(0, Math.random() * s.buffer.duration); return s; }
@@ -451,5 +473,5 @@ const AU = (() => {
     try { if (!K[name] || K[name](arg) === false) S[name](arg); } catch (e) { if (window.__auDebug) console.warn('sound ' + name + ':', e.message); }
     OUT = null;
   }
-  return { init, play, loop, muffle, update, applyVol, names: () => Object.keys(S), loaded: () => Object.keys(SMP).length + '/' + Object.keys(BANK).length, get ctx() { return ctx; } };
+  return { init, play, loop, tune, muffle, update, applyVol, names: () => Object.keys(S), loaded: () => Object.keys(SMP).length + '/' + Object.keys(BANK).length, get ctx() { return ctx; } };
 })();

@@ -19,7 +19,7 @@ function fireBullet(x, y, ang, speed, dmg, from, life, blast, color) {
     bulletIdx = (bulletIdx + 1) % BULLETS.length;
     if (b.on) continue;
     b.on = true; b.x = x; b.y = y; b.vx = Math.cos(ang) * speed; b.vy = Math.sin(ang) * speed;
-    b.life = b.max = life; b.dmg = dmg; b.from = from; b.blast = blast || null; b.color = color || '#fff'; b.flame = false; b.pierce = false; b.hits = null; b.pen = 1; b.impact = 0; b.ff = null; b.src = null; b.pb = 0;
+    b.life = b.max = life; b.dmg = dmg; b.from = from; b.blast = blast || null; b.color = color || '#fff'; b.flame = false; b.pierce = false; b.hits = null; b.pen = 1; b.impact = 0; b.ff = null; b.src = null; b.pb = 0; b.ipen = 0;
     return b;
   }
   return null;
@@ -127,6 +127,7 @@ function screenToWorld(sx, sy) { return { x: (sx - VW / 2) / SCALE + G.cam.x, y:
 
 function startReload() {
   const p = G.player, w = curWeapon();
+  if (w.def.w2) { w2StartReload(p, w); return; } // support weapons with their own reloads (04e-weapons2)
   if (p.reloadT > 0 || p.dead || w.ammo >= w.def.mag || w.mags <= 0) return;
   p.reloadT = p.reloadMax = w.def.reload * (p.cur === 1 && hasModule('engineering', 3) ? 0.75 : 1) * (armourHas('hands') ? 0.75 : 1) * (injured('arm') ? INJ.armReload : 1); AU.play('reload', w.id); if (w.def.mag > 1) bark('reload'); // single-shot weapons reload every shot: no bark spam
   if (w.def.mag > 1) { const md = decal(p.x + rand(-6, 6), p.y + rand(-6, 6), 3, '#25272b', 6); md.rot = p.ang + rand(-1, 1); } // the old magazine drops, with whatever was left in it
@@ -313,6 +314,7 @@ function updatePlayer(dt) {
     return;
   }
   p.inv = Math.max(0, p.inv - dt);
+  w2Tick(p, dt); // charge cool-downs, beam heat, spent tubes (04e-weapons2)
   if (p.mech && pilotWalker(p, dt)) return; // piloting the walker: its own movement and weapons
   if (p.pack) updatePack(p, dt);
   p.hurtT = Math.max(0, p.hurtT - dt);
@@ -331,7 +333,8 @@ function updatePlayer(dt) {
     if (p.ragT <= 0) for (let i = 0; i < 8; i++) { const q = part(p.x, p.y, rand(-90, 90), rand(-90, 90), 1, 8, 'rgba(150,130,110,.4)', 0.92, 14); q.kind = 3; }
     return;
   }
-  if (p.reloadT > 0 && (p.diveT > 0 || p.jumpT > 0 || p.proneT > 0)) { p.reloadT -= dt; if (p.reloadT <= 0) { const rw = curWeapon(); rw.ammo = rw.def.mag; if (!rw.def.inf) rw.mags--; p.reloadT = 0; } } // reloading carries on through dives and jumps
+  if (p.reloadT > 0 && (p.diveT > 0 || p.jumpT > 0 || p.proneT > 0) && curWeapon().def.w2) w2ReloadTick(p, curWeapon(), dt);
+  else if (p.reloadT > 0 && (p.diveT > 0 || p.jumpT > 0 || p.proneT > 0)) { p.reloadT -= dt; if (p.reloadT <= 0) { const rw = curWeapon(); rw.ammo = rw.def.mag; if (!rw.def.inf) rw.mags--; p.reloadT = 0; } } // reloading carries on through dives and jumps
   if (p.diveT > 0) {
     p.diveT -= dt; p.x += p.dvx * dt; p.y += p.dvy * dt; p.vx = p.dvx * 0.3; p.vy = p.dvy * 0.3; pushOut(p, p.r, 380);
     if (p.diveT <= 0) { p.proneT = 0.35; for (let i = 0; i < 6; i++) { const q = part(p.x, p.y, rand(-70, 70), rand(-70, 70), 0.8, 7, 'rgba(150,130,110,.4)', 0.92, 12); q.kind = 3; } }
@@ -376,6 +379,7 @@ function updatePlayer(dt) {
 
   // weapon
   const w = curWeapon(), d = w.def;
+  if (d.w2) { w2Fire(p, w, d, dt, held); return; } // charge cannon, tubes, autocannon, heat beam (04e-weapons2)
   p.fireT -= dt;
   if (p.reloadT > 0) {
     p.reloadT -= dt;
@@ -1020,7 +1024,7 @@ function updateBullets(dt) {
     if (b.life <= 0) dead = true;
     if (dead) {
       b.on = false;
-      if (b.blast) { if (hitA && b.impact) damageAlien(hitA, b.impact, b.vx, b.vy, false, 5); if (b.src) G.blastSrc = b.src; explode(b.x, b.y, b.blast.r, b.blast.dmg, true, false, b.ff); G.blastSrc = null; } // rockets: a direct hit first
+      if (b.blast) { if (hitA && b.impact) damageAlien(hitA, b.impact, b.vx, b.vy, false, b.ipen || 5); if (b.src) G.blastSrc = b.src; explode(b.x, b.y, b.blast.r, b.blast.dmg, true, false, b.ff); G.blastSrc = null; } // rockets: a direct hit first
       else if (hitA) { const hk = damageAlien(hitA, b.dmg, b.vx, b.vy, false, b.pen); if ((b.inc || b.flame) && b.from === 0 && hitA.hp > 0) hitA.burn = Math.max(hitA.burn || 0, b.inc ? 3 : 2); /* set on fire */ if (b.from === 0) { if (!b.flame) G.hits++; G.hitMark.t = 0.18; G.hitMark.kill = hitA.hp <= 0; G.hitMark.kind = hk; } }
       else if (b.from === 1) burst(b.x, b.y, 5, '#c8ff3a', 50, 0.3, 2.5);
     }

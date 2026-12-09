@@ -336,6 +336,7 @@ function updatePods(dt) {
         } else if (WEAPONS[pod.kind]) {
           pod.weap = makeWeapon(pod.kind); pod.kind = 'weapon';
           if (hasModule('engineering')) pod.weap.mags = Math.min(pod.weap.def.maxMags + 1, pod.weap.mags + 1);
+          if (pod.weap.def.w2) w2PodLand(pod);
         } else if (PACKS[pod.kind]) {
           pod.pack = makePack(pod.kind); pod.kind = 'pack';
         }
@@ -370,7 +371,7 @@ function pickUpWeapon(pod, i) {
   const p = G.player;
   const old = p.weapons[1];
   p.weapons[1] = pod.weap; p.cur = 1; p.reloadT = 0;
-  G.pods.splice(i, 1);
+  if (!w2KeepPod(pod)) G.pods.splice(i, 1); // a tube pod keeps its other tubes
   if (old && old.ammo + old.mags > 0) G.pods.push({ kind: 'weapon', weap: old, x: p.x + rand(-10, 10), y: p.y + rand(-10, 10), fall: 0, landed: true, used: false, life: 0 });
   msg('Picked up ' + pod.weap.def.name, '#4fc3ff');
   AU.play('pickup');

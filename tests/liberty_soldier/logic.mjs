@@ -409,6 +409,80 @@ try {
     check(r.stimCures, 'a stim at full health cures injuries');
     check(r.bleedSafe, 'bleeding stops and never kills');
   }
+
+  // ---------- support weapons with their own mechanics (04e-weapons2.js, added 2026-12-10) ----------
+  console.log('Support weapons: charge cannon, Gavel tubes, autocannon, heat beam');
+  {
+    const r = await page.evaluate(() => {
+      const out = {}, ids = ['ccannon', 'tube', 'acannon', 'beam'];
+      out.codes = ids.every(id => { const c = CALLIN_BY_ID[id]; return c && c.kind === 'pod' && WEAPONS[c.pod] && ICON[c.icon] && WSIL[c.pod] && UNLOCK_COST[id] && CALLINS.every(o => o === c || (!o.code.startsWith(c.code) && !c.code.startsWith(o.code))); });
+      out.unique = new Set(CALLINS.map(c => c.code)).size === CALLINS.length;
+      out.sounds = ['chargefire', 'tube', 'acannon', 'acclip', 'acbolt', 'sinkout', 'sinkin', 'vent', 'tubedrop', 'chargeready'].every(n => AU.names().includes(n));
+      out.preview = ids.every(id => weaponStats(WEAPONS[id]).length === 5 && weaponPreviewHtml(id, false).includes('wp-stats'));
+      // charge: let go early winds down, let go at full fires, overcharge fires by itself, then a cool-down blocks it
+      const d = WEAPONS.ccannon, w = makeWeapon('ccannon');
+      for (let i = 0; i < 30; i++) chargeStep(w, d, 0.02, true); const mid = w.charge;
+      for (let i = 0; i < 30; i++) chargeStep(w, d, 0.02, false); out.early = mid > 0.4 && mid < 1 && w.charge === 0;
+      let r1 = null; for (let i = 0; i < 70 && !r1; i++) r1 = chargeStep(w, d, 0.02, true); out.fullHold = r1 === null && w.charge === 1;
+      out.release = chargeStep(w, d, 0.02, false) === 'fire';
+      const w2 = makeWeapon('ccannon'); let t = 0, r2 = null; while (!r2 && t < 5) { r2 = chargeStep(w2, d, 0.02, true); t += 0.02; }
+      out.over = r2 === 'fire' && Math.abs(t - (d.charge + d.over)) < 0.06;
+      w2.cool = 3; out.coolBlocks = chargeStep(w2, d, 0.5, true) === null && w2.charge === 0;
+      // the real trigger path: hold, let go, a piercing shot and a 10 s cool-down
+      startMission(3); G.state = 'play'; G.aliens.length = 0; G.intro = null; const p = G.player; p.dropT = 0; p.dead = false;
+      p.weapons[1] = makeWeapon('ccannon'); p.cur = 1; mouse.down = true; mouse.consumed = false;
+      for (let i = 0; i < 70; i++) updatePlayer(0.02);
+      const charged = p.weapons[1].charge; const on0 = BULLETS.filter(b => b.on).length; mouse.down = false; updatePlayer(0.02);
+      out.trigger = charged === 1 && p.weapons[1].cool > 9 && BULLETS.some(b => b.on && b.pierce && b.dmg === d.dmg) && BULLETS.filter(b => b.on).length > on0;
+      for (let i = 0; i < 60; i++) w2Tick(p, 0.2); out.cooled = p.weapons[1].cool === 0;
+      // beam: heats while firing, overheats at heatT, cools when idle; overheating swaps a sink, no sinks = slow vent
+      const bd = WEAPONS.beam, b = makeWeapon('beam'); let tb = 0, rb = 'fire'; while (rb === 'fire') { rb = beamStep(b, bd, 0.05, true); tb += 0.05; }
+      out.overheat = rb === 'over' && Math.abs(tb - bd.heatT) < 0.1;
+      b.heat = 0.8; for (let i = 0; i < 40; i++) beamStep(b, bd, 0.05, false); out.beamCools = b.heat < 0.8;
+      p.weapons[1] = makeWeapon('beam'); p.cur = 1; p.reloadT = 0; const bw = p.weapons[1]; bw.heat = 1; const sinks = bw.mags; mouse.down = true;
+      updatePlayer(0.02); out.sinkSwap = p.reloadT > 0; for (let i = 0; i < 150 && p.reloadT > 0; i++) updatePlayer(0.02);
+      out.sinkUsed = bw.mags === sinks - 1 && bw.heat < 0.2; mouse.down = false;
+      bw.mags = 0; bw.heat = 1; p.reloadT = 0; mouse.down = true; updatePlayer(0.02); mouse.down = false; out.vent = bw.vent > 0 && p.reloadT === 0;
+      // a beam on a bug hurts more the longer it stays on it
+      p.reloadT = 0; bw.vent = 0; bw.heat = 0; bw.mags = 3; p.x = 1000; p.y = 1000; p.ang = 0; G.world.rocks.length = 0; buildAlienGrid();
+      const a = spawnAlien('brute', 1100, 1000, true, true); a.hp = 1e6; a.emerge = 0; a.ang = Math.PI / 2; a.stun = 99; buildAlienGrid(); mouse.down = true;
+      const hp0 = a.hp; for (let i = 0; i < 10; i++) { buildAlienGrid(); w2Fire(p, bw, bd, 0.02, false); } const early = hp0 - a.hp;
+      for (let i = 0; i < 60; i++) { buildAlienGrid(); w2Fire(p, bw, bd, 0.02, false); bw.heat = 0; } const hp1 = a.hp; for (let i = 0; i < 10; i++) { buildAlienGrid(); w2Fire(p, bw, bd, 0.02, false); bw.heat = 0; }
+      out.ramp = early > 0 && (hp1 - a.hp) > early * 1.8; out.rampDbg = [early, hp1 - a.hp, a.x, a.y, bw.lockT, G.aliens.length]; mouse.down = false; G.aliens.length = 0;
+      // autocannon: rounds left = one clip, empty = clip, clip, bolt; a cut-short reload still needs the bolt
+      const ad = WEAPONS.acannon, ac = makeWeapon('acannon');
+      ac.ammo = 3; out.plan1 = JSON.stringify(clipPlan(ac, ad)) === '["clip"]'; ac.ammo = 7; out.planNone = clipPlan(ac, ad) === null;
+      ac.ammo = 0; out.plan3 = JSON.stringify(clipPlan(ac, ad)) === '["clip","clip","bolt"]';
+      p.weapons[1] = ac; p.cur = 1; p.reloadT = 0; const clips = ac.mags; w2StartReload(p, ac); const stages = [];
+      for (let i = 0; i < 400 && p.reloadT > 0; i++) { stages.push(ac.plan && ac.plan[ac.stage]); w2ReloadTick(p, ac, 0.02); }
+      out.staged = ac.ammo === 10 && ac.mags === clips - 2 && !ac.needBolt && stages.includes('clip') && stages.includes('bolt');
+      ac.ammo = 0; w2StartReload(p, ac); for (let i = 0; i < 200 && ac.stage === 0; i++) w2ReloadTick(p, ac, 0.02); swapWeapon(0); swapWeapon(1);
+      out.cutShort = ac.ammo === 5 && ac.needBolt && JSON.stringify(clipPlan(ac, ad)) === '["bolt"]';
+      // Gavel: the pod lands with two tubes; take one, it stays; fire, the tube is dropped, walk back for the second
+      p.weapons[1] = null; p.cur = 0; G.pods.length = 0; p.x = 600; p.y = 600;
+      G.pods.push({ kind: 'tube', x: 1200, y: 1200, fall: 0.01, landed: false, used: false, life: 0 }); updatePods(0.02);
+      const pod = G.pods[0]; out.podLand = pod.kind === 'weapon' && pod.weap.id === 'tube' && pod.stock === WEAPONS.tube.stock - 1 + (hasModule('engineering') ? 1 : 0) && pod.weap.mags === 0;
+      p.x = 1200; p.y = 1200; updatePods(0.02); out.take1 = p.weapons[1] && p.weapons[1].id === 'tube' && G.pods.includes(pod) && pod.stock === 0;
+      const tube1 = p.weapons[1]; tube1.ammo = 0; tube1.spent = 0.01; const nT = W2.tubes.length; w2Tick(p, 0.05);
+      out.dropped = p.weapons[1] === null && p.cur === 0 && W2.tubes.length === nT + 1;
+      updatePods(0.02); out.take2 = p.weapons[1] && p.weapons[1].id === 'tube' && p.weapons[1] !== tube1 && !G.pods.includes(pod);
+      // resupply: sinks and clips refill, the charge cannon and tubes have nothing to refill
+      out.resupply = WEAPONS.ccannon.maxMags === 0 && WEAPONS.tube.maxMags === 0 && WEAPONS.beam.maxMags > 0 && WEAPONS.acannon.maxMags > 0;
+      mouse.down = false; G.pods.length = 0;
+      return out;
+    });
+    check(r.codes && r.unique, 'the 4 new support weapons have unique codes that are no prefix of any other, icons and costs');
+    check(r.sounds && r.preview, 'they have sounds and loadout previews');
+    check(r.early && r.fullHold && r.release, 'charge cannon: an early release winds down, a full release fires');
+    check(r.over, 'charge cannon: holding past full fires by itself');
+    check(r.coolBlocks && r.trigger && r.cooled, 'charge cannon: trigger path fires a piercing shot, then cools for 10 s');
+    check(r.overheat && r.beamCools, 'heat beam: overheats after its heat time and cools when idle');
+    check(r.sinkSwap && r.sinkUsed && r.vent, 'heat beam: overheating uses a spare sink, or vents when there are none');
+    check(r.ramp, 'heat beam: damage climbs while it stays on one bug' + (r.ramp ? '' : ' ' + JSON.stringify(r.rampDbg)));
+    check(r.plan1 && r.planNone && r.plan3 && r.staged && r.cutShort, 'autocannon: clip top-up, clip-clip-bolt when empty, a cut reload still needs the bolt');
+    check(r.podLand && r.take1 && r.dropped && r.take2, 'Gavel: the pod holds two tubes, a fired tube is dropped and the next is picked up');
+    check(r.resupply, 'resupply rules: sinks and clips refill, the cannon and tubes need none');
+  }
 } catch (e) {
   failures.push('crashed: ' + (e && e.message || e));
   console.log('  FAIL crashed: ' + (e && e.stack || e));

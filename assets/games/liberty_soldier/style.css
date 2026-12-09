@@ -735,3 +735,16 @@ button[data-tip], .lo-card[data-tip], input[data-tip] { cursor: pointer; }
 #doll.new { animation: dollPop .3s; }
 @keyframes dollPulse { from { opacity: 1; } to { opacity: .45; } }
 @keyframes dollPop { 0% { transform: scale(1.6); } 100% { transform: none; } }
+/* support weapons with their own mechanics (js/04e-weapons2.js): charge, heat, tubes, clips */
+#roundTxt .w2s { display: inline-block; padding: 9px 0 8px; font-size: 18px; letter-spacing: .14em; font-weight: 700; }
+#roundTxt .w2s.chg, #roundTxt .w2s.ok { color: #9ff0ff; } #roundTxt .w2s.hot { color: #ff8a4a; } #roundTxt .w2s.ov { color: #ff5a4a; animation: blink .2s infinite alternate; }
+#roundTxt small.w2b { color: var(--y); letter-spacing: .1em; }
+#magPips .w2n { font-style: normal; font-size: 10px; letter-spacing: .1em; color: #8d97a3; font-weight: 700; margin: 0 4px; }
+#magPips .st { font-size: 11px; letter-spacing: .08em; color: #5d6670; font-weight: 700; margin-left: 3px; } #magPips .st.on { color: var(--y); } #magPips .st.done { color: #e8ecf1; }
+#magPips i.cl { width: 8px; } #magPips i.cl.on { background: #ffc85a; }
+#magPips i.sk { width: 8px; } #magPips i.sk.on { background: #ff8a5a; }
+#magPips i.tb { width: 16px; height: 7px; } #magPips i.tb.on { background: #a8b46e; }
+.w-bar.w2chg i { background: #9ff0ff; box-shadow: 0 0 6px #9ff0ff; transition: none; }
+.w-bar.w2cool i { background: #ff8a4a; transition: none; }
+.w-bar.w2heat i { background: linear-gradient(90deg, #ffd27a, #ff5a3a); transition: none; }
+.w-bar.w2ov i { background: #ff3a2a; animation: blink .2s infinite alternate; transition: none; }
