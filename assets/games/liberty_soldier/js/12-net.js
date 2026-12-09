@@ -546,9 +546,23 @@ function netLoadLib() {
   if (window.Peer) return Promise.resolve();
   return new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'vendor/peerjs.min.js?v=1.5.5'; s.onload = ok; s.onerror = () => bad(new Error('Could not load the network library')); document.head.appendChild(s); });
 }
+// Relay for networks that block direct connections (Metered free plan). The key is credential-scoped and made for page code.
+const NET_RELAY = { app: '', key: '' };
+let netIce = null;
+async function netLoadIce() {
+  if (netIce || !NET_RELAY.app || !NET_RELAY.key || new URLSearchParams(location.search).get('peer')) return;
+  try {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 5000);
+    const r = await fetch('https://' + NET_RELAY.app + '.metered.live/api/v1/turn/credentials?apiKey=' + encodeURIComponent(NET_RELAY.key), { signal: ctl.signal });
+    clearTimeout(t);
+    const list = await r.json();
+    if (Array.isArray(list) && list.length) netIce = [{ urls: 'stun:stun.l.google.com:19302' }].concat(list);
+  } catch (e) { console.warn('[co-op] relay unavailable, trying direct only', e); }
+}
 function netPeerOpts() {
   const o = { debug: 1 }, q = new URLSearchParams(location.search).get('peer'); // ?peer=host:port/path: your own PeerJS server
   if (q) { const m = q.match(/^([\w.-]+)(?::(\d+))?(\/.*)?$/); if (m) { o.host = m[1]; o.port = +(m[2] || 443); o.path = m[3] || '/'; o.secure = o.port === 443; } }
+  if (netIce) o.config = { iceServers: netIce, sdpSemantics: 'unified-plan' };
   return o;
 }
 const NET_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I or O: codes are read aloud
@@ -556,7 +570,7 @@ function netCode() { let s = ''; for (let i = 0; i < 4; i++) s += NET_ABC[(Math.
 async function netHost() {
   if (NET.busy) return;
   netReset(); NET.busy = true; NET.status = 'Opening a lobby…'; netLobbyRender();
-  try { await netLoadLib(); } catch (e) { netFail(e.message); return; }
+  try { await netLoadLib(); await netLoadIce(); } catch (e) { netFail(e.message); return; }
   const open = tries => {
     const code = netCode(), peer = new Peer('libsol-' + code.toLowerCase(), netPeerOpts());
     NET.peer = peer;
@@ -577,7 +591,7 @@ async function netJoin(code) {
   if (code.length !== 4) { NET.err = 'Codes are 4 letters'; netLobbyRender(); return; }
   if (NET.busy) return;
   netReset(); NET.busy = true; NET.status = 'Joining ' + code + '…'; netLobbyRender();
-  try { await netLoadLib(); } catch (e) { netFail(e.message); return; }
+  try { await netLoadLib(); await netLoadIce(); } catch (e) { netFail(e.message); return; }
   const peer = new Peer(netPeerOpts());
   NET.peer = peer;
   NET.stage = 'server'; // server: reaching the matchmaking server, link: connecting to the host, hello: connected, waiting for the host's game
