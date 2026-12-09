@@ -7,12 +7,12 @@
    frame while it should be heard, the loudest call of the frame wins, and it fades out once nobody calls it.
    Volumes: SAVE.vol (master), SAVE.sfxVol, SAVE.musVol (0..1), SAVE.sound = mute switch (M). */
 const AU = (() => {
-  let ctx = null, master = null, noise = null, sfx = null, musBus = null, revIn = null, lp = null, muffleUntil = 0, mus = null, curve = null, crackleBuf = null;
+  let ctx = null, master = null, noise = null, sfx = null, musBus = null, revIn = null, lp = null, muffleUntil = 0, mus = null, curve = null, crackleBuf = null, ambBed = null, nextClick = 0, nextThrob = 0;
   let OUT = null; // where the current one-shot's layers go (its positional gain)
   const last = Object.create(null);
-  const GAP = { flameon: 0.3, cannon: 0.05, shieldhit: 0.08, minetrip: 0.05, dog: 0.07, sentry: 0.06, hit: 0.03, die: 0.04, boom: 0.04, killtick: 0.04, crit: 0.05 };
+  const GAP = { flameon: 0.3, cannon: 0.05, shieldhit: 0.08, minetrip: 0.05, dog: 0.07, sentry: 0.06, hit: 0.03, die: 0.04, boom: 0.04, killtick: 0.04, crit: 0.05, growl: 0.12, rumble: 0.5, step: 0.12 };
   function init() {
-    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+    if (ctx) { if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume(); return; } // 'interrupted' is Safari after a call or lock screen
     try {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
       master = ctx.createGain(); master.gain.value = 0.3; master.connect(ctx.destination);
@@ -113,7 +113,8 @@ const AU = (() => {
   let loading = false;
   function loadSamples() {
     if (loading || !window.fetch) return; loading = true;
-    for (const g in BANK) for (const f of BANK[g]) fetch('sounds/' + f + '.ogg').then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    const tag = (window.__VER ? '?v=' + window.__VER : ''), get = (f, tries) => fetch('sounds/' + f + '.ogg' + tag).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch(e => tries > 0 ? new Promise(r => setTimeout(r, 1500)).then(() => get(f, tries - 1)) : Promise.reject(e)); // a flaky network gets one retry; the version tag stops stale files after an update
+    for (const g in BANK) for (const f of BANK[g]) get(f, 1)
       .then(b => new Promise((ok, bad) => { const pr = ctx.decodeAudioData(b, ok, bad); if (pr && pr.catch) pr.catch(bad); }))
       .then(buf => { (SMP[g] || (SMP[g] = [])).push(buf); })
       .catch(e => { if (window.__auDebug) console.warn('sample ' + f + ':', e && e.message); });
@@ -229,6 +230,10 @@ const AU = (() => {
     die() { hiss(0.25, 0.25, 1200, 4, 0.2); tone(rand(200, 300), 0.2, 'sawtooth', 0.08, 0.3); hiss(0.18, 0.12, 400, 3, 0.5, 0.05, 'bandpass'); },
     ping() { tone(rand(2400, 3200), 0.08, 'triangle', 0.08, 0.7); hiss(0.03, 0.1, 5000, 3, 1, 0, 'bandpass'); }, // ricochet
     chitter(n) { const k = Math.min(4, 1 + (n / 4) | 0); for (let i = 0; i < k; i++) hiss(0.03, Math.min(0.15, 0.05 + 0.01 * n), rand(2500, 4500), 6, 1, i * 0.045, 'bandpass'); },
+    step(n) { hiss(0.045, 0.035 * (n || 1), 500 + Math.random() * 300, 1.5, 0.8); tone(80 + Math.random() * 30, 0.05, 'sine', 0.05 * (n || 1), 0.7); }, // a footfall
+    cough() { hiss(0.12, 0.14, 900, 2, 0.5); hiss(0.1, 0.12, 700, 2, 0.5, 0.18); },
+    growl() { tone(95, 0.35, 'sawtooth', 0.12, 0.7); tone(142, 0.3, 'sawtooth', 0.05, 0.6, 0.03); hiss(0.25, 0.08, 700, 3, 0.6); }, // a hunter crouching to leap
+    rumble() { tone(48, 1.4, 'sine', 0.35, 0.7); tone(72, 1.2, 'sawtooth', 0.07, 0.6); hiss(1.2, 0.12, 200, 1, 0.5); }, // the ground cracking open for a breach
     roar() { tone(70, 0.6, 'sawtooth', 0.18, 0.6); tone(105, 0.5, 'sawtooth', 0.08, 0.5); hiss(0.5, 0.2, 400, 2); },
     acid() { hiss(0.15, 0.15, 1800, 6, 0.5); hiss(0.25, 0.08, 500, 4, 0.6, 0.05, 'bandpass'); },
     /* ---- explosions ---- */
@@ -383,6 +388,14 @@ const AU = (() => {
       const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 240; f.connect(g);
       for (const fr of [55, 55.6]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = fr; o.connect(f); o.start(); }
       mus = { g, next: now + 0.1, step: 0, rhythm: 0, ext: 0, ten: 0, boss: 0, fin: 0 };
+    }
+    { // ambient bed per biome: wet hiss and clicks (hive), low wind (ash), gusting wind (frost), and a nest throb that gets louder as you near a hive
+      if (!ambBed) { const src = ctx.createBufferSource(); src.buffer = noise; src.loop = true; const f = ctx.createBiquadFilter(); f.type = 'bandpass'; const g = ctx.createGain(); g.gain.value = 0; src.connect(f); f.connect(g); g.connect(sfx); src.start(); ambBed = { f, g }; }
+      const b = { hive: [1900, 0.7, 0.012], ash: [260, 0.6, 0.05], frost: [850, 0.5, 0.035] }[mood.biome], on = !!b && mood.live;
+      if (b) { ambBed.f.frequency.setTargetAtTime(b[0] * (1 + 0.25 * Math.sin(now * 0.37)), now, 0.5); ambBed.f.Q.value = b[1]; }
+      ambBed.g.gain.setTargetAtTime(on ? b[2] * (0.65 + 0.35 * Math.sin(now * 0.23 + 1)) * (mood.biome === 'frost' ? 0.6 + 0.6 * Math.max(0, Math.sin(now * 0.31)) : 1) : 0, now, 0.8);
+      if (on && mood.biome === 'hive' && now > nextClick) { nextClick = now + 3 + Math.random() * 6; for (let i = 0; i < 3; i++) hiss(0.02, 0.025, 3000 + Math.random() * 1500, 8, 1, i * 0.06 + Math.random() * 0.05, 'bandpass'); }
+      if (on && mood.nest != null && mood.nest < 750 && now > nextThrob) { nextThrob = now + 1.15; tone(52, 0.3, 'sine', 0.22 * (1 - mood.nest / 750), 0.6); } // nearer = louder
     }
     mus.g.gain.setTargetAtTime(now < muffleUntil ? 0.03 : 0.06, now, now < muffleUntil ? 0.05 : 0.5); // the music ducks under big blasts
     mus.ten += ((mood.tension || 0) - mus.ten) * Math.min(1, dt * 0.7); // stealth: a bug is getting suspicious

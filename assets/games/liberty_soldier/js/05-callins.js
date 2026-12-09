@@ -150,6 +150,9 @@ function throwBeacon() {
 
 const GAS_BOOMS = [];
 function updateCallins(dt) {
+  if (G.fires.length > 80) G.fires.splice(0, G.fires.length - 80); // napalm, gas and barrage spam can't grow these without end
+  if (G.gas.length > 40) G.gas.splice(0, G.gas.length - 40);
+  if (G.booms.length > 80) G.booms.splice(0, G.booms.length - 80);
   for (const id in G.cd) if (G.cd[id] > 0) {
     G.cd[id] = Math.max(0, G.cd[id] - dt);
     if (G.cd[id] <= 0) { // off cooldown: refill a rearming jet strike, then ping and flash the icon if it's equipped
@@ -518,7 +521,7 @@ function updateAreaEffects(dt) {
     if (Math.random() < dt * (SAVE.gfx === 'low' ? 1.5 : 3) && d2(f.x, f.y, G.cam.x, G.cam.y) < 1100 * 1100) { const q = part(f.x + rand(-f.r, f.r) * 0.5, f.y + rand(-f.r, f.r) * 0.5, G.wind.x * 2 + rand(-6, 6), -rand(20, 40), rand(3, 5), f.r * 0.3, 'rgba(38,32,28,.3)', 0.985, f.r * 0.35); q.kind = 3; } // smoke column
     queryAliens(f.x, f.y, f.r + ALIEN_REACH);
     for (let n = 0; n < nearN; n++) { const a = A[NEAR[n]]; if (d2(f.x, f.y, a.x, a.y) < (f.r + a.r) ** 2) damageAlien(a, 70 * dt, 0, 0, true); }
-    if (pAlive && d2(f.x, f.y, p.x, p.y) < (f.r + p.r) ** 2) { G.hitBy = 'your own fire'; hurtPlayer(22 * dt, true); G.hitBy = null; }
+    if (pAlive && d2(f.x, f.y, p.x, p.y) < (f.r + p.r) ** 2) { G.hitBy = 'your own fire'; G.stat.fire = 0.5; hurtPlayer(22 * dt, true); G.hitBy = null; }
   }
   for (let i = G.gas.length - 1; i >= 0; i--) {
     const g = G.gas[i]; g.life -= dt;
@@ -528,7 +531,7 @@ function updateAreaEffects(dt) {
     if (Math.random() < dt * 14) { const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * g.r; const q = part(g.x + Math.cos(a) * r, g.y + Math.sin(a) * r, rand(-15, 15), rand(-15, 15), rand(1.2, 2), rand(18, 30), 'rgba(150,230,90,.22)', 0.97, 30); q.kind = 3; }
     queryAliens(g.x, g.y, g.r + ALIEN_REACH);
     for (let n = 0; n < nearN; n++) { const a = A[NEAR[n]]; if (d2(g.x, g.y, a.x, a.y) < (g.r + a.r) ** 2) { damageAlien(a, 32 * dt, 0, 0, true); a.slow = 0.3; } }
-    if (pAlive && d2(g.x, g.y, p.x, p.y) < (g.r + p.r) ** 2) { G.hitBy = 'your own gas'; hurtPlayer(7 * dt, true); G.hitBy = null; }
+    if (pAlive && d2(g.x, g.y, p.x, p.y) < (g.r + p.r) ** 2) { G.hitBy = 'your own gas'; if (G.stat.gas < 0.05) AU.play('cough'); G.stat.gas = 0.5; hurtPlayer(7 * dt, true); G.hitBy = null; }
   }
   while (GAS_BOOMS.length) { // ignite after the loop so explode() doesn't fight the shared NEAR list
     const g = GAS_BOOMS.pop(), k = G.gas.indexOf(g); if (k >= 0) G.gas.splice(k, 1);

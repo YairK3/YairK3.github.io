@@ -151,6 +151,33 @@ try {
     check(au === 'ok', 'every music mood runs without errors (' + au + ')');
   }
 
+  console.log('Feedback, caps and menu options');
+  {
+    const r = await page.evaluate(async () => {
+      const o = {};
+      deploy(); __g.god();
+      await new Promise(res => { const t0 = performance.now(), iv = setInterval(() => { if ((G.state === 'play' && G.player.dropT <= 0 && !G.intro) || performance.now() - t0 > 15000) { clearInterval(iv); res(); } }, 100); });
+      G.aliens.length = 0; G.maxAliens = 500; const p = G.player;
+      G.fires.length = 0; for (let i = 0; i < 200; i++) G.fires.push({ x: 0, y: 0, r: 10, life: 9, max: 9 });
+      updateCallins(0.016); o.fires = G.fires.length;
+      G.fires.length = 0;
+      G.stat.fire = 0.5; G.stat.gas = 0.5; G.stat.bile = 0.5; G.stat.stim = 0.5;
+      const h = spawnAlien('hunter', p.x + 150, p.y, true, true); h.emerge = 0; h.stT = 0; h.atkT = 5;
+      let lane = false; for (let i = 0; i < 90 && !lane; i++) { await new Promise(r => setTimeout(r, 16)); if (h.state === 1) lane = true; }
+      o.lane = lane; await new Promise(r => setTimeout(r, 120)); o.statDecayed = G.stat.fire < 0.5;
+      SAVE.acc.sticky = true; CM.open = false; input.onDown('Space', {}); o.open1 = CM.open; input.onUp('Space'); o.stillOpen = CM.open; input.onDown('Space', {}); o.closed = !CM.open;
+      SAVE.acc.sticky = false; input.onDown('Space', {}); o.holdOpen = CM.open; input.onUp('Space'); o.holdClosed = !CM.open;
+      o.sticky = sanitizeSave({ acc: { sticky: true } }).acc.sticky === true && sanitizeSave({}).acc.sticky === false;
+      return o;
+    });
+    check(r.fires <= 80, 'the fire patch list is capped (' + r.fires + ' of 200)');
+    check(r.lane, 'a hunter crouches before its leap (the warning lane is drawn from that state)');
+    check(r.statDecayed, 'status washes fade out');
+    check(r.open1 && r.stillOpen && r.closed, 'Toggle mode: Space opens the stratagem menu, releasing keeps it open, Space again closes it');
+    check(r.holdOpen && r.holdClosed, 'Hold mode: releasing Space closes the menu');
+    check(r.sticky, 'the menu option is saved and defaults to Hold');
+  }
+
   console.log('Carry-over between missions');
   {
     const r = await page.evaluate(() => {

@@ -683,7 +683,7 @@ function bindMods() {
   };
 }
 /* accessibility options (screen shake, flashes, camera kick, hitstop): shared by the briefing Settings tab and the pause screen */
-const ACC_ROWS = [['shake', 'Screen shake', [['Off', 0], ['Half', 0.5], ['Full', 1]]], ['flash', 'Screen flashes', [['Off', 0], ['Half', 0.5], ['Full', 1]]], ['kick', 'Camera kick', [['Off', 0], ['Half', 0.5], ['Full', 1]]], ['stop', 'Hitstop on big kills', [['Off', false], ['On', true]]]];
+const ACC_ROWS = [['shake', 'Screen shake', [['Off', 0], ['Half', 0.5], ['Full', 1]]], ['flash', 'Screen flashes', [['Off', 0], ['Half', 0.5], ['Full', 1]]], ['kick', 'Camera kick', [['Off', 0], ['Half', 0.5], ['Full', 1]]], ['stop', 'Hitstop on big kills', [['Off', false], ['On', true]]], ['sticky', 'Stratagem menu (Space)', [['Hold', false], ['Toggle', true]]]];
 function accessHtml() {
   return ACC_ROWS.map(([k, label, opts]) => '<div class="pz-opt"><span>' + label + '</span><span class="seg" data-acc="' + k + '">' + opts.map(([n, v]) => '<button data-v="' + v + '" class="' + (SAVE.acc[k] === v ? 'on' : '') + '">' + n + '</button>').join('') + '</span></div>').join('');
 }
@@ -815,6 +815,7 @@ function pauseGame() {
         '<div class="pz-opt"><span>Graphics</span><span class="seg"><button id="gHi" class="' + (SAVE.gfx !== 'low' ? 'on' : '') + '">High</button><button id="gLo" class="' + (SAVE.gfx === 'low' ? 'on' : '') + '">Low</button></span></div>' +
         '<details class="fold"><summary>ACCESSIBILITY</summary><div class="foldin">' + accessHtml() + '</div></details>' +
         (FX.autoLow && SAVE.gfx !== 'low' ? '<p class="note">Lighting was turned off because the game ran slowly.</p>' : '') +
+        '<button class="big alt" id="restartMis">Restart mission</button>' +
         '<button class="big alt" id="quitBtn">Abandon mission</button>' +
       '</div>' +
       '<div class="pz-r">' +
@@ -834,6 +835,12 @@ function pauseGame() {
   bindVol(); bindAccess();
   $('gHi').onclick = () => { SAVE.gfx = 'high'; FX.autoLow = false; saveGame(); pauseGame.refresh(); };
   $('gLo').onclick = () => { SAVE.gfx = 'low'; saveGame(); pauseGame.refresh(); };
+  let rarmed = 0; // restarting needs a second click within 3 s as well
+  $('restartMis').onclick = e => {
+    const b = e.currentTarget; AU.init();
+    if (!rarmed) { rarmed = setTimeout(() => { rarmed = 0; b.textContent = 'Restart mission'; b.classList.remove('armed'); }, 3000); b.textContent = 'Click again to restart'; b.classList.add('armed'); AU.play('err'); return; }
+    clearTimeout(rarmed); G.state = 'menu'; deploy(); // same planet, fresh drop, same loadout
+  };
   let armed = 0; // abandoning needs a second click within 3 s
   $('quitBtn').onclick = e => {
     const b = e.currentTarget; AU.init();

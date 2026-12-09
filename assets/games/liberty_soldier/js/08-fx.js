@@ -21,6 +21,7 @@ function addLight(x, y, r, col, life, a, sh) { // sh: casts rock shadows (explos
   L.x = x; L.y = y; L.r = r; L.col = col; L.life = L.max = life; L.a = a == null ? 1 : a; L.sh = !!sh;
 }
 /* shadows in the light map: quads behind rocks (and big bugs) facing a light, filled with the ambient colour so that light is taken back out */
+const SHROCKS = []; let SHK = -1;
 function castShadows(lg, w, lx, ly, R, alpha, amb, vis, bugs, ca, sa, cosHalf) {
   lg.globalCompositeOperation = 'source-over'; lg.fillStyle = amb; lg.globalAlpha = alpha;
   lg.beginPath();
@@ -31,7 +32,8 @@ function castShadows(lg, w, lx, ly, R, alpha, amb, vis, bugs, ca, sa, cosHalf) {
     const sp = 1 + ext / d; // the shadow widens with distance from the light
     lg.moveTo(bx + nx * 0.85, by + ny * 0.85); lg.lineTo(bx + ux * ext + nx * sp, by + uy * ext + ny * sp); lg.lineTo(bx + ux * ext - nx * sp, by + uy * ext - ny * sp); lg.lineTo(bx - nx * 0.85, by - ny * 0.85); lg.closePath();
   };
-  for (const rk of w.rocks) if (vis(rk.x, rk.y, R * 0.5 + rk.r) && Math.abs(rk.x - lx) < R + rk.r && Math.abs(rk.y - ly) < R + rk.r) quad(rk.x, rk.y, rk.r * 0.82, 1);
+  if (SHK !== G.t) { SHK = G.t; SHROCKS.length = 0; for (const rk of w.rocks) if (vis(rk.x, rk.y, 700 + rk.r)) SHROCKS.push(rk); } // rocks near the screen, gathered once per frame for every light
+  for (let i = 0; i < SHROCKS.length; i++) { const rk = SHROCKS[i]; if (vis(rk.x, rk.y, R * 0.5 + rk.r) && Math.abs(rk.x - lx) < R + rk.r && Math.abs(rk.y - ly) < R + rk.r) quad(rk.x, rk.y, rk.r * 0.82, 1); }
   if (bugs) for (const a of G.aliens) if (a.r >= 16 && a.emerge <= 0 && Math.abs(a.x - lx) < R && Math.abs(a.y - ly) < R) quad(a.x, a.y, a.r * 0.8, 0.35);
   lg.fill(); lg.globalAlpha = 1; lg.globalCompositeOperation = 'lighter';
 }
