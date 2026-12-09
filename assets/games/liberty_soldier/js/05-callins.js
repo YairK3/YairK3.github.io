@@ -412,7 +412,7 @@ function nearestAlien(x, y, minR, maxR, avoidR) {
   const p = G.player, av = avoidR && !p.dead ? avoidR * avoidR : 0;
   for (let n = 0; n < nearN; n++) {
     const a = G.aliens[NEAR[n]];
-    if (a.hp <= 0 || a.emerge > 0) continue;
+    if (a.hp <= 0 || a.emerge > 0 || a.under) continue;
     if (av && d2(a.x, a.y, p.x, p.y) < av) continue;
     const dd = d2(x, y, a.x, a.y);
     if (dd < bd && dd > minR * minR) { bd = dd; best = a; }
@@ -436,7 +436,7 @@ function pickTurretTarget(t) {
   const cands = [];
   for (let n = 0; n < nearN; n++) {
     const a = G.aliens[NEAR[n]];
-    if (a.hp <= 0 || a.emerge > 0) continue;
+    if (a.hp <= 0 || a.emerge > 0 || a.under || (mortar && a.d.fly)) continue; // shells can't catch a Descant
     const dd = d2(t.x, t.y, a.x, a.y); if (dd > D.range * D.range || dd < D.minR * D.minR) continue;
     const dp = pAlive ? Math.sqrt(d2(a.x, a.y, p.x, p.y)) : 1e9;
     if (!a.aggro && dp > 300) continue; // let unaware bugs be: keeps stealth
@@ -569,7 +569,7 @@ function updateAreaEffects(dt) {
     let boom = false; // only bugs set mines off
     {
       queryAliens(m.x, m.y, 9 + ALIEN_REACH);
-      for (let n = 0; n < nearN; n++) { const a = A[NEAR[n]]; if (a.emerge <= 0 && d2(m.x, m.y, a.x, a.y) < (a.r + 9) ** 2) { boom = true; break; } }
+      for (let n = 0; n < nearN; n++) { const a = A[NEAR[n]]; if (a.emerge <= 0 && !a.d.fly && !a.under && d2(m.x, m.y, a.x, a.y) < (a.r + 9) ** 2) { boom = true; break; } }
     }
     if (boom) { AU.play('minetrip', 0, m.x, m.y); G.mines.splice(i, 1); G.blastSrc = 'a mine'; explode(m.x, m.y, hasModule('robotics', 2) ? 78 : 62, 280, true); G.blastSrc = null; }
   }

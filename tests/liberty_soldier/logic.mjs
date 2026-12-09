@@ -178,6 +178,38 @@ try {
     check(r.sticky, 'the menu option is saved and defaults to Hold');
   }
 
+  console.log('Descants, Belfry and Undertones');
+  {
+    const r = await page.evaluate(() => {
+      const o = {};
+      const mix = L => { G.level = L; const n = {}; for (let i = 0; i < 4000; i++) { const t = alienType(); n[t] = (n[t] || 0) + 1; } return n; };
+      const m2 = mix(2), m4 = mix(4), m12 = mix(12);
+      o.early = !m2.flyer && !m2.burrower; o.later = m4.flyer > 0 && m4.burrower > 0 && m12.flyer / 4000 < 0.09 && m12.burrower / 4000 < 0.07;
+      o.roostEarly = [1, 2].every(L => !genWorld(L).roost);
+      const lv = []; for (let L = 3; L <= 30; L++) { G.level = L; const a = genWorld(L), b = genWorld(L); G.world = a; if (a.roost) lv.push(L); if (JSON.stringify(a.roost) !== JSON.stringify(b.roost)) o.notDet = true; if (a.roost && !freeSpot(a.roost.x, a.roost.y, 20)) o.inRock = true; }
+      o.roostSome = lv.length > 3 && lv.length < 26;
+      startMission(lv[0]); G.state = 'play'; G.diff = Object.assign({ speed: 1 }, DIFFS[2]);
+      const ro = G.world.roost; o.flock = G.aliens.filter(a => a.home === ro).length;
+      const hp0 = ro.hp; bulletRoost({ x: ro.x, y: ro.y - 5, vx: 1, vy: 0, dmg: 50, pen: 1, from: 0 }); o.rifle = ro.hp === hp0;
+      bulletRoost({ x: ro.x, y: ro.y - 70, vx: 1, vy: 0, dmg: 50, pen: 4, from: 0 }); o.heavy = ro.hp < hp0;
+      const c0 = G.carried.c; explode(ro.x, ro.y, 120, 5000, false); o.down = ro.dead && G.carried.c === c0 + 3 && G.carried.r === 1;
+      const p = G.player; p.dead = false; p.dropT = 0; G.aliens.length = 0; G.maxAliens = 500;
+      const f = spawnAlien('flyer', p.x + 250, p.y, true, true); f.emerge = 0; f.stT = 0; G.flyDive = 0;
+      let st = 0; for (let i = 0; i < 120; i++) { buildAlienGrid(); updateAliens(1 / 60); st |= 1 << f.state; }
+      o.dive = (st & 2) && (st & 4) && Number.isFinite(f.tx);
+      const b = spawnAlien('burrower', p.x + 400, p.y, true, true); b.emerge = 0; buildAlienGrid();
+      o.underSafe = b.under && bulletAlienAt({ pierce: false }, b.x, b.y) !== b;
+      b.hp = b.max = 1000; damageAlien(b, 100, 1, 0, true, 5); o.half = Math.abs(b.hp - 950) < 1e-6;
+      return o;
+    });
+    check(r.early && r.later, 'Descants join the mix from mission 3, Undertones from 4, both at modest weights');
+    check(r.roostEarly && r.roostSome && !r.notDet && !r.inRock, 'a Belfry stands on some maps from mission 3, never before, always in the same free spot');
+    check(r.flock >= 3, 'a Belfry starts with Descants circling it (' + r.flock + ')');
+    check(r.rifle && r.heavy && r.down, 'only pen 3+ rounds and blasts hurt a Belfry; destroying it pays samples');
+    check(r.dive, 'a Descant screeches, hovers, then dives at a marked spot');
+    check(r.underSafe && r.half, 'a tunnelling Undertone ignores bullets and takes half from blasts');
+  }
+
   console.log('Carry-over between missions');
   {
     const r = await page.evaluate(() => {
@@ -208,7 +240,7 @@ try {
     const r = await page.evaluate(async () => {
       deploy(); __g.god();
       await new Promise(res => { const t0 = performance.now(), iv = setInterval(() => { if (G.state === 'play' && G.player.dropT <= 0 && !G.intro) { clearInterval(iv); res(); } else if (performance.now() - t0 > 15000) { clearInterval(iv); res(); } }, 100); });
-      const p = G.player; for (let i = 0; i < 40; i++) { const t = Math.random() * 6.28; spawnAlien(['skitter', 'hunter', 'spitter', 'brute', 'charger', 'spewer'][i % 6], p.x + Math.cos(t) * 320, p.y + Math.sin(t) * 320, true, true); }
+      const p = G.player; for (let i = 0; i < 40; i++) { const t = Math.random() * 6.28; spawnAlien(['skitter', 'hunter', 'spitter', 'brute', 'charger', 'spewer', 'flyer', 'burrower'][i % 8], p.x + Math.cos(t) * 320, p.y + Math.sin(t) * 320, true, true); }
       let bad = 0;
       for (let f = 0; f < 240; f++) {
         await new Promise(r => setTimeout(r, 16));

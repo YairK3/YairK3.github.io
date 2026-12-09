@@ -156,7 +156,7 @@ function meleeAttack() {
   queryAliens(p.x, p.y, m.range + p.r + ALIEN_REACH); // hit test is d < range + a.r + p.r
   for (let n = 0; n < nearN; n++) {
     const a = G.aliens[NEAR[n]];
-    if (a.hp <= 0 || a.emerge > 0) continue;
+    if (a.hp <= 0 || a.emerge > 0 || a.under) continue;
     const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy);
     if (d > m.range + a.r + p.r) continue;
     if (d > a.r + 6 && Math.abs(angDiff(p.ang, Math.atan2(dy, dx))) > m.arc / 2) continue;
@@ -255,7 +255,7 @@ function respawn() {
 
 function jumpStomp(p) { // landing a jump knocks small bugs away and stuns them, and dents the big ones
   queryAliens(p.x, p.y, 60 + ALIEN_REACH); const hit = [];
-  for (let n = 0; n < nearN; n++) { const a = G.aliens[NEAR[n]]; if (a.hp > 0 && a.emerge <= 0 && d2(a.x, a.y, p.x, p.y) < (60 + a.r) ** 2) hit.push(a); }
+  for (let n = 0; n < nearN; n++) { const a = G.aliens[NEAR[n]]; if (a.hp > 0 && a.emerge <= 0 && !a.under && !(a.h > 20) && d2(a.x, a.y, p.x, p.y) < (60 + a.r) ** 2) hit.push(a); }
   for (const a of hit) {
     const dx = a.x - p.x, dy = a.y - p.y, l = Math.hypot(dx, dy) || 1;
     if (a.r <= 15) { a.stun = Math.max(a.stun || 0, 0.8); a.x += dx / l * 20; a.y += dy / l * 20; pushOut(a, a.r); damageAlien(a, 25, dx / l * 200, dy / l * 200, true, 3); }
@@ -403,7 +403,7 @@ function fireArc(p, d, x0, y0) {
     queryAliens(cx, cy, R);
     let best = null, bd = R * R;
     for (let n = 0; n < nearN; n++) {
-      const a = G.aliens[NEAR[n]]; if (a.hp <= 0 || a.emerge > 0 || ARC_HITS.includes(a)) continue;
+      const a = G.aliens[NEAR[n]]; if (a.hp <= 0 || a.emerge > 0 || a.under || ARC_HITS.includes(a)) continue;
       const dd = d2(cx, cy, a.x, a.y); if (dd >= bd) continue;
       if (first && Math.abs(angDiff(p.ang, Math.atan2(a.y - y0, a.x - x0))) > 0.45) continue; // must be roughly where you aim
       best = a; bd = dd;
@@ -509,6 +509,8 @@ function spawnAlien(type, x, y, aggro, force) {
     if (type === 'hunter' && L >= 5 && Math.random() < Math.min(0.3, (L - 4) * 0.04)) { a.stalk = true; a.reveal = 0; }
     else if (type === 'skitter' && L >= 4 && Math.random() < Math.min(0.18, (L - 3) * 0.03)) { a.shield = true; a.hp = a.max = hp * 2.5; a.front = 4; }
   }
+  if (d.fly) { a.h = 0; a.orbR = rand(150, 210); a.stT = rand(1.5, 3); }
+  if (d.under) { a.under = true; a.stT = 1.5; }
   G.aliens.push(a);
   return a;
 }
@@ -524,6 +526,8 @@ function alienType() {
     ['brute', Math.min(12, 4 + L * 1.2)],
     ['charger', L >= 2 ? Math.min(8, 1 + L * 0.8) : 0],
     ['spewer', L >= 3 ? Math.min(9, 1 + L * 0.9) : 0],
+    ['flyer', L >= 3 ? Math.min(7, 2.5 + (L - 3) * 0.8) : 0],
+    ['burrower', L >= 4 ? Math.min(5, 1.5 + (L - 4) * 0.6) : 0],
   ];
   let total = 0; for (const e of w) total += e[1];
   let r = Math.random() * total;
@@ -569,6 +573,7 @@ function startBreach(x, y, n) {
 }
 function breachType(b) {
   const k = b.spawned;
+  if (G.level >= 4 && k >= 2 && b.th !== 'heavy' && Math.random() < 0.1) return 'flyer'; // later breaches carry a few Descants
   if (b.th === 'swarm') return Math.random() < 0.85 ? 'skitter' : 'hunter';
   if (b.th === 'pack') return Math.random() < 0.8 ? 'hunter' : 'skitter';
   if (b.th === 'heavy') return k < 2 ? (G.level >= 3 && Math.random() < 0.5 ? 'charger' : 'brute') : 'skitter';
@@ -597,11 +602,79 @@ function updateBreaches(dt) {
 const HEAVY_TURN = 1.1;
 function heavyTurn(a, dx, dy, dt, rate) { const d = angDiff(a.ang, Math.atan2(dy, dx)); a.ang += clamp(d, -rate * dt, rate * dt); }
 function bugHit(dmg, a) { const p = G.player; if (p.diveT > 0.2 || p.jumpT > 0) return; for (const sh of G.shields) if (d2(p.x, p.y, sh.x, sh.y) < sh.r * sh.r && d2(a.x, a.y, sh.x, sh.y) >= sh.r * sh.r) return; hurtPlayer(dmg, false, a.x, a.y); }
+/* Descant (flyer): ignores rocks, circles you, then screeches, hovers 0.6 s (its dive spot shows as a growing shadow) and dives
+   through that spot; one hit, then it climbs away. Only one Descant starts a dive every 0.5 s. a.h = drawn height. Writes FLY. */
+const FLY = { x: 0, y: 0, s: 0 };
+function updateFlyer(a, dt, p, dx, dy, dist, pAlive) {
+  a.stT -= dt;
+  let spd = a.d.speed * G.diff.speed, hT = 32, tx, ty;
+  if (!a.aggro || !pAlive) { // drifting: loops round its roost (high, around the spire top) or its patrol / wander point
+    a.state = 0;
+    const home = a.home && !a.home.dead ? a.home : null;
+    const cx = home ? home.x : a.patrol ? a.patrol.wx + a.offX : a.wx, cy = home ? home.y - 70 : a.patrol ? a.patrol.wy + a.offY : a.wy;
+    a.orb = (a.orb == null ? Math.random() * TAU : a.orb) + dt * a.side * (home ? 1.5 : 0.7);
+    const R = home ? a.hr : 55; tx = cx + Math.cos(a.orb) * R; ty = cy + Math.sin(a.orb) * R * 0.7;
+    spd *= home ? 0.6 : 0.4; hT = home ? 64 : 34;
+  } else if (a.state === 0) { // circling at a distance, sliding round you
+    const th = Math.atan2(a.y - p.y, a.x - p.x) + a.side * 0.8;
+    tx = p.x + Math.cos(th) * a.orbR; ty = p.y + Math.sin(th) * a.orbR;
+    if (a.stT <= 0 && dist < 380 && G.t >= (G.flyDive || 0) && !G.tut) {
+      a.state = 1; a.stT = 0.6; G.flyDive = G.t + 0.5; a.tx = p.x; a.ty = p.y; AU.play('screech', 0, a.x, a.y);
+    }
+  } else if (a.state === 1) { // screech and hover: the spot follows you until the last 0.25 s
+    if (a.stT > 0.25) { a.tx = p.x + p.vx * 0.15; a.ty = p.y + p.vy * 0.15; }
+    tx = a.x - dx * 0.2; ty = a.y - dy * 0.2; spd *= 0.25; hT = 42; // rears back a little
+    a.ang += angDiff(a.ang, Math.atan2(a.ty - a.y, a.tx - a.x)) * Math.min(1, dt * 12);
+    if (a.stT <= 0) {
+      const ex = a.tx - a.x, ey = a.ty - a.y, el = Math.hypot(ex, ey) || 1;
+      a.chx = ex / el; a.chy = ey / el; a.state = 2; a.stT = Math.min(1, el / 560 + 0.12); a.hitDone = false;
+    }
+  } else if (a.state === 2) { // the dive: straight through the marked spot
+    FLY.x = a.chx; FLY.y = a.chy; FLY.s = 560; a.h = Math.max(4, a.h - dt * 90);
+    if (!a.hitDone && pAlive && dist < a.r + p.r + 6) { a.hitDone = true; bugHit(a.d.dmg, a); p.vx += a.chx * 180; p.vy += a.chy * 180; }
+    if (a.stT <= 0) { a.state = 3; a.stT = 0.7; }
+    return;
+  } else { // climbing away
+    FLY.x = a.chx; FLY.y = a.chy; FLY.s = 300; a.h = Math.min(32, a.h + dt * 60);
+    if (a.stT <= 0) { a.state = 0; a.stT = rand(2.6, 4.2) * G.diff.wave; a.side = Math.random() < 0.5 ? 1 : -1; }
+    return;
+  }
+  a.h = (a.h || 0) + (hT - (a.h || 0)) * Math.min(1, dt * 3);
+  const ox = tx - a.x, oy = ty - a.y, ol = Math.hypot(ox, oy);
+  if (ol > 4) { FLY.x = ox / ol; FLY.y = oy / ol; FLY.s = spd * Math.min(1, ol / 60); } else { FLY.x = FLY.y = 0; FLY.s = 0; }
+}
+/* Undertone (burrower): tunnels toward you as a moving dirt mound (bullets can't touch it; blasts do half), stops under you for 0.7 s
+   while the mound swells and rumbles, then bursts up (hits within 50 and knocks you back), fights on the surface for 3.5 s, digs back in.
+   Unaware ones lie still underground. a.under = underground, states: 0 tunnel, 1 swell, 2 surfaced, 3 digging down. Writes FLY. */
+function updateBurrower(a, dt, p, dx, dy, dist, pAlive) {
+  a.stT -= dt; FLY.x = FLY.y = 0; FLY.s = 0;
+  if (a.state === 0) {
+    a.under = true;
+    if (!a.aggro || !pAlive) return;
+    FLY.x = dx / dist; FLY.y = dy / dist; FLY.s = a.d.speed * G.diff.speed;
+    if (Math.random() < dt * 14) { const q = part(a.x + rand(-10, 10), a.y + rand(-10, 10), rand(-40, 40), rand(-40, 40), 0.6, rand(1.6, 2.6), G.world.pal.dirt || '#5a4028', 0.96); q.kind = 1; q.h = 1; q.vh = rand(60, 160); }
+    if (dist < 34 && a.stT <= 0) { a.state = 1; a.stT = 0.7; AU.play('rumble', 0, a.x, a.y); }
+  } else if (a.state === 1) { // swelling: stays put, so a sidestep beats it
+    if (Math.random() < dt * 30) { const q = part(a.x + rand(-16, 16), a.y + rand(-16, 16), rand(-60, 60), rand(-60, 60), 0.7, rand(2, 3), G.world.pal.dirt || '#5a4028', 0.96); q.kind = 1; q.h = 1; q.vh = rand(120, 260); }
+    if (a.stT <= 0) {
+      a.state = 2; a.stT = 3.5; a.under = false; a.flash = 0.06;
+      for (let i = 0; i < 16; i++) { const q = part(a.x + rand(-10, 10), a.y + rand(-10, 10), rand(-120, 120), rand(-120, 120), rand(0.8, 1.3), rand(2, 3.5), G.world.pal.dirt || '#5a4028', 0.97); q.kind = 1; q.h = 2; q.vh = rand(220, 420); }
+      decal(a.x, a.y, 30, '', 4); G.shake = Math.max(G.shake, 4); AU.play('boom', 0, a.x, a.y);
+      if (pAlive && dist < 50 + p.r) { bugHit(a.d.dmg, a); p.vx += dx / dist * 420; p.vy += dy / dist * 420; }
+    }
+  } else if (a.state === 2) { // on the surface: bites like a slow brute
+    FLY.x = dx / dist; FLY.y = dy / dist; FLY.s = a.d.speed * 0.5 * G.diff.speed;
+    if (dist < a.r + p.r + 6 && a.atkT <= 0) { a.atkT = a.d.atk; bugHit(a.d.dmg * 0.6, a); }
+    if (a.stT <= 0 && (a.aggro || dist > 200)) { a.state = 3; a.stT = 0.6; }
+  } else if (a.stT <= 0) { a.state = 0; a.stT = 2.5; a.under = true; }
+  else if (Math.random() < dt * 20) { const q = part(a.x + rand(-12, 12), a.y + rand(-12, 12), rand(-50, 50), rand(-50, 50), 0.5, 2, G.world.pal.dirt || '#5a4028', 0.96); q.kind = 1; q.h = 1; q.vh = rand(80, 180); }
+}
 /* bile spewer artillery: an arcing glob with a ground marker, splash damage and a lingering puddle */
 function lobBile(x, y, tx, ty) { G.lobs.push({ sx: x, sy: y, tx, ty, t: 0, flight: 1.1 }); AU.play('acid', 0, x, y); }
 /* armour: pen below armour bounces off with sparks, equal pen does half damage, higher pen full. pen undefined = ignores armour (fire, lasers, crushing). */
 function damageAlien(a, dmg, kx, ky, quiet, pen) {
   if (a.hp <= 0) return;
+  if (a.under) dmg *= 0.5; // a tunnelling Undertone: only blasts reach it, at half
   let kind = 'hit';
   if (pen != null) {
     let arm = a.d.armor || 0;
@@ -659,7 +732,7 @@ function updateAliens(dt) {
       if (a.hp <= 0) continue;
     }
     if (a.stun > 0) { // stunned: drift to a stop, no attacks
-      a.stun -= dt; a.vx *= 0.85; a.vy *= 0.85; a.x += a.vx * dt; a.y += a.vy * dt; pushOut(a, a.r);
+      a.stun -= dt; a.vx *= 0.85; a.vy *= 0.85; a.x += a.vx * dt; a.y += a.vy * dt; if (a.d.fly || a.under) { a.h = Math.max(6, (a.h || 0) - dt * 60); } else pushOut(a, a.r);
       if (Math.random() < dt * 6) part(a.x + rand(-a.r, a.r), a.y + rand(-a.r, a.r), 0, -20, 0.3, 2, '#9fe8ff', 0.9);
       continue;
     }
@@ -688,6 +761,9 @@ function updateAliens(dt) {
       a.calling -= dt; spd = 0;
       if (Math.random() < dt * 20) { const q = part(a.x + rand(-8, 8), a.y + rand(-8, 8), rand(-15, 15), -rand(30, 60), rand(1, 1.6), rand(6, 10), 'rgba(255,140,40,.45)', 0.96, 14); q.kind = 3; }
       if (a.calling <= 0) { startBreach(a.x, a.y, Math.round((10 + lvlScale(G.level) * 1.5) * hiveFactor() * G.diff.group)); }
+    } else if (a.d.fly || a.d.under) { // Descant / Undertone: their own movers (below), write FLY
+      if (a.d.fly) updateFlyer(a, dt, p, dx, dy, dist, pAlive); else updateBurrower(a, dt, p, dx, dy, dist, pAlive);
+      wantX = FLY.x; wantY = FLY.y; spd = FLY.s;
     } else if (!a.aggro) { // wander
       a.wanderT -= dt;
       if (a.patrol) { a.wx = a.patrol.wx + a.offX; a.wy = a.patrol.wy + a.offY; a.wanderT = 1; }
@@ -789,13 +865,13 @@ function updateAliens(dt) {
       }
     }
     if (a.slow > 0) { a.slow -= dt; spd *= 0.4; } // choking in gas
-    const k = 1 - Math.exp(-dt * (a.type === 'hunter' && a.state === 2 ? 60 : a.state === 2 ? 3 : 8));
+    const k = 1 - Math.exp(-dt * (a.d.fly ? (a.state === 2 ? 40 : 4) : a.type === 'hunter' && a.state === 2 ? 60 : a.state === 2 ? 3 : 8));
     a.vx = lerp(a.vx, wantX * spd, k); a.vy = lerp(a.vy, wantY * spd, k);
     // separation
     queryAliens(a.x, a.y, a.r + 30);
     for (let n = 0; n < nearN; n++) {
       const j = NEAR[n]; if (j === i) continue;
-      const b = A[j]; if (b.hp <= 0) continue;
+      const b = A[j]; if (b.hp <= 0 || !a.d.fly !== !b.d.fly || a.under || b.under) continue; // flyers only shove flyers, tunnellers nobody
       const sx = a.x - b.x, sy = a.y - b.y, rr = a.r + b.r;
       const dd = sx * sx + sy * sy;
       if (dd < rr * rr && dd > 0.01) {
@@ -805,7 +881,8 @@ function updateAliens(dt) {
     }
     a.x += a.vx * dt; a.y += a.vy * dt;
     const bx = a.x, by = a.y;
-    pushOut(a, a.r);
+    if (a.d.fly || a.under) { a.x = clamp(a.x, 20, G.world.W - 20); a.y = clamp(a.y, 20, G.world.H - 20); } // over the rocks / under them
+    else pushOut(a, a.r);
     if (a.type === 'charger' && a.state === 2 && Math.hypot(a.x - bx, a.y - by) > 1.5) { // crashed into a rock
       a.state = 0; a.stT = 2.5; a.stun = 3.5; a.vx = a.vy = 0;
       for (let q = 0; q < 10; q++) { const pq = part(a.x + a.chx * a.r, a.y + a.chy * a.r, rand(-160, 160), rand(-160, 160), rand(0.8, 1.3), rand(1.8, 3), '#4a4440', 0.98); pq.kind = 1; pq.h = 2; pq.vh = rand(120, 260); }
@@ -836,7 +913,7 @@ function bulletAlienAt(b, x, y) {
   queryAliens(x, y, 3 + ALIEN_REACH); // hit test is d < a.r + 3; the reach keeps a titan's edge in the query
   for (let n = 0; n < nearN; n++) {
     const a = A[NEAR[n]];
-    if (a.hp > 0 && a.emerge <= 0 && d2(x, y, a.x, a.y) < (a.r + 3) * (a.r + 3)) {
+    if (a.hp > 0 && a.emerge <= 0 && !a.under && d2(x, y, a.x, a.y) < (a.r + 3) * (a.r + 3)) {
       if (b.pierce) { if (!b.hits.includes(a)) { b.hits.push(a); const hk = damageAlien(a, b.dmg, b.vx * 0.3, b.vy * 0.3, false, b.pen); if (b.from === 0) { if (b.hits.length === 1) G.hits++; G.hitMark.t = 0.18; G.hitMark.kill = a.hp <= 0; G.hitMark.kind = hk; } } continue; }
       return a;
     }
@@ -865,6 +942,7 @@ function updateBullets(dt) {
         if (hitA) { dead = true; break; }
         if (w.clutch && bulletEgg(b)) { dead = true; break; }
         if (w.tower && !w.tower.dead && d2(b.x, b.y, w.tower.x, w.tower.y) < w.tower.r * w.tower.r) { damageTower(b.dmg * (b.pen >= 2 ? 1 : 0.25)); dead = true; break; }
+        if (w.roost && !w.roost.dead && bulletRoost(b)) { dead = true; break; }
         if (b.flame) for (const nst of w.nests) if (!nst.dead) for (const h of nst.holes) if (!h.dead && d2(b.x, b.y, h.x, h.y) < h.r * h.r) damageHole(nst, h, b.dmg * 0.1, true); // bug holes only fear explosives
       } else if (shieldBlocks(b.x, b.y)) {
         dead = true; burst(b.x, b.y, 6, '#9fe8ff', 80, 0.3, 2.5); break;
@@ -952,6 +1030,7 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
   if (G.world.clutch) damageEggs(x, y, r, dmg);
   const tw = G.world.tower;
   if (tw && !tw.dead) { const d = Math.sqrt(d2(x, y, tw.x, tw.y)); if (d < r + tw.r) damageTower(dmg * (1 - 0.5 * d / (r + tw.r))); }
+  if (G.world.roost) roostBlast(x, y, r, dmg);
   const p = G.player;
   if (friendly !== false && !p.dead) {
     const d = Math.sqrt(d2(x, y, p.x, p.y));

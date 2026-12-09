@@ -210,12 +210,13 @@ function draw(dt) {
   }
 
   // aliens
-  for (const a of G.aliens) if (vis(a.x, a.y, a.r * 2.2)) drawAlien(a);
+  for (const a of G.aliens) if (vis(a.x, a.y, a.r * 2.2)) { if (a.type === 'flyer') drawFlyerShadow(a); else drawAlien(a); } // Descants: shadow now, body after the soldier
   drawAreaOver(vis);
   drawLobs();
   // player
   if (!p.dead && !(G.shuttle && G.shuttle.state === 'leave')) drawPlayer(p);
   else if (p.dead && p.deadX != null) drawDeadSoldier(p);
+  for (const a of G.aliens) if (a.type === 'flyer' && vis(a.x, a.y, a.r * 3)) drawFlyer(a); // flyers sit above the ground layer
 
   // arc thrower bolts: jagged, flickering lines
   if (G.arcs.length) {
@@ -652,6 +653,7 @@ function drawTacticalMap() {
 /* danger lanes: where a winding-up charger/brute will run and where the titan's beam will sweep (screen space, above the lighting) */
 function drawTelegraphs() {
   const z = SCALE;
+  drawFlyerMarks();
   for (const a of G.aliens) {
     if (a.hp <= 0 || a.state !== 1) continue;
     let len, w, ang;

@@ -57,6 +57,7 @@ function genObjectives(w, level) {
     const n = w.nests[(rnd() * w.nests.length) | 0], c = around(n.x, n.y, 700, 820, 40); // outside the range where the nest sends out hunting bugs (650)
     w.post = { x: c.x, y: c.y, prog: 0, planting: false, done: false };
   }
+  genRoost(w, level, clear);
 }
 
 /* story lines for the new objectives (the Chorus campaign, 02b-story), shown like the uplink lines */
@@ -68,6 +69,7 @@ function objStart() {
   const w = G.world;
   G.alpha = null; G.alphaPing = null; G.alphaPingT = 3; G.alphaSeen = false; G.intel = false;
   if (w.main === 'alpha') spawnAlphaPack(w);
+  roostStart(w);
 }
 function spawnAlphaPack(w) {
   const pt = { wx: w.den.x, wy: w.den.y, members: [], alerted: false };
@@ -184,7 +186,7 @@ function updateObjectives(dt) {
       if (((before * 10) | 0) !== ((po.prog * 10) | 0)) AU.play('upload');
       if (po.prog >= 1) { po.done = true; po.planting = false; G.optDone = true; G.intel = true; G.carried.c += 2; msg('Listening post online: Oath Actual tracks every bug (+2 samples)', '#7dff8a'); AU.play('sting'); storyLine('Oath Actual: "I can hear all of them now. I wish I could not."'); }
     }
-  }
+  }  updateRoost(dt, alive);
 }
 function alphaDown(a) {
   const w = G.world; w.alphaDead = true;
@@ -281,6 +283,7 @@ function objPoints() {
   }
   const cl = w.clutch; if (cl && !cl.done && !cl.hatched) out.push([cl.x, cl.y, '#c8ff6a', 'BROOD FARM', 1, 'eggs']);
   const po = w.post; if (po && !po.done) out.push([po.x, po.y, '#9fd0ff', 'LISTENING POST', 1, 'post']);
+  const ro = w.roost; if (ro && !ro.dead) out.push([ro.x, ro.y, '#ff8a5a', 'BELFRY', 1, 'roost']);
   return out;
 }
 function objMini(c, k, pulse) {
@@ -346,6 +349,7 @@ function drawObjectives(vis) {
       if (dd < 120 * 120) { ctx.fillStyle = '#9fd0ff'; ctx.fillText(po.planting ? 'PLANTING… STAY HIDDEN' : dd < 40 * 40 ? '[E] PLANT LISTENING POST' : 'LISTENING POST', po.x, po.y - 16); }
     }
   }
+  if (w.roost && vis(w.roost.x, w.roost.y - 60, 160)) drawRoost(w.roost);
 }
 function drawCell(x, y, s) {
   ctx.fillStyle = '#1c2228'; ctx.fillRect(x - 6 * s, y - 9 * s, 12 * s, 18 * s);
@@ -380,4 +384,109 @@ function objLights(L, E) {
   const cl = w.clutch; if (cl && !cl.done && !cl.hatched) { L(cl.x, cl.y, 140, '170,230,80', 0.35 + 0.1 * Math.sin(t * 3)); E(cl.x, cl.y, 24, '170,230,80', 0.4); }
   const po = w.post; if (po) E(po.x, po.y - (po.done ? 30 : 0), 6, '160,210,255', po.done ? (Math.sin(t * 6) > 0 ? 1 : 0.1) : 0.5);
   if (G.alpha && G.alpha.hp > 0) L(G.alpha.x, G.alpha.y, 110, '255,70,40', 0.35);
+  const ro = w.roost; if (ro && !ro.dead) { const pu = 0.75 + 0.25 * Math.sin(t * 2.6 + ro.ph); L(ro.x, ro.y - 40, 190, '255,120,70', 0.5 * pu); E(ro.x + 4, ro.y - 92, 18, '255,150,90', pu); E(ro.x - 6, ro.y - 52, 9, '255,130,70', 0.6 * pu); }
+}
+
+/* ---------- Belfry (w.roost): an optional spire from mission 3 on some maps. It keeps loosing Descants (flyers) while you are within
+   900; only blasts and pen 3+ rounds hurt it. Its idle Descants loop round the spire top (a.home). Own RNG: the layout never shifts. ---------- */
+const ROOST_R = 900;
+function genRoost(w, level, clear) {
+  const rnd = mulberry32((level * 26189) ^ 0x500575);
+  if (level < 3 || rnd() > 0.45) return;
+  const keys = [w.start, w.extract, w.tower, w.gen, w.den, w.clutch, w.post].concat(w.terminals, w.cells || [], w.nests).filter(Boolean);
+  for (let i = 0; i < 400; i++) {
+    const x = 300 + rnd() * (w.W - 600), y = 300 + rnd() * (w.H - 600);
+    if (d2(x, y, w.start.x, w.start.y) < 1200 * 1200 || d2(x, y, w.extract.x, w.extract.y) < 700 * 700) continue;
+    if (keys.some(k => d2(x, y, k.x, k.y) < 450 * 450) || !clear(x, y, 70)) continue;
+    w.roost = { x, y, r: 30, hp: 1600, max: 1600, dead: false, ph: rnd() * TAU, spawnT: 2, seen: false, flash: 0 };
+    return;
+  }
+}
+function roostStart(w) {
+  const ro = w.roost; if (!ro || ro.dead || G.tut) return;
+  for (let i = 0; i < 4; i++) { const a = spawnAlien('flyer', ro.x + rand(-60, 60), ro.y - 70 + rand(-40, 40), false, true); if (a) { a.emerge = 0; a.home = ro; a.hr = rand(45, 110); a.h = 60; } }
+}
+function updateRoost(dt, alive) {
+  const ro = G.world.roost, p = G.player; if (!ro || ro.dead) return;
+  ro.flash = Math.max(0, ro.flash - dt);
+  const dd = d2(p.x, p.y, ro.x, ro.y);
+  if (alive && dd < (ro.r + p.r) ** 2) { const d = Math.sqrt(dd) || 1; p.x = ro.x + (p.x - ro.x) / d * (ro.r + p.r); p.y = ro.y + (p.y - ro.y) / d * (ro.r + p.r); } // solid
+  if (Math.random() < dt * 4) { const q = part(ro.x + 4 + rand(-8, 8), ro.y - 96, rand(-15, 15), -rand(20, 40), rand(1.5, 2.5), rand(4, 8), 'rgba(255,140,90,.3)', 0.97, 12); q.kind = 3; }
+  if (!alive || G.tut || dd > ROOST_R * ROOST_R) return;
+  if (!ro.seen) { ro.seen = true; msg('Belfry: it keeps loosing Descants. Blast it', '#ff8a5a'); storyLine('Oath Actual: "That spire is singing the high part. The flyers answer it."'); }
+  ro.spawnT -= dt;
+  if (ro.spawnT > 0) return;
+  ro.spawnT = Math.max(3.5, 7 - lvlScale(G.level) * 0.25) * G.diff.wave;
+  let n = 0; for (const a of G.aliens) if (a.home === ro && a.aggro && a.hp > 0) n++;
+  if (n >= 2 + G.diffIdx) return; // Easy 2 ... Extreme 5 hunting you at once
+  const a = spawnAlien('flyer', ro.x + 4, ro.y - 90, true, true);
+  if (a) { a.home = ro; a.hr = rand(45, 110); a.h = 70; a.emerge = 0.3; a.stT = rand(1.5, 2.5); burst(ro.x + 4, ro.y - 90, 8, '#ffb08a', 90, 0.5, 2.5); AU.play('screech', 0, ro.x, ro.y); }
+}
+/* the spire is a capsule from its base up to its crown (where it is drawn) */
+function roostHitAt(x, y, pad) {
+  const ro = G.world.roost; if (!ro || ro.dead) return false;
+  const ty = clamp(y, ro.y - 85, ro.y), rr = (ro.r * (ty < ro.y - 40 ? 0.6 : 0.9)) + pad;
+  return d2(x, y, ro.x + (ro.y - ty) * 0.06, ty) < rr * rr;
+}
+function bulletRoost(b) { // true if the bullet stops here
+  if (!roostHitAt(b.x, b.y, 0)) return false;
+  if (b.pen >= 3) damageRoost(b.dmg);
+  else { sparkHit(b.x, b.y, b.vx, b.vy, 3); if (b.from === 0) { AU.play('ping', 0, b.x, b.y); G.hitMark.t = 0.18; G.hitMark.kill = false; G.hitMark.kind = 'bounce'; } }
+  return true;
+}
+function roostBlast(x, y, r, dmg) {
+  const ro = G.world.roost; if (!ro || ro.dead) return;
+  const d = Math.sqrt(d2(x, y, ro.x, ro.y)); if (d < r + ro.r) damageRoost(dmg * (1 - 0.5 * d / (r + ro.r)));
+}
+function damageRoost(dmg) {
+  const ro = G.world.roost; if (!ro || ro.dead) return;
+  ro.hp -= dmg; ro.flash = 0.08;
+  if (ro.hp > 0) return;
+  ro.dead = true;
+  G.booms.push({ x: ro.x, y: ro.y - 30, r: 120, t: 0, max: 0.8 }); burst(ro.x, ro.y - 50, 50, '#ff8a5a', 240, 1, 5); decal(ro.x, ro.y, 60, '', 4); G.shake = Math.max(G.shake, 10);
+  for (let i = 0; i < 14; i++) { const q = part(ro.x + rand(-14, 14), ro.y - rand(10, 80), rand(-160, 160), rand(-160, 160), rand(0.9, 1.5), rand(2.5, 4), '#5a3a22', 0.97); q.kind = 1; q.h = 3; q.vh = rand(200, 420); } // chitin shards
+  for (const a of G.aliens) if (a.home === ro && a.hp > 0) { a.home = null; a.aggro = true; } // the flock scatters onto you
+  G.carried.c += 3; G.carried.r += 1;
+  msg('Belfry down (+3 samples, +1 rare)', '#7dff8a'); AU.play('sting'); AU.play('bigboom', 0, ro.x, ro.y);
+  storyLine('Varga: "Belfry is rubble. Enjoy the quiet while it lasts."');
+}
+function roostCard(card) {
+  const ro = G.world.roost; if (!ro) return '';
+  return card('o opt' + (ro.dead ? ' ok' : ''), 'BELFRY', ro.dead ? '✔' : '', '', !ro.dead && ro.hp < ro.max ? ro.hp / ro.max : null);
+}
+function roostBrief(objRow) {
+  if (!G.world.roost) return '';
+  return objRow('o opt', 'roost', 'Belfry', 'Optional. A spire that keeps loosing Descants while you are near. Only explosives and heavy rounds (pen 3+) hurt it.', 'Optional');
+}
+function drawRoost(ro) {
+  const t = G.t, pu = 0.6 + 0.4 * Math.sin(t * 2.6 + ro.ph), lean = 0.06;
+  ctx.drawImage(ART.mound, ro.x - 62, ro.y - 62, 124, 124);
+  if (ro.dead) { // a broken stump
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(ro.x + 14, ro.y + 12, 30, 14, 0.4, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#3a2618'; ctx.beginPath(); ctx.moveTo(ro.x - 22, ro.y + 6); ctx.lineTo(ro.x - 14, ro.y - 22); ctx.lineTo(ro.x - 4, ro.y - 12); ctx.lineTo(ro.x + 6, ro.y - 28); ctx.lineTo(ro.x + 20, ro.y + 6); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(20,10,4,.8)'; ctx.lineWidth = 2; ctx.stroke(); return;
+  }
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(ro.x + 44, ro.y + 30, 58, 18, 0.55, 0, TAU); ctx.fill(); // long shadow away from the light
+  const H = 95, N = 9, fl = ro.flash > 0;
+  for (let k = 0; k < N; k++) { // twisted chitin segments, narrowing toward the crown
+    const f = k / (N - 1), y = ro.y - f * H, x = ro.x + f * H * lean + Math.sin(f * 5 + ro.ph) * 3, r = 26 * (1 - f * 0.72);
+    const g = ctx.createRadialGradient(x - r * 0.4, y - r * 0.45, r * 0.1, x, y, r * 1.1);
+    g.addColorStop(0, fl ? '#fff' : k % 2 ? '#a07048' : '#b88458'); g.addColorStop(0.6, fl ? '#ffd8c0' : k % 2 ? '#6a4026' : '#7a4c2c'); g.addColorStop(1, '#2a160a');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.82, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(30,14,4,.65)'; ctx.lineWidth = 1.6; ctx.stroke();
+    if (k % 2 === 0 && k > 0 && k < N - 1) for (let sd = -1; sd <= 1; sd += 2) { // rib spurs
+      ctx.strokeStyle = '#d8b484'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(x + sd * r * 0.8, y); ctx.lineTo(x + sd * (r + 9), y - 7); ctx.stroke();
+    }
+    if (k === 3 || k === 5) { ctx.fillStyle = 'rgba(255,' + (140 + 40 * pu | 0) + ',90,' + (0.55 + 0.35 * pu) + ')'; ctx.beginPath(); ctx.ellipse(x - r * 0.3, y + r * 0.1, r * 0.28, r * 0.2, 0, 0, TAU); ctx.fill(); } // glowing vents
+  }
+  const cx = ro.x + H * lean + 4, cy = ro.y - H; // the crown: an open bell with a glowing throat
+  ctx.fillStyle = '#4a2a16'; ctx.beginPath(); for (let k = 0; k < 7; k++) { const a = k / 7 * TAU + t * 0.3; ctx.lineTo(cx + Math.cos(a) * 16, cy + Math.sin(a) * 12); ctx.lineTo(cx + Math.cos(a + 0.45) * 9, cy + Math.sin(a + 0.45) * 7); } ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#1e0e06'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.fillStyle = fl ? '#fff' : 'rgba(255,' + (150 + 50 * pu | 0) + ',100,' + (0.75 + 0.25 * pu) + ')'; ctx.beginPath(); ctx.ellipse(cx, cy, 7 + pu * 2, 5 + pu * 1.5, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = 'rgba(255,240,210,.85)'; ctx.beginPath(); ctx.arc(cx - 1.5, cy - 1.5, 2.4, 0, TAU); ctx.fill();
+  ctx.fillStyle = 'rgba(40,20,10,.75)'; // far-off Descants wheeling high above the crown
+  for (let k = 0; k < 6; k++) { const a = t * (0.8 + k * 0.07) + k * 1.05 + ro.ph, rr = 70 + (k % 3) * 22, x = cx + Math.cos(a) * rr, y = cy - 30 + Math.sin(a) * rr * 0.45, w = 5 + Math.abs(Math.sin(t * 14 + k)) * 3;
+    ctx.beginPath(); ctx.moveTo(x - w, y - 2); ctx.quadraticCurveTo(x - w * 0.4, y - 3, x, y + 1); ctx.quadraticCurveTo(x + w * 0.4, y - 3, x + w, y - 2); ctx.quadraticCurveTo(x, y + 0.5, x - w, y - 2); ctx.fill(); }
+  if (ro.hp < ro.max) bar(ro.x, ro.y - H - 30, 70, ro.hp / ro.max, '#ff8a5a');
+  if (d2(G.player.x, G.player.y, ro.x, ro.y) < 700 * 700) { ctx.fillStyle = '#ff8a5a'; ctx.font = '700 12px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('BELFRY', ro.x, ro.y - H - 38); }
 }

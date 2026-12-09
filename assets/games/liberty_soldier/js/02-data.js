@@ -113,6 +113,7 @@ const ORDER_TYPES = [
   { k: 'caches', text: n => 'Open ' + n + ' supply caches', goal: 10 },
   { k: 'extract', text: n => 'Extract ' + n + ' times', goal: 3 },
   { k: 'samples', text: n => 'Extract with ' + n + ' samples', goal: 20 },
+  { k: 'flyer', text: n => 'Kill ' + n + ' descants', goal: 25, min: 3 }, // min: only offered once that mission is reached
 ];
 /* balance stops growing with the mission number here; past it the difficulty slider is the knob (the planet itself still changes) */
 const SCALE_CAP = 10;
@@ -177,6 +178,9 @@ const ALIENS = {
   brute: { name: 'Brute', r: 26, hp: 460, speed: 68, dmg: 30, atk: 1.3, color: '#b8622c', dark: '#5a2a10', armor: 1, front: 3, rear: 1 },
   charger: { name: 'Charger', r: 28, hp: 650, speed: 62, dmg: 40, atk: 1.4, color: '#a85a24', dark: '#4a2210', armor: 1, front: 3, rear: 1 },
   titan: { name: 'Bile Titan', r: 60, hp: 4000, speed: 40, dmg: 45, atk: 2, color: '#9a5a2a', dark: '#3e200c', armor: 4 },
+  // fly: ignores rocks, circles you and dives (04-entities updateFlyer); under: tunnels and bursts up beneath you (updateBurrower)
+  flyer: { name: 'Descant', r: 11, hp: 30, speed: 215, dmg: 11, atk: 1, color: '#b07a3a', dark: '#4a2a10', armor: 0, fly: 1 },
+  burrower: { name: 'Undertone', r: 17, hp: 170, speed: 150, dmg: 22, atk: 1.1, color: '#9a6a3a', dark: '#4a2e14', armor: 1, back: 0, under: 1 },
 };
 
 /* biomes, by mission: 1 hive, 2 ash, 3 frost, 4 hive ... Each has its own ground, rocks, haze, cracks, pools, light and weather. */

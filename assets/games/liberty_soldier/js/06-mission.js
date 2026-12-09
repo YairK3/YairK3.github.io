@@ -216,7 +216,7 @@ function updateReinforce(dt) {
 }
 /* Major Orders: one campaign goal at a time; progress counts in G.ord during a mission and is banked when it ends */
 function newOrder(prev) {
-  const pool = ORDER_TYPES.filter(o => !prev || o.k !== prev.k), o = pool[(Math.random() * pool.length) | 0];
+  const pool = ORDER_TYPES.filter(o => (!prev || o.k !== prev.k) && (!o.min || (SAVE.best || 1) >= o.min)), o = pool[(Math.random() * pool.length) | 0];
   return { k: o.k, goal: o.goal, prog: 0, n: (prev ? prev.n : 0) + 1, reward: { c: 8, r: 2 } };
 }
 function ensureOrder() { if (!SAVE.order || !ORDER_TYPES.some(o => o.k === SAVE.order.k)) SAVE.order = newOrder(null); }
