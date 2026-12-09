@@ -193,7 +193,7 @@ function updateHUD(dt) {
   else if (G.shuttle) obj += card('y act', 'HOLD THE PAD', '', 'The Heron is landing');
   else if (G.extractT >= 0) obj += card('y act', 'HOLD THE PAD', fmtTime(G.extractT + 0.99), '', 1 - G.extractT / 60);
   else obj += card('y', 'EXTRACT', '', 'Pad terminal · <span class="code">' + arrowsHtml('ULDRU') + '</span>');
-  if (SAVE.order && !G.tut) { const o = SAVE.order, n = Math.min(o.goal, o.prog + (G.ord || 0)); obj += card('mo', 'MAJOR ORDER', n + '/' + o.goal, '', n / o.goal); }
+  if (SAVE.order && !G.tut && !isRookie()) { const o = SAVE.order, n = Math.min(o.goal, o.prog + (G.ord || 0)); obj += card('mo', 'MAJOR ORDER', n + '/' + o.goal, '', n / o.goal); }
   if (G.hz) { const hz = HAZARDS[G.hz.k], hn = G.hz.on > 0 ? 'Storm: ' + Math.ceil(G.hz.on) + ' s' : G.hz.quake > 0 ? 'Quake!' : ''; obj += card('hz' + (G.hz.on > 0 || G.hz.quake > 0 ? ' act' : ''), hz.name.toUpperCase(), '', hn); }
   if (G.carried.c + G.carried.r > 0 || G.sampleDrops.length) obj += card('g', 'SAMPLES', G.carried.c + (G.carried.r ? ' · ' + G.carried.r + ' rare' : ''), G.sampleDrops.length ? 'Recover dropped samples' : '');
   if ((G.breachBanner || 0) > 0) obj = card('o act', G.breachName || 'BUG BREACH', '') + obj;
@@ -260,15 +260,34 @@ function drawCompass() {
   cctx.setTransform(HUD_DPR, 0, 0, HUD_DPR, 0, 0);
   cctx.clearRect(0, 0, W, H);
   cctx.textAlign = 'center';
+  const lbl = compassMarks(p, w, head, span, px); // which marks get a distance label: the heading text under them is skipped
   for (let d = 0; d < 360; d += 5) { // ticks every 5°, labels every 45°, numbers every 15°
     const rel = wrapAng(d * Math.PI / 180 - head); if (Math.abs(rel) > span) continue;
     const x = px(rel), major = d % 45 === 0, mid = d % 15 === 0, fade = 1 - Math.abs(rel) / span * 0.75;
     const h = major ? 10 : mid ? 6 : 3;
     cctx.fillStyle = 'rgba(232,236,241,' + (major ? 0.9 : mid ? 0.5 : 0.28) * fade + ')'; cctx.fillRect(x - 0.5, H - h, 1, h);
-    if (major) { cctx.font = '700 14px "Barlow Condensed", sans-serif'; cctx.fillStyle = d === 0 ? 'rgba(255,90,60,' + fade + ')' : 'rgba(240,243,246,' + fade + ')'; cctx.fillText(COMPASS_LBL[d / 45], x, H - 13); }
+    const under = lbl.some(m => Math.abs(m.sx - x) < 16);
+    if (under) { /* a distance label sits here */ }
+    else if (major) { cctx.font = '700 14px "Barlow Condensed", sans-serif'; cctx.fillStyle = d === 0 ? 'rgba(255,90,60,' + fade + ')' : 'rgba(240,243,246,' + fade + ')'; cctx.fillText(COMPASS_LBL[d / 45], x, H - 13); }
     else if (mid && Math.abs(rel) > 0.12) { cctx.font = '600 10px "Barlow Condensed", sans-serif'; cctx.fillStyle = 'rgba(200,208,218,' + 0.55 * fade + ')'; cctx.fillText(d, x, H - 13); }
   }
-  // objective marks: sorted left to right; a distance label only where it has room, the nearest one always
+  for (const m of CMP_MARKS) {
+    const isNear = m.near;
+    cctx.globalAlpha = m.off ? 0.4 : 1; cctx.fillStyle = m.col;
+    const s = isNear ? 6 : 4.5, y0 = 9;
+    cctx.beginPath(); cctx.moveTo(m.sx, y0 - s); cctx.lineTo(m.sx + s, y0); cctx.lineTo(m.sx, y0 + s); cctx.lineTo(m.sx - s, y0); cctx.closePath();
+    cctx.strokeStyle = 'rgba(0,0,0,.6)'; cctx.lineWidth = 2; cctx.stroke(); cctx.fill();
+    if (m.lbl) {
+      cctx.font = (isNear ? '700 12px' : '600 10px') + ' "Barlow Condensed", sans-serif';
+      cctx.fillStyle = isNear ? '#fff' : 'rgba(220,226,232,.8)'; cctx.fillText(Math.round(m.dist / 10) + 'm', m.sx, 28);
+    }
+  }
+  cctx.globalAlpha = 1;
+  // centre: heading pointer
+  cctx.fillStyle = '#ffd23c'; cctx.beginPath(); cctx.moveTo(W / 2 - 6, H); cctx.lineTo(W / 2 + 6, H); cctx.lineTo(W / 2, H - 7); cctx.closePath(); cctx.fill();
+}
+/* objective marks: sorted left to right; a distance label only where it has room (and the nearest one always). Returns the labelled marks. */
+function compassMarks(p, w, head, span, px) {
   CMP_MARKS.length = 0;
   const add = (x, y, col, pri) => { const rel = wrapAng(Math.atan2(x - p.x, -(y - p.y)) - head); CMP_MARKS.push({ rel, sx: px(clamp(rel, -span, span)), off: Math.abs(rel) > span, col, dist: Math.hypot(x - p.x, y - p.y), pri }); };
   if (G.phase === 'obj') { for (const t of w.terminals) if (!t.done) add(t.x, t.y, '#4fc3ff', 2); for (const n of w.nests) if (!n.dead) add(n.x, n.y, '#ff9a3a', 1); }
@@ -279,22 +298,12 @@ function drawCompass() {
   for (const sd of G.sampleDrops) add(sd.x, sd.y, '#7dff8a', 1);
   let near = null; for (const m of CMP_MARKS) if (m.pri > 0 && (!near || m.dist < near.dist)) near = m;
   CMP_MARKS.sort((a, b) => a.sx - b.sx);
-  const taken = near && !near.off ? [near.sx] : [];
+  const taken = near && !near.off ? [near.sx] : [], out = [];
   for (const m of CMP_MARKS) {
-    const isNear = m === near;
-    cctx.globalAlpha = m.off ? 0.4 : 1; cctx.fillStyle = m.col;
-    const s = isNear ? 6 : 4.5, y0 = 9;
-    cctx.beginPath(); cctx.moveTo(m.sx, y0 - s); cctx.lineTo(m.sx + s, y0); cctx.lineTo(m.sx, y0 + s); cctx.lineTo(m.sx - s, y0); cctx.closePath();
-    cctx.strokeStyle = 'rgba(0,0,0,.6)'; cctx.lineWidth = 2; cctx.stroke(); cctx.fill();
-    if (!m.off && (isNear || taken.every(x => Math.abs(x - m.sx) > 34))) {
-      if (!isNear) taken.push(m.sx);
-      cctx.font = (isNear ? '700 12px' : '600 10px') + ' "Barlow Condensed", sans-serif';
-      cctx.fillStyle = isNear ? '#fff' : 'rgba(220,226,232,.8)'; cctx.fillText(Math.round(m.dist / 10) + 'm', m.sx, 26);
-    }
+    m.near = m === near; m.lbl = false;
+    if (!m.off && (m.near || taken.every(x => Math.abs(x - m.sx) > 34))) { if (!m.near) taken.push(m.sx); m.lbl = true; out.push(m); }
   }
-  cctx.globalAlpha = 1;
-  // centre: heading pointer
-  cctx.fillStyle = '#ffd23c'; cctx.beginPath(); cctx.moveTo(W / 2 - 6, H); cctx.lineTo(W / 2 + 6, H); cctx.lineTo(W / 2, H - 7); cctx.closePath(); cctx.fill();
+  return out;
 }
 function fmtTime(t) { const m = Math.floor(t / 60), s = Math.floor(t % 60); return m + ':' + (s < 10 ? '0' : '') + s; }
 
@@ -415,8 +424,10 @@ function lockPrimPrev() {
   const cv = box.querySelector('.wp-cv'); if (cv) startWeaponDemo(cv, box.dataset.id || primaryId());
 }
 addEventListener('resize', () => { if (G.state === 'menu') lockPrimPrev(); });
+/* a brand-new player: no Major Order, ship modules or campaign restart to read through (briefing and HUD alike) */
+function isRookie() { return !SAVE.wins && (SAVE.best || 1) <= 1 && !(SAVE.samples && (SAVE.samples.c || SAVE.samples.r)); }
 function showStart() {
-  const rookie = !SAVE.wins && (SAVE.best || 1) <= 1 && !(SAVE.samples && (SAVE.samples.c || SAVE.samples.r)); // a brand-new player: no Major Order, ship modules or campaign restart to read through
+  const rookie = isRookie();
   G.state = 'menu';
   const w = G.world, med = !G.daily && SAVE.medals && SAVE.medals[SAVE.level];
   if (!G.briefTab) G.briefTab = 'mission';
@@ -800,6 +811,9 @@ function deploy() {
   G.intro = { t: 0 }; G.player.dropT = 2.4; G.zoom = 0.7; // fade in, ship and planet name, then the drop
   G.state = 'play'; input.active = true;
 }
+/* restarting or abandoning a campaign mission after 2 minutes counts as a loss for sector liberation (as dying out would) */
+function quitCounts() { return !G.daily && !G.tut && (G.clock || 0) > 120 && G.result == null; }
+function quitPenalty() { if (!quitCounts()) return; SAVE.lib = Math.max(0, (SAVE.lib || 0) - 3); SAVE.kills += G.kills; SAVE.deaths += G.deaths; saveGame(); }
 function pauseGame() {
   if (G.state !== 'play') return;
   G.state = 'pause'; input.active = false; clearKeys(); closeMenu();
@@ -838,14 +852,14 @@ function pauseGame() {
   let rarmed = 0; // restarting needs a second click within 3 s as well
   $('restartMis').onclick = e => {
     const b = e.currentTarget; AU.init();
-    if (!rarmed) { rarmed = setTimeout(() => { rarmed = 0; b.textContent = 'Restart mission'; b.classList.remove('armed'); }, 3000); b.textContent = 'Click again to restart'; b.classList.add('armed'); AU.play('err'); return; }
-    clearTimeout(rarmed); G.state = 'menu'; deploy(); // same planet, fresh drop, same loadout
+    if (!rarmed) { rarmed = setTimeout(() => { rarmed = 0; b.textContent = 'Restart mission'; b.classList.remove('armed'); }, 3000); b.textContent = 'Click again to restart' + (quitCounts() ? ' (counts as a loss)' : ''); b.classList.add('armed'); AU.play('err'); return; }
+    clearTimeout(rarmed); quitPenalty(); G.state = 'menu'; deploy(); // same planet, fresh drop, same loadout
   };
   let armed = 0; // abandoning needs a second click within 3 s
   $('quitBtn').onclick = e => {
     const b = e.currentTarget; AU.init();
-    if (!armed) { armed = setTimeout(() => { armed = 0; b.textContent = 'Abandon mission'; b.classList.remove('armed'); }, 3000); b.textContent = 'Click again to abandon'; b.classList.add('armed'); AU.play('err'); return; }
-    clearTimeout(armed);
+    if (!armed) { armed = setTimeout(() => { armed = 0; b.textContent = 'Abandon mission'; b.classList.remove('armed'); }, 3000); b.textContent = 'Click again to abandon' + (quitCounts() ? ' (counts as a loss)' : ''); b.classList.add('armed'); AU.play('err'); return; }
+    clearTimeout(armed); quitPenalty();
     G.state = 'menu'; startMission(missionLevel()); G.started = false; $('hud').classList.add('hidden'); showStart();
   };
 }

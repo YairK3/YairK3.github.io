@@ -38,7 +38,7 @@ function genWorld(level) {
     const p = place(750, 700, 300);
     w.terminals.push({ x: p.x, y: p.y, r: 85, progress: 0, active: false, done: false, spawnT: 4, label: 'ABC'[i] });
   }
-  const nNests = Math.min(2 + level, 8);
+  const nNests = Math.min(2 + level, 5); // every nest must die before extraction: 5 at most keeps late missions from being mostly hole-sealing
   for (let i = 0; i < nNests; i++) {
     const p = place(560, 800, 300);
     const hp = 650 + lvlScale(level) * 60;
