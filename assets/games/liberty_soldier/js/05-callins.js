@@ -76,7 +76,7 @@ function inShape(sh, cx, cy, ang, px, py, pad) {
   return Math.abs(u) < sh.len / 2 + pad && Math.abs(v) < sh.half + pad;
 }
 function throwRange(c) { return c && (c.kind === 'barrage' || c.kind === 'heavy' || c.kind === 'napalm2' || c.kind === 'nuke') ? 450 : 380; }
-function callinCd(c) { return c.cd * G.diff.cd * cdFactor() * (c.id === 'resupply' && hasModule('logistics') ? 0.75 : 1); }
+function callinCd(c) { return c.cd * G.diff.cd * cdFactor() * (hasPerk('cd') ? 0.95 : 1) * (c.id === 'resupply' && hasModule('logistics') ? 0.75 : 1); }
 function falconMax(c) { return c.falcon + Math.min(2, moduleLvl('hangar')); }
 function falconReset() { G.falcon.rearm = 0; G.falcon.re = {}; for (const c of CALLINS) if (c.falcon) G.falcon.uses[c.id] = falconMax(c); }
 function openMenu() {

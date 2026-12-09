@@ -35,3 +35,5 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Play the game
         run: node tests/liberty_soldier/smoke.mjs
+      - name: Logic tests
+        run: node tests/liberty_soldier/logic.mjs

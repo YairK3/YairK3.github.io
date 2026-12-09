@@ -137,6 +137,23 @@ const MODIFIERS = [
   { id: 'blackout', name: 'Blackout', desc: 'No minimap.', pay: 0.2, apply: () => {} },
 ];
 const modById = id => MODIFIERS.find(m => m.id === id);
+/* Veteran rank: XP from every mission (win or loss) raises the rank (1..VET_MAX); some ranks add a small permanent perk.
+   At the top rank you can prestige: rank and XP reset, and each prestige adds +5% samples for good. */
+const VET_MAX = 20;
+const VET_PERKS = [
+  { id: 'nade', r: 3, text: '+1 grenade' },
+  { id: 'pay1', r: 5, text: '+5% samples' },
+  { id: 'stim', r: 8, text: '+1 stim' },
+  { id: 'cd', r: 10, text: 'Stratagem cooldowns −5%' },
+  { id: 'reinf', r: 14, text: 'Reinforcements recharge 10% faster' },
+  { id: 'pay2', r: 18, text: '+10% samples' },
+];
+const xpForRank = r => 150 + 75 * r; // XP to climb from rank r to r + 1
+function rankOf(xp) { let r = 1; while (r < VET_MAX && xp >= xpForRank(r)) { xp -= xpForRank(r); r++; } return { rank: r, into: r >= VET_MAX ? 0 : xp, need: r >= VET_MAX ? 0 : xpForRank(r) }; }
+const vetRank = () => rankOf(SAVE.xp).rank;
+const hasPerk = id => { const p = VET_PERKS.find(x => x.id === id); return !!p && vetRank() >= p.r; };
+const vetPay = () => (hasPerk('pay1') ? 0.05 : 0) + (hasPerk('pay2') ? 0.1 : 0) + 0.05 * SAVE.prestige;
+
 /* Daily Op: the (UTC) date picks the planet, two modifiers and Hard difficulty, the same for everyone that day */
 function dayKey() { return new Date().toISOString().slice(0, 10); }
 function daySeed(k) { let h = 7; for (let i = 0; i < k.length; i++) h = (Math.imul(h, 31) + k.charCodeAt(i)) >>> 0; return h; }

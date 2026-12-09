@@ -948,6 +948,10 @@ function bugJaws(a, R, open, dark) { // animated mandibles (and antennae on the 
 }
 function drawAlien(a) {
   bugCheck();
+  const ga0 = ctx.globalAlpha;
+  if (a.stalk) { // a Stalker fades almost out of sight until something reveals it
+    const want = stalkerSeen(a) ? 1 : 0.09; a.cl = a.cl == null ? want : a.cl + (want - a.cl) * 0.15; ctx.globalAlpha = ga0 * a.cl;
+  }
   const s = a.emerge > 0 ? clamp(1 - a.emerge / 0.5, 0.05, 1) : 1; /* emerge can exceed 0.5 for later aliens in a group */
   const R = a.r, t = a.type, A = BUG_ART[t] || BUG_ART.skitter, vs = BUG_VS[t] || 1.35, C = BUG_COL[t] || BUG_COL.skitter, LW = BUG_LEGW[t] || BUG_LEGW.skitter;
   const crouch = t === 'hunter' && a.state === 1, ang = a.ang;
@@ -987,6 +991,11 @@ function drawAlien(a) {
   }
   ctx.restore();
   if (a.calling > 0) { bar(a.x, a.y - a.r - 22, 44, 1 - a.calling / a.callMax, '#ff9a3a'); ctx.fillStyle = Math.sin(G.t * 16) > 0 ? '#ff9a3a' : '#fff'; ctx.font = '700 16px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', a.x, a.y - a.r - 26); }
+  if (a.shield) { // Shield Skitter: a plate across its front (shots from the front bounce; flank it or use a blast)
+    ctx.save(); ctx.translate(a.x, a.y); ctx.rotate(a.ang); ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(110,150,190,.55)'; ctx.lineWidth = 9; ctx.beginPath(); ctx.arc(0, 0, R * 1.4, -1, 1); ctx.stroke();
+    ctx.strokeStyle = '#d6dee8'; ctx.lineWidth = 4; ctx.stroke(); ctx.restore();
+  }
   if (a.stun > 0) { ctx.strokeStyle = 'rgba(140,220,255,' + (0.5 + 0.4 * Math.sin(G.t * 12)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(a.x, a.y, a.r + 5, 0, TAU); ctx.stroke(); }
   if ((t === 'brute' || t === 'charger' || t === 'spewer') && a.hp < a.max) bar(a.x, a.y - a.r - 14, 44, a.hp / a.max, '#ff6b4a');
   if (t === 'titan') {
@@ -1001,6 +1010,7 @@ function drawAlien(a) {
       ctx.globalCompositeOperation = 'source-over';
     }
   }
+  ctx.globalAlpha = ga0;
 }
 /* corpse decal: the bug flipped on its back with its legs curled, charred; baked once per type; fades after 20 s */
 const CORPSE_STUB = { type: 'skitter', leg: 0, state: 0 };

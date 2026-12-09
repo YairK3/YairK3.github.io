@@ -251,6 +251,7 @@ const AU = (() => {
     killtick(n) { const k = Math.pow(2, (Math.min(n || 1, 10) - 1) / 12 * 2); tone(820 * k, 0.05, 'triangle', 0.1); tone(1640 * k, 0.04, 'sine', 0.05, 1, 0.02); }, // kill confirm: climbs a whole tone-step per chained kill
     crit() { tone(1900, 0.07, 'square', 0.09); tone(2850, 0.12, 'triangle', 0.08, 1, 0.035); hiss(0.05, 0.1, 6000, 3, 1, 0, 'bandpass'); }, // weak-spot hit
     sting() { [196, 247, 294].forEach((f, i) => tone(f, 0.5, 'sawtooth', 0.12, 1, i * 0.12)); tone(98, 0.9, 'sine', 0.3, 1, 0.1); },
+    victory() { [523, 659, 784].forEach((f, i) => tone(f, 0.5, 'triangle', 0.18, 1, i * 0.12)); [1046, 1318].forEach((f, i) => tone(f, 0.9, 'triangle', 0.2, 1, 0.4 + i * 0.1)); tone(131, 1.2, 'sine', 0.3, 1, 0.4); },
     lose() { [392, 330, 262, 196].forEach((f, i) => tone(f, 0.3, 'triangle', 0.22, 1, i * 0.18)); },
     upload() { tone(880, 0.05, 'sine', 0.06); },
     zap() { hiss(0.25, 0.35, 6000, 0.8, 0.3); tone(rand(900, 1400), 0.18, 'sawtooth', 0.08, 0.2); },
@@ -370,7 +371,8 @@ const AU = (() => {
   }
   /* music: a low drone always; a pulsing 110 Hz rhythm with a tom each bar when the fight is on; a rising line during extraction */
   const ARP = [220, 261.6, 329.6, 392, 440, 392, 329.6, 261.6];
-  function update(dt, fight, extract, extractProg, lowHP) {
+  function update(dt, fight, extract, extractProg, lowHP, mood) {
+    mood = mood || {};
     if (!ctx) return;
     const now = ctx.currentTime;
     applyVol(false);
@@ -380,9 +382,12 @@ const AU = (() => {
       const g = ctx.createGain(); g.gain.value = 0; g.connect(musBus);
       const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 240; f.connect(g);
       for (const fr of [55, 55.6]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = fr; o.connect(f); o.start(); }
-      mus = { g, next: now + 0.1, step: 0, rhythm: 0, ext: 0 };
+      mus = { g, next: now + 0.1, step: 0, rhythm: 0, ext: 0, ten: 0, boss: 0, fin: 0 };
     }
-    mus.g.gain.setTargetAtTime(0.06, now, 0.5);
+    mus.g.gain.setTargetAtTime(now < muffleUntil ? 0.03 : 0.06, now, now < muffleUntil ? 0.05 : 0.5); // the music ducks under big blasts
+    mus.ten += ((mood.tension || 0) - mus.ten) * Math.min(1, dt * 0.7); // stealth: a bug is getting suspicious
+    mus.boss += ((mood.boss ? 1 : 0) - mus.boss) * Math.min(1, dt * 0.6); // a Cantor or Bile Titan is near
+    mus.fin += ((mood.final ? 1 : 0) - mus.fin) * Math.min(1, dt * 2); // the last seconds of the extraction countdown
     mus.rhythm += ((fight ? 1 : 0) - mus.rhythm) * Math.min(1, dt * 0.8);
     mus.ext += ((extract ? 1 : 0) - mus.ext) * Math.min(1, dt * 0.5);
     if (mus.next < now) mus.next = now + 0.05;
@@ -392,6 +397,16 @@ const AU = (() => {
         tone(110, 0.12, 'sawtooth', 0.045 * mus.rhythm, 0.7, d, musBus);
         if (st % 8 === 0) tone(130, 0.3, 'sine', 0.25 * mus.rhythm, 0.45, d, musBus);
       }
+      if (mus.ten > 0.03 && !(mus.boss > 0.2)) { // tension: a cold, slightly sour pair of notes every two seconds
+        if (st % 8 === 0) tone(698, 1.2, 'sine', 0.05 * mus.ten, 0.985, d, musBus);
+        if (st % 8 === 2) tone(740, 1.0, 'sine', 0.04 * mus.ten, 0.985, d, musBus);
+      }
+      if (mus.boss > 0.03) { // boss: a driving low pulse and a heavy hit on the bar
+        tone(82, 0.2, 'sawtooth', 0.07 * mus.boss, 0.8, d, musBus);
+        if (st % 4 === 2) tone(165, 0.12, 'square', 0.03 * mus.boss, 0.7, d, musBus);
+        if (st % 8 === 0) tone(65, 0.5, 'sine', 0.3 * mus.boss, 0.4, d, musBus);
+      }
+      if (mus.fin > 0.03 && st % 2 === 0) tone(1000 + 600 * (1 - Math.max(0, mood.left || 0) / 10), 0.05, 'square', 0.05 * mus.fin, 1, d, musBus); // countdown ticks climb
       if (mus.ext > 0.03 && st % 2 === 0) tone(ARP[(st / 2) % 8] * Math.pow(2, (extractProg || 0) * 0.5), 0.22, 'triangle', 0.05 * mus.ext, 1, d, musBus);
       mus.next += 0.25; mus.step++;
     }
