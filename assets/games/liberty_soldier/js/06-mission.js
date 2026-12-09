@@ -386,7 +386,7 @@ const TUT_STEPS = [
   { text: () => 'Supply cache: walk to the crate and press <kbd>E</kbd>', start: t => { const p = G.player; for (let k = 0; k < 12; k++) { const a = p.ang + k * 0.5, x = p.x + Math.cos(a) * 150, y = p.y + Math.sin(a) * 150; if (freeSpot(x, y, 24)) { t.cache = { x, y, open: false, rot: 0.2 }; G.world.caches.push(t.cache); break; } } },
     done: t => !t.cache || t.cache.open },
   { info: true, text: () => 'Stealth: bugs only see you up close and not through rocks. A yellow <b>?</b> means one is getting suspicious; a red <b>!</b> means it saw you. Sprinting and gunfire give you away.' },
-  { text: () => 'Heal: <kbd>F</kbd> &nbsp;·&nbsp; Switch weapon: <kbd>Q</kbd> &nbsp;·&nbsp; Backpack: <kbd>X</kbd> &nbsp;·&nbsp; Pause: <kbd>Esc</kbd><br><small>Backpacks (jump pack, guard dog, supply, shield) are stratagems too. Spend samples on ship modules between missions.</small>', info: true },
+  { text: () => 'Stim: <kbd>F</kbd> heals and fixes hurt limbs &nbsp;·&nbsp; Switch weapon: <kbd>Q</kbd> &nbsp;·&nbsp; Backpack: <kbd>X</kbd> &nbsp;·&nbsp; Pause: <kbd>Esc</kbd><br><small>Backpacks (jump pack, guard dog, supply, shield) are stratagems too. Spend samples on ship modules between missions.</small>', info: true },
   { big: true, info: true, text: () => '<div class="tut-obj">' +
       '<div class="o b"><i>1</i><b>UPLOAD DATA</b><span>At each of the 3 uplinks press E, type the code, then defend it. Each gives a bonus stratagem.</span></div>' +
       '<div class="o p"><i>2</i><b>DESTROY THE BUG NESTS</b><span>Seal every bug hole with explosives. Grenades fall right in.</span></div>' +
