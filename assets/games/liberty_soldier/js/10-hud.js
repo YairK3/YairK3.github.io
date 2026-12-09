@@ -85,6 +85,9 @@ const WSIL = {
   rifle: '<path d="M1 7h40V5h6v2h15v3H48v2H31l-2.5 6h-5l1.5-6H15l-3.5 5H5l3.5-5H1z"/>',
   mg: '<path d="M1 6h44V4.5h17v3H46V11H33l-1.5 7.5h-6L27 11H19l-2 3h-4.5v-3H1zM20 11.5h8v4h-8z"/>',
   rocket: '<path d="M1 5.5h55l6 3.5-6 3.5H1zM17 12.5h5.5v6H17zM29 12.5h4.5v4H29z"/>',
+  pistol: '<path d="M14 5h32v5H30l-1 1h-4l-2.5 8h-6l2-9h-4.5zM46 6h3v2.5h-3z"/>',
+  revolver: '<path d="M22 5h28v3.5H33v3h-3l-4 8h-6l3-8.5h-1zM24 4h2v1h-2z"/><circle cx="30" cy="9" r="3.6"/>',
+  mpistol: '<path d="M12 5h34v5H30l-1 1h-3v8h-5v-8h-1l-2.5 7h-5l2-8h-2.5zM46 6h4v2.5h-4z"/>',
 };
 const SKULL = '<svg viewBox="0 0 16 16"><path fill-rule="evenodd" d="M8 1a6 6 0 0 0-6 6c0 2 1 3.4 2 4.2V14h2v-1.5h1V14h2v-1.5h1V14h2v-2.8c1-.8 2-2.2 2-4.2a6 6 0 0 0-6-6zM5.5 6.2a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2zm5 0a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2z"/></svg>';
 const OBJ_ICON = { // 48×48 objective glyphs in the stratagem icon style (fill = the objective colour, class h = cream highlight)
@@ -127,7 +130,8 @@ function updateHUD(dt) {
   const reloading = p.reloadT > 0, lowA = wpn.ammo <= d.mag * 0.25;
   HUD.set('roundTxt', 'html', reloading ? '<span class="rl">RELOADING</span>' : '<b class="' + (wpn.ammo === 0 ? 'empty' : lowA ? 'lowa' : '') + '">' + wpn.ammo + '</b><small>/' + d.mag + '</small>');
   { let mp = ''; // spare magazines as pips (a count when there are too many to draw)
-    if (d.maxMags <= 10) for (let i = 0; i < d.maxMags; i++) mp += '<i' + (i < wpn.mags ? ' class="on"' : '') + '></i>';
+    if (d.inf) mp = '<em>' + SMALL.mag + '×∞</em>';
+    else if (d.maxMags <= 10) for (let i = 0; i < d.maxMags; i++) mp += '<i' + (i < wpn.mags ? ' class="on"' : '') + '></i>';
     else mp = '<em>' + SMALL.mag + '×' + wpn.mags + '</em>';
     HUD.set('magPips', 'html', mp + (wpn.mags === 0 && wpn.ammo <= d.mag * 0.25 ? '<span class="noammo">NO SPARE MAGS</span>' : ''));
   }
@@ -146,10 +150,10 @@ function updateHUD(dt) {
     HUD.set('wpn', 'cls', (hp < 35 && !p.dead ? 'low' : '') + (p.healT > 0 ? ' heal' : ''));
   }
   HUD.set('stFill', 'width', (clamp(p.stam, 0, 1) * 100).toFixed(1) + '%');
-  HUD.set('nadeTxt', 'html', SMALL.nade + '<span>' + p.nades + '</span><small>/' + maxNades() + '</small>');
+  HUD.set('nadeTxt', 'html', SMALL.nade + '<span>' + p.nades + '</span><small>/' + maxNades() + '</small><em class="nk">' + THROWABLES[nadeId()].short + '</em>');
   { let pips = ''; for (let i = 0; i < maxStims(); i++) pips += '<i class="pip' + (i < p.stims ? ' on' : '') + '">' + SMALL.stim + '</i>'; HUD.set('stimTxt', 'html', pips); } // stims as syringe pips
-  const other = p.weapons[p.cur ? 0 : 1];
-  HUD.set('wAlt', 'html', (other ? '<span><kbd>Q</kbd>' + other.def.short + (other.ammo + other.mags === 0 ? ' <u>EMPTY</u>' : '') + '</span>' : '') + '<span><kbd>V</kbd>' + (MELEE[SAVE.melee] || MELEE.knife).short + '</span>');
+  const other = p.weapons[p.cur === 2 ? p.lastMain : p.cur ? 0 : 1] || (p.cur === 2 ? p.weapons[0] : null), side = p.cur !== 2 && p.weapons[2];
+  HUD.set('wAlt', 'html', (other ? '<span><kbd>Q</kbd>' + other.def.short + (other.ammo + other.mags === 0 ? ' <u>EMPTY</u>' : '') + '</span>' : '') + (side ? '<span><kbd>3</kbd>' + side.def.short + '</span>' : '') + '<span><kbd>V</kbd>' + (MELEE[SAVE.melee] || MELEE.knife).short + '</span>');
   { const pk = p.pack; HUD.set('wPack', 'html', !pk ? '' : '<svg viewBox="0 0 48 48">' + ICON[pk.id] + '</svg>' + (pk.id === 'jump' ? (pk.cd > 0 ? '<u>' + Math.ceil(pk.cd) + 's</u>' : '<kbd>X</kbd> JUMP') : pk.id === 'supplypack' ? '<kbd>X</kbd> ×' + pk.charges : pk.id === 'dog' ? 'DOG ' + pk.ammo : 'SHIELD ' + Math.round(pk.sh / pk.maxSh * 100) + '%')); }
 
   // kill streak: kills within 2.5 s of each other chain up
@@ -375,7 +379,7 @@ function controlsHtml() { // grouped key cards: Move, Fight, Stratagems & more
   const grp = (t, rows) => '<div class="ctl-g"><h4>' + t + '</h4>' + rows.map(([keys, what]) => '<div><span>' + keys + '</span><em>' + what + '</em></div>').join('') + '</div>';
   return '<div class="ctrls">' +
     grp('Move', [[k('W', 'A', 'S', 'D'), 'Move'], [k('Shift'), 'Sprint'], [k('C'), 'Dive'], [k('Tab'), 'Map (hold)']]) +
-    grp('Fight', [[k('Mouse'), 'Aim'], [k('Click'), 'Shoot'], [k('R'), 'Reload'], [k('G'), 'Grenade'], [k('V'), 'Melee'], [k('1', '2') + ' ' + k('Q'), 'Switch weapon']]) +
+    grp('Fight', [[k('Mouse'), 'Aim'], [k('Click'), 'Shoot'], [k('R'), 'Reload'], [k('G'), 'Grenade'], [k('V'), 'Melee'], [k('1', '2') + ' ' + k('Q'), 'Switch weapon'], [k('3'), 'Sidearm']]) +
     grp('Stratagems & more', [[k('Space') + ' + ' + k('↑', '↓', '←', '→'), 'Call stratagem'], [k('E'), 'Use'], [k('F'), 'Stim (heal)'], [k('X'), 'Backpack'], [k('Esc'), 'Pause']]) +
   '</div>';
 }
@@ -459,7 +463,7 @@ function showStart() {
         '<section class="br-tab" data-tab="settings">' + settingsHtml() + '</section>' +
       '</div>' +
     '</div>' +
-    '<div class="brief-foot"><div class="bf-slots" id="bfSlots"></div><span class="bf-diff" id="bfDiff"></span><span class="lo-samples" id="bfSamples"></span><button class="deploy" id="playBtn"><span class="fill"></span><b>HOLD TO DEPLOY</b></button></div>'
+    '<div class="brief-foot"><div class="bf-slots" id="bfSlots"></div><span class="bf-kit" id="bfKit"></span><span class="bf-diff" id="bfDiff"></span><span class="lo-samples" id="bfSamples"></span><button class="deploy" id="playBtn"><span class="fill"></span><b>HOLD TO DEPLOY</b></button></div>'
   , 'wide brief', 'war-bg');
   document.querySelector('.br-tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; AU.init(); AU.play('beep', 1); setBriefTab(b.dataset.tab); };
   bindLoadout();
@@ -751,9 +755,27 @@ function setupLoadoutHtml() {
     '<div class="set-col">' +
     '<div class="set"><div class="set-h">Melee <kbd>V</kbd></div><span class="seg" id="meleeSeg">' +
     Object.keys(MELEE).map(k => '<button data-melee="' + k + '" data-tip="' + MELEE[k].desc + '">' + MELEE[k].name + '</button>').join('') + '</span></div>' +
+    '<div class="set"><div class="set-h">Sidearm <kbd>3</kbd></div><span class="seg" id="sideSeg">' + lockSeg(SIDEARMS, 'side', k => WEAPONS[k].short, k => WEAPONS[k].name + ': ' + SIDEARM_DESC[k]) + '</span></div>' +
+    '<div class="set"><div class="set-h">Throwable <kbd>G</kbd></div><span class="seg" id="nadeSeg">' + lockSeg(Object.keys(THROWABLES), 'nade', k => THROWABLES[k].short, k => { const T = THROWABLES[k]; return T.name + ': ' + T.desc + '&#10;Carry ' + (4 + T.extra) + (T.extra ? ' (' + (T.extra > 0 ? '+' : '') + T.extra + ' vs. frag)' : '') + '.'; }) + '</span></div>' +
     '<div class="set"><div class="set-h">Booster</div><span class="seg" id="boostSeg">' +
     Object.keys(BOOSTERS).map(k => '<button data-boost="' + k + '" data-tip="' + BOOSTERS[k].desc + '">' + BOOSTERS[k].name + '</button>').join('') + '</span></div>' +
     '</div></div>';
+}
+/* a segmented picker whose locked entries show their sample cost (sidearms, throwables) */
+function lockSeg(ids, attr, label, tip) {
+  return ids.map(k => { const c = UNLOCK_COST[k], lk = !isUnlocked(k); return '<button data-' + attr + '="' + k + '" data-tip="' + tip(k) + '"' + (lk ? ' class="locked"' : '') + '>' + label(k) + (lk ? ' <small>🔒 ' + c.c + '<i class="smp"></i>' + (c.r ? c.r + '<i class="smp r"></i>' : '') + '</small>' : '') + '</button>'; }).join('');
+}
+/* click handler for lockSeg: buys a locked entry with samples, then sets SAVE[key] */
+function bindLockSeg(el, attr, key, label, done) {
+  el.onclick = e => {
+    const b = e.target.closest('[data-' + attr + ']'); if (!b) return; const id = b.dataset[attr]; AU.init();
+    if (!isUnlocked(id)) {
+      const c = UNLOCK_COST[id];
+      if (SAVE.samples.c >= c.c && SAVE.samples.r >= c.r) { SAVE.samples.c -= c.c; SAVE.samples.r -= c.r; SAVE.unlocked.push(id); AU.play('pickup'); b.classList.remove('locked'); b.textContent = label(id); bindLoadout(); }
+      else { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); AU.play('err'); $('primDesc').textContent = 'Not enough samples'; return; }
+    } else AU.play(attr === 'side' ? 'equip' : 'nade');
+    SAVE[key] = id; saveGame(); done();
+  };
 }
 function bindSetup() {
   const show = () => {
@@ -767,7 +789,13 @@ function bindSetup() {
     showPrimaryPreview(pid);
     if (!BOOSTERS[SAVE.booster]) SAVE.booster = 'vitals';
     for (const b of $('boostSeg').children) b.classList.toggle('on', b.dataset.boost === SAVE.booster);
+    const sid = sidearmId(), nid = nadeId();
+    for (const b of $('sideSeg').children) b.classList.toggle('on', b.dataset.side === sid);
+    for (const b of $('nadeSeg').children) b.classList.toggle('on', b.dataset.nade === nid);
+    const bk = $('bfKit'); if (bk) bk.innerHTML = '<svg viewBox="0 0 64 20">' + WSIL[sid] + '</svg>' + WEAPONS[sid].short + ' · ' + SMALL.nade + THROWABLES[nid].short;
   };
+  bindLockSeg($('sideSeg'), 'side', 'sidearm', k => WEAPONS[k].short, () => show());
+  bindLockSeg($('nadeSeg'), 'nade', 'nade', k => THROWABLES[k].short, () => show());
   $('primSeg').onclick = e => {
     const b = e.target.closest('[data-prim]'); if (!b) return; const id = b.dataset.prim; AU.init();
     if (!isUnlocked(id)) { // requisition with samples, like stratagems
