@@ -780,9 +780,11 @@ function bindSettings() {
 }
 function setupLoadoutHtml() {
   return '<div class="setup lo-setup">' +
+    '<div class="set-col">' +
     '<div class="set set-prim"><div class="set-h">Primary weapon</div><span class="seg" id="primSeg">' +
     PRIMARIES.map(k => { const c = UNLOCK_COST[k], lk = !isUnlocked(k); return '<button data-prim="' + k + '" data-tip="' + WEAPONS[k].name + ': ' + PRIMARY_DESC[k] + '"' + (lk ? ' class="locked"' : '') + '>' + WEAPONS[k].short + (lk ? ' <small>🔒 ' + c.c + '<i class="smp"></i>' + (c.r ? c.r + '<i class="smp r"></i>' : '') + '</small>' : '') + '</button>'; }).join('') +
     '</span><small id="primDesc" class="err"></small><div id="primPrev"></div></div>' +
+    armourSetHtml() + '</div>' +
     '<div class="set-col">' +
     '<div class="set"><div class="set-h">Melee <kbd>V</kbd></div><span class="seg" id="meleeSeg">' +
     Object.keys(MELEE).map(k => '<button data-melee="' + k + '" data-tip="' + MELEE[k].desc + '">' + MELEE[k].name + '</button>').join('') + '</span></div>' +
@@ -790,7 +792,6 @@ function setupLoadoutHtml() {
     '<div class="set"><div class="set-h">Throwable <kbd>G</kbd></div><span class="seg" id="nadeSeg">' + lockSeg(Object.keys(THROWABLES), 'nade', k => THROWABLES[k].short, k => { const T = THROWABLES[k]; return T.name + ': ' + T.desc + '&#10;Carry ' + (4 + T.extra) + (T.extra ? ' (' + (T.extra > 0 ? '+' : '') + T.extra + ' vs. frag)' : '') + '.'; }) + '</span></div>' +
     '<div class="set"><div class="set-h">Booster</div><span class="seg" id="boostSeg">' +
     Object.keys(BOOSTERS).map(k => '<button data-boost="' + k + '" data-tip="' + BOOSTERS[k].desc + '">' + BOOSTERS[k].name + '</button>').join('') + '</span></div>' +
-    armourSetHtml() +
     '</div></div>';
 }
 /* armour picker (Loadout tab): two sets per weight class, locked ones bought with samples like primaries */
