@@ -580,10 +580,18 @@ async function netJoin(code) {
   try { await netLoadLib(); } catch (e) { netFail(e.message); return; }
   const peer = new Peer(netPeerOpts());
   NET.peer = peer;
-  NET.joinTimer = setTimeout(() => { if (NET.peer === peer && NET.mode !== 'client') netFail('No answer from ' + code + '. Check the code, or the host\'s network may block direct connections.'); }, 15000);
+  NET.stage = 'server'; // server: reaching the matchmaking server, link: connecting to the host, hello: connected, waiting for the host's game
+  const why = () => NET.stage === 'server' ? 'Could not reach the matchmaking server. Check your internet connection and try again.'
+    : NET.stage === 'hello' ? 'Connected to ' + code + ' but the host\'s game did not answer. Both players should reload the page and try again.'
+    : 'Found ' + code + ' but could not connect directly' + (NET.ice ? ' (' + NET.ice + ')' : '') + '. One of the networks may block it: try another network, such as a phone hotspot.';
+  NET.joinTimer = setTimeout(() => { if (NET.peer === peer && NET.mode !== 'client') { console.warn('[co-op] join stalled at', NET.stage, NET.ice); netFail(why()); } }, 25000);
   peer.on('open', () => {
+    NET.stage = 'link'; NET.ice = '';
     const c = peer.connect('libsol-' + code.toLowerCase(), { serialization: 'json', reliable: true });
     NET.hostConn = c;
+    const watchIce = () => { const pc = c.peerConnection; if (!pc) return setTimeout(watchIce, 200); pc.addEventListener('iceconnectionstatechange', () => { NET.ice = pc.iceConnectionState; console.log('[co-op] connection', NET.ice); if (NET.ice === 'failed' && NET.peer === peer && NET.mode !== 'client') netFail(why()); }); };
+    watchIce();
+    c.on('open', () => NET.stage = 'hello');
     c.on('open', () => netSend(c, { t: 'hi', v: NET_PROTO, info: { primary: primaryId(), melee: SAVE.melee, booster: SAVE.booster, loadout: cleanLoadout(SAVE.loadout || DEFAULT_LOADOUT) } }));
     c.on('data', netClientMsg);
     c.on('close', () => { if (NET.hostConn === c) netDisconnected('Lost the connection to the host'); });
