@@ -36,16 +36,23 @@ function startMission(level) {
   G.phase = 'obj'; G.waveT = Math.max(28, 55 - lvlScale(level) * 3) * G.diff.wave; G.extractT = -1; G.shuttle = null; G.overT = -1; G.result = null;
   G.cd = {}; CM.open = false; CM.ready = null; CM.input = ''; G.tut = null;
   G.maxAliens = Math.round((50 + lvlScale(level) * 7) * G.diff.cap);
-  G.msgs = []; G.msgDirty = true;
+  G.msgs = []; G.msgDirty = true; G.storyQ = []; G.exBreach = 0;
+  // the bugs placed now fill at most 60% of the cap: the rest is room for nest spawns (objective waves may pass the cap)
+  const idleCap = Math.round(G.maxAliens * 0.6), room = () => G.aliens.length < idleCap;
+  // nest guards first, so every nest keeps its guard
+  for (const n of w.nests) for (let i = 0; i < Math.max(1, Math.round((2 + lvlScale(level)) * G.diff.group)) && room(); i++) {
+    const a = spawnAlien(i === 0 && level > 1 ? 'spitter' : 'skitter', n.x + rand(-90, 90), n.y + rand(-90, 90), false);
+    if (a) { a.emerge = 0; pushOut(a, a.r); }
+  }
   // patrols: groups of 4-8 walking between points; when they spot you, one calls for help
   const npat = Math.max(2, Math.round((4 + lvlScale(level)) * G.diff.group));
-  for (let g = 0; g < npat; g++) {
+  for (let g = 0; g < npat && room(); g++) {
     for (let tries = 0; tries < 30; tries++) {
       const x = rand(300, w.W - 300), y = rand(300, w.H - 300);
       if (d2(x, y, w.start.x, w.start.y) < 1000 * 1000 || !freeSpot(x, y, 30)) continue;
       const pt = { wx: x, wy: y, members: [], alerted: false };
       const n = 4 + ((Math.random() * 5) | 0);
-      for (let i = 0; i < n; i++) {
+      for (let i = 0; i < n && room(); i++) {
         const a = spawnAlien(i < 2 ? 'skitter' : alienType(), x + rand(-50, 50), y + rand(-50, 50), false);
         if (a) { a.emerge = 0; a.patrol = pt; a.offX = rand(-45, 45); a.offY = rand(-45, 45); pushOut(a, a.r); pt.members.push(a); }
       }
@@ -55,22 +62,17 @@ function startMission(level) {
   }
   // idle groups scattered around the planet (not near the landing zone)
   const groups = Math.round((6 + lvlScale(level)) * G.diff.group);
-  for (let g = 0; g < groups; g++) {
+  for (let g = 0; g < groups && room(); g++) {
     for (let tries = 0; tries < 30; tries++) {
       const x = rand(200, w.W - 200), y = rand(200, w.H - 200);
       if (d2(x, y, w.start.x, w.start.y) < 900 * 900 || !freeSpot(x, y, 30)) continue;
       const n = 2 + ((Math.random() * (2 + lvlScale(level) * 0.5)) | 0);
-      for (let i = 0; i < n; i++) {
+      for (let i = 0; i < n && room(); i++) {
         const a = spawnAlien(alienType(), x + rand(-50, 50), y + rand(-50, 50), false);
         if (a) { a.emerge = 0; pushOut(a, a.r); }
       }
       break;
     }
-  }
-  // nest guards
-  for (const n of w.nests) for (let i = 0; i < Math.max(1, Math.round((2 + lvlScale(level)) * G.diff.group)); i++) {
-    const a = spawnAlien(i === 0 && level > 1 ? 'spitter' : 'skitter', n.x + rand(-90, 90), n.y + rand(-90, 90), false);
-    if (a) { a.emerge = 0; pushOut(a, a.r); }
   }
   objStart();
   buildMinimapBase();
@@ -91,7 +93,7 @@ function spawnGroup(cx, cy, n, minR, maxR, aggro) {
     const t0 = alienType(), pack = t0 === 'hunter'; // hunters come in packs of 3-5
     const k = Math.min(n - spawned, pack ? 3 + ((Math.random() * 3) | 0) : 2 + ((Math.random() * 3) | 0));
     for (let i = 0; i < k; i++) {
-      const al = spawnAlien(pack ? 'hunter' : i === 0 ? t0 : alienType(), x + rand(-25, 25), y + rand(-25, 25), aggro);
+      const al = spawnAlien(pack ? 'hunter' : i === 0 ? t0 : alienType(), x + rand(-25, 25), y + rand(-25, 25), aggro, true); // objective waves may pass the cap (up to 2x), sleeping bugs must not starve them
       if (al) { al.emerge = 0.4 + i * 0.25; pushOut(al, al.r); spawned++; }
     }
   }
@@ -141,7 +143,7 @@ function updateMission(dt) {
       const left = w.terminals.length - doneCount();
       msg(left ? 'Uplink ' + t.label + ' done' : 'All uplinks done', '#4fc3ff');
       if (doneCount() < 3) grantBonus('napalm2', 2); else grantBonus('nuke', 1); // uplink rewards
-      setTimeout(() => { if (G.state === 'play') msg(storyUplink(doneCount() - 1), '#9ad8ff'); }, 1800);
+      storyLine(storyUplink(doneCount() - 1));
       AU.play('done');
       checkObjectives();
     }
@@ -173,7 +175,12 @@ function updateMission(dt) {
   if (G.extractT >= 0) {
     G.extractT -= dt;
     G.extractSpawnT -= dt;
-    if (G.extractSpawnT <= 0) { G.extractSpawnT = Math.max(4.5, 8 - lvlScale(G.level) * 0.4) * G.diff.wave / hiveFactor(); spawnGroup(w.extract.x, w.extract.y, (2 + lvlScale(G.level) * 0.8) * hiveFactor(), 520, 720, true); }
+    // every nest is dead by now, so hiveFactor() would always be at its 0.3 minimum: extraction keeps 80% strength instead
+    if (G.extractSpawnT <= 0) { G.extractSpawnT = Math.max(4.5, 8 - lvlScale(G.level) * 0.4) * G.diff.wave / 0.8; spawnGroup(w.extract.x, w.extract.y, (2 + lvlScale(G.level) * 0.8) * 0.8, 520, 720, true); }
+    if ((G.exBreach < 1 && G.extractT <= 40) || (G.exBreach < 2 && G.extractT <= 20)) { // two breaches near the pad make the wait a real fight
+      G.exBreach++;
+      for (let k = 0; k < 20; k++) { const a = Math.random() * TAU, d = rand(480, 640), bx = w.extract.x + Math.cos(a) * d, by = w.extract.y + Math.sin(a) * d; if (freeSpot(bx, by, 40)) { startBreach(bx, by, Math.round((6 + lvlScale(G.level) * 1.2) * G.diff.group)); break; } }
+    }
     if (G.extractT <= 10 && !G.shuttle) { G.shuttle = { t: 0, state: 'approach', board: 0, ramp: 0, x: w.extract.x - 1500, y: w.extract.y - 500, h: 600 }; msg('Heron on approach', '#ffd23c'); AU.play('heron', 0, w.extract.x, w.extract.y); }
     if (G.extractT <= 0) { G.extractT = -1; G.shuttle.state = 'wait'; msg('Heron landed. Board the ramp!', '#ffd23c'); }
   }
@@ -203,6 +210,8 @@ function updateMission(dt) {
   if (G.oob) { G.oobT -= dt; if (G.oobT <= 0) { G.strikes.push({ x: p.x, y: p.y, r: 75, dmg: 1100, t: 0.05, warn: false }); G.beams.push({ x: p.x, y: p.y, t: 0, max: 0.35, w: 22 }); G.oobT = 10; } }
   else G.oobT = 10;
   if (G.overT > 0) { G.overT -= dt; if (G.overT <= 0) endMission(); }
+  // story lines (queued 1.8 s after progress, on the game clock so a pause doesn't lose them)
+  if (G.storyQ && G.storyQ.length && G.storyQ[0].at <= G.time) msg(G.storyQ.shift().t, '#9ad8ff');
   // messages expire
   if (G.msgs) for (let i = G.msgs.length - 1; i >= 0; i--) { G.msgs[i].t -= dt; if (G.msgs[i].t <= 0) { G.msgs.splice(i, 1); G.msgDirty = true; } }
 }

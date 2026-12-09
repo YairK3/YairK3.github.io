@@ -1,6 +1,6 @@
 # Changelog
 
-## 2026-12-09 (4)
+## 2026-12-09 (5)
 - Armour: pick one of six LC armour sets on the Loadout tab. Light runs faster and tires less but takes more damage, heavy shrugs off hits but plods. Each set has one passive (Low Profile, Fast Hands, Field Kit, Bandolier, Blast Lining), and you can see the weight on your soldier.
 - Sidearms: press 3 for the PS-4 Steward, HR-6 Magistrate or MP-3 Hornet. One-handed, quick to draw, endless spare mags; you switch to it when everything else is empty.
 - Throwable types on the briefing: Frag, Contact, Firebrand, Stun and Smoke. Smoke blinds bugs; Stun and Smoke don't seal bug holes.
@@ -10,6 +10,20 @@
 - New optional objective: the Belfry, a spire that keeps loosing Descants while you're near. Only explosives and heavy rounds (pen 3+) hurt it. +3 samples, +1 rare.
 - New bug: the Undertone (mission 4+) tunnels under you as a moving mound and bursts up. Move when the mound swells.
 - New Major Order: kill 25 descants.
+
+## 2026-12-09 (4)
+- Fixed: objective waves (uplinks, the relay and its cores, extraction, tremors) could spawn nothing on later missions, because the bugs placed at the start filled the bug limit (mission 10 Hard: an uplink wave got 0 of 18). The starting bugs now fill at most 60% of the limit, and objective waves may pass it.
+- Fixed: extraction was nearly empty (about 9% strength, since every nest is dead by then). It now runs at 80%, and two breaches open near the pad at 40 s and 20 s.
+- Fixed: dying made every bug forget you. Hunting bugs now wait where you fell and come for you after the drop.
+- Balance: at most 5 nests per map (it was up to 8, with 36 bug holes on mission 8).
+- Fixed: holding the trigger while sprinting did nothing. Firing now ends the sprint.
+- Fixed: sentries and the Guard Dog no longer waste rounds on a Shield Skitter's plate; they fire once its side shows.
+- Fixed: standing in a bile puddle now shows the yellow wash, and a jump clears the puddle like it clears bites.
+- Fixed: story lines that came due while paused were lost; they now wait for the game clock.
+- Fixed: the kill tick and the "Bugs down!" bark no longer go off for sentry, dog, Heron or far-off kills.
+- Fixed: a brand-new player no longer sees the Major Order card in the HUD (the briefing already hid it).
+- Restarting or abandoning a mission after 2 minutes now counts as a loss for sector liberation (−3%); the button says so.
+- HUD: compass distance labels no longer sit on the heading letters, and only the nearest off-screen nest gets a text label at the screen edge (the others keep their arrow).
 
 ## 2026-12-09 (3)
 - Warnings: a hunter now growls and shows a short red leap lane while it crouches (0.4 s), and a breach opens with a deep rumble where the ground cracks.

@@ -763,6 +763,7 @@ function drawMarkers() {
   for (const q of pts) q.push(Math.hypot(q[0] - p.x, q[1] - p.y)); // nearest first, so it keeps its label when two crowd together
   pts.sort((a, b) => a[4] - b[4]);
   const boxes = [];
+  let nestLbl = false; // only the nearest off-screen nest gets a label; the others keep their arrow (8 nest labels drowned the screen edge)
   for (const [x, y, col, label] of pts) {
     const sx = (x - G.cam.x) * SCALE + VW / 2, sy = (y - G.cam.y) * SCALE + VH / 2;
     if (sx > 30 && sx < VW - 30 && sy > 30 && sy < VH - 30) continue;
@@ -789,6 +790,7 @@ function drawMarkers() {
     ctx.globalAlpha = 0.9; ctx.fillStyle = col; ctx.strokeStyle = 'rgba(0,0,0,.65)'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(13, 0); ctx.lineTo(-5, -9); ctx.lineTo(-1, 0); ctx.lineTo(-5, 9); ctx.closePath(); ctx.stroke(); ctx.fill();
     ctx.restore();
+    if (label === 'NEST') { if (nestLbl) continue; nestLbl = true; }
     const txt = (label ? label + ' ' : '') + dist + 'm', lx = ex - ca * 26, ly = ey - sa * 22 + 4, tw = ctx.measureText(txt).width;
     if (boxes.some(b => Math.abs(b[0] - lx) < (b[2] + tw) / 2 + 8 && Math.abs(b[1] - ly) < 17)) continue; // the arrow stays, the crowded label goes
     boxes.push([lx, ly, tw]);

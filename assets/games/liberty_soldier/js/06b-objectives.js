@@ -62,7 +62,7 @@ function genObjectives(w, level) {
 
 /* story lines for the new objectives (the Chorus campaign, 02b-story), shown like the uplink lines */
 const RELAY_LINES = ['Oath Actual: "Warden script on the relay: it was built to answer the Chorus."', 'Varga: "Whoever built this heard the tone long before we did."', 'Oath Actual: "Last core. The relay is listening. I recommend we let it."'];
-function storyLine(t) { setTimeout(() => { if (G.state === 'play' && t) msg(t, '#9ad8ff'); }, 1800); }
+function storyLine(t) { if (t) (G.storyQ = G.storyQ || []).push({ t, at: (G.time || 0) + 1.8 }); } // shown by updateMission on the game clock
 
 /* runtime setup, called at the end of startMission */
 function objStart() {

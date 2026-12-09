@@ -335,6 +335,39 @@ try {
     check(r.length === 0, 'a new mission starts clean' + (r.length ? ' ' + JSON.stringify(r) : ''));
   }
 
+  console.log('Spawn room, extraction, aggro and targeting');
+  {
+    const r = await page.evaluate(() => {
+      const o = {};
+      SAVE.difficulty = 2; startMission(10); G.state = 'play'; G.tut = null;
+      o.idle = G.aliens.length; o.cap = G.maxAliens;
+      const p = G.player, n0 = G.aliens.length;
+      o.wave = spawnGroup(p.x, p.y, 18, 500, 700, true); // an uplink-sized wave on a fresh map
+      o.nests = Math.max(...[1, 4, 6, 10, 30].map(L => genWorld(L).nests.length));
+      // a death keeps the swarm on you
+      G.aliens.length = 0; const h = spawnAlien('hunter', p.x + 200, p.y, true, true); h.emerge = 0; buildAlienGrid();
+      killPlayer(); updateAliens(0.016); o.aggroWhileDead = h.aggro;
+      p.dead = false; p.hp = 100; p.dropT = 0; p.respawnT = 0;
+      // turret targeting sees a Shield Skitter's plate
+      const s = spawnAlien('skitter', p.x + 100, p.y, true, true); s.shield = true; s.front = 4; s.ang = Math.PI;
+      o.plate = armorFrom(s, p.x, p.y); o.side = armorFrom(s, p.x + 100, p.y - 100);
+      // firing ends a sprint
+      keys.ShiftLeft = true; keys.KeyD = true; mouse.down = true; mouse.consumed = false; p.stam = 1; p.reloadT = 0; G.menu.open = false; G.menu.ready = null;
+      updatePlayer(0.016); o.sprintWhileFiring = p.sprint; keys.ShiftLeft = false; keys.KeyD = false; mouse.down = false;
+      // story lines wait on the game clock
+      G.storyQ = []; storyLine('X'); o.queued = G.storyQ.length === 1 && G.storyQ[0].at > G.time;
+      SAVE.difficulty = 1; startMission(1);
+      return o;
+    });
+    check(r.idle <= Math.round(r.cap * 0.6), 'sleeping bugs leave room under the cap (' + r.idle + ' of ' + r.cap + ')');
+    check(r.wave >= 18, 'an objective wave spawns in full on a fresh map (' + r.wave + ' of 18)');
+    check(r.nests <= 5, 'at most 5 nests (' + r.nests + ')');
+    check(r.aggroWhileDead, 'hunting bugs keep hunting through a death');
+    check(r.plate === 4 && r.side < 4, 'turret targeting sees the Shield Skitter plate (front ' + r.plate + ', side ' + r.side + ')');
+    check(!r.sprintWhileFiring, 'pulling the trigger ends a sprint');
+    check(r.queued, 'story lines are queued on the game clock');
+  }
+
   console.log('NaN sweep');
   {
     const r = await page.evaluate(async () => {

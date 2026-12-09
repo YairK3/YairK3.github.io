@@ -198,7 +198,7 @@ function updateCallins(dt) {
     s.t -= dt;
     if (s.warn && !s.whistled && s.t <= (s.meteor ? 1.3 : 0.8)) { s.whistled = true; AU.play(s.meteor ? 'meteorfall' : 'whistle', 0, s.x, s.y); }
     if (s.t <= 0) {
-      G.blastSrc = s.meteor ? 'a meteor' : s.sentry ? 'your mortar sentry' : 'your own stratagem'; if (s.meteor) G.boomSnd = 'meteorhit'; explode(s.x, s.y, s.r, s.dmg, true, false, s.ffMul); G.blastSrc = null; G.boomSnd = null;
+      G.blastSrc = s.meteor ? 'a meteor' : s.sentry ? 'your mortar sentry' : 'your own stratagem'; if (s.meteor) G.boomSnd = 'meteorhit'; G.ally = !!(s.sentry || s.meteor); explode(s.x, s.y, s.r, s.dmg, true, false, s.ffMul); G.ally = false; G.blastSrc = null; G.boomSnd = null;
       if (s.fire) G.fires.push({ x: s.x, y: s.y, r: s.fire, life: 8, max: 8 });
       if (s.stunR) stunArea(s.x, s.y, s.stunR, 1.5, 1.5, 1.5); // heavy bomb after-shock
       G.strikes.splice(i, 1);
@@ -431,7 +431,8 @@ const TURRET_DEF = { sentry: { ammo: 280, life: 45, range: 450, minR: 0, pen: 2 
 /* armour a hit from (fx,fy) would meet (same rules as damageAlien) */
 function armorFrom(a, fx, fy) {
   let arm = a.d.armor || 0; const off = Math.abs(angDiff(a.ang, Math.atan2(fy - a.y, fx - a.x)));
-  if (a.d.front != null && off < Math.PI / 3) arm = a.d.front; else if (a.d.back != null && off >= Math.PI / 3) arm = a.d.back;
+  const fr = a.front != null ? a.front : a.d.front; // a Shield Skitter carries its own front plate (same rule as damageAlien)
+  if (fr != null && off < Math.PI / 3) arm = fr; else if (a.d.back != null && off >= Math.PI / 3) arm = a.d.back;
   if (a.d.rear && off > Math.PI * 0.75) arm = 0;
   if (a.type === 'titan' && a.state >= 1 && off < 0.6) arm = 3;
   return arm;
@@ -454,7 +455,7 @@ function pickTurretTarget(t) {
       if (rock && pAlive && dp < 120) continue; // rockets don't fire at bugs on top of you
       if (dp < 160) s -= 250; if (a.aggro) s -= 120;
       const arm = armorFrom(a, t.x, t.y);
-      if (D.pen < arm) { if (a.type === 'titan' && !rock) continue; s += 300; }
+      if (D.pen < arm) { if ((a.type === 'titan' || a.shield) && !rock) continue; s += 300; } // no rounds into a Titan or a Skitter plate it can't dent (it fires once the side turns)
       if (rock) s += (a.d.armor || 0) >= 1 ? -350 : 200; // rockets are for heavies
     }
     cands.push([s, a]);
