@@ -3,11 +3,18 @@ const ARROW_OF = { ArrowUp: 'U', ArrowDown: 'D', ArrowLeft: 'L', ArrowRight: 'R'
 
 input.onDown = (code, e) => {
   if (code === 'Escape') {
-    if (G.state === 'play') { if (G.termPanel) G.termPanel = null; else if (CM.ready) cancelReady(); else if (CM.open) closeMenu(); else pauseGame(); }
+    if (G.coopPause) resumeGame(); // co-op: the pause screen is an overlay, the fight goes on
+    else if (G.state === 'play') { if (NET.mode === 'client' && (G.termPanel || CM.ready || CM.open)) netSendKey('Escape'); else if (G.termPanel) G.termPanel = null; else if (CM.ready) cancelReady(); else if (CM.open) closeMenu(); else pauseGame(); }
     else if (G.state === 'pause') resumeGame();
     return;
   }
-  if (G.state !== 'play') return;
+  if (G.state !== 'play' || G.coopPause) return;
+  if (code === 'KeyM') { SAVE.sound = !SAVE.sound; saveGame(); msg('Sound ' + (SAVE.sound ? 'on' : 'off')); return; }
+  if (NET.mode === 'client') { netSendKey(code); return; } // co-op client: the host runs the action
+  handleKey(code);
+};
+/* a game key for the current player (co-op: the host also runs this for each remote player's keys) */
+function handleKey(code) {
   const p = G.player;
   if (code === 'Enter' && G.tut) { G.tut.next = true; return; }
   if (G.termPanel && ARROW_OF[code]) { termArrow(ARROW_OF[code]); return; }
@@ -24,40 +31,39 @@ input.onDown = (code, e) => {
   else if (code === 'KeyQ') swapWeapon();
   else if (code === 'KeyX') usePack();
   else if (code === 'Tab') { /* held: tactical map (drawn while keys.Tab) */ }
-  else if (code === 'KeyM') { SAVE.sound = !SAVE.sound; saveGame(); msg('Sound ' + (SAVE.sound ? 'on' : 'off')); }
-  if (p.dead) return;
-};
-input.onUp = code => { if (code === 'Space' && CM.open) closeMenu(); };
-input.onClear = () => { if (CM.open) closeMenu(); };
+}
+input.onUp = code => { if (NET.mode === 'client') { if (code === 'Space') netSendKey('Space', true); return; } if (code === 'Space' && CM.open) closeMenu(); };
+input.onClear = () => { if (NET.mode === 'client') { netSendKey('Space', true); return; } if (CM.open) closeMenu(); };
 // Ctrl+W (Ctrl is the dive key, W walks) or a stray close would end a mission silently: ask first while one is running
 addEventListener('beforeunload', e => { if (G.state === 'play' || G.state === 'pause') { e.preventDefault(); e.returnValue = ''; } });
-input.onHide = () => { if (G.state === 'play') pauseGame(); };
+input.onHide = () => { if (G.state === 'play' && !G.coopPause) pauseGame(); };
 
 addEventListener('mousemove', e => { mouse.sx = e.clientX; mouse.sy = e.clientY; mouse.moved = true; });
 cv.addEventListener('mousedown', e => {
   mouse.sx = e.clientX; mouse.sy = e.clientY;
-  if (G.state !== 'play') return;
+  if (G.state !== 'play' || G.coopPause) return;
+  if (NET.mode === 'client') { if (e.button === 1) e.preventDefault(); netMouse(e.button, true); return; } // co-op client: the host acts on it
   if (e.button === 2) { cancelReady(); return; }
   if (e.button === 1) { e.preventDefault(); meleeAttack(); return; }
   if (e.button !== 0) return;
   if (CM.ready) { throwBeacon(); mouse.down = true; mouse.consumed = true; return; }
   mouse.down = true; mouse.consumed = false;
 });
-addEventListener('mouseup', e => { if (e.button === 0) { mouse.down = false; mouse.consumed = false; } });
+addEventListener('mouseup', e => { if (e.button === 0) { mouse.down = false; mouse.consumed = false; if (NET.mode === 'client') netMouse(0, false); } });
 cv.addEventListener('contextmenu', e => e.preventDefault());
 $('tut').addEventListener('click', e => { if (e.target.id === 'tutSkip') { endTutorial(true); e.stopPropagation(); } });
 /* wheel: one swap per scroll gesture. A trackpad swipe (and its momentum) sends dozens of small events, so add them up
    to a notch's worth, swap once, then ignore the wheel until it has been still for 200 ms. */
 const WHEEL = { acc: 0, last: 0, locked: false };
 cv.addEventListener('wheel', e => {
-  if (G.state !== 'play') return;
+  if (G.state !== 'play' || G.coopPause) return;
   e.preventDefault();
   const now = performance.now();
   if (now - WHEEL.last > 200) { WHEEL.acc = 0; WHEEL.locked = false; }
   WHEEL.last = now;
   if (WHEEL.locked) return;
   WHEEL.acc += Math.abs(e.deltaY || e.deltaX) * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 600 : 1);
-  if (WHEEL.acc >= 40) { swapWeapon(); WHEEL.locked = true; }
+  if (WHEEL.acc >= 40) { if (NET.mode === 'client') netSendKey('KeyQ'); else swapWeapon(); WHEEL.locked = true; }
 }, { passive: false });
 
 /* ---------- auto quality ----------
@@ -101,9 +107,11 @@ function frame(now) {
   if (G.stop > 0) { G.stop -= dt; dt *= 0.15; } // hitstop
   G.t += dt;
   updateZoom(dt);
-  if (G.state === 'play') {
+  if (G.state === 'play' && NET.mode === 'client') { netClientFrame(dt); updateHUD(dt); } // co-op client: the host simulates, this screen only shows it
+  else if (G.state === 'play') {
     buildAlienGrid();
     updatePlayer(dt);
+    if (NET.mode === 'host') netHostPlayers(dt); // co-op: the other soldiers, each with their own input
     updateAliens(dt);
     buildAlienGrid();
     updateBullets(dt);
@@ -126,6 +134,7 @@ function frame(now) {
   G.barkCD = Math.max(0, (G.barkCD || 0) - dt); if (G.bark) G.bark.t -= dt;
   { const play = G.state === 'play', p = G.player; AU.update(dt, play && (G.aggroN || 0) > 6, play && (G.extractT >= 0 || (G.shuttle && G.shuttle.state !== 'leave')), G.extractT >= 0 ? 1 - G.extractT / 60 : 1, play && p && !p.dead && p.hp < 35); }
   if (G.state === 'play' || (G.menuDrawT = (G.menuDrawT || 0) - rawDt) <= 0) { draw(dt); if (G.state !== 'play') G.menuDrawT = 0.1; } // behind the near-opaque menus ~10 fps is plenty
+  if (NET.mode) netTick(dt);
   autoQuality(rawDt, dt, performance.now() - fT0);
 }
 

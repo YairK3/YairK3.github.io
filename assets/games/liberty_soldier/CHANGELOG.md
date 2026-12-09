@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-09
+- Online co-op (prototype) for 2-4 players: a new Co-op tab on the briefing. One player hosts and gets a 4-letter code (or an invite link); friends join with it and drop in together. Bugs go after the nearest soldier, blasts and hazards hit everyone, the reinforcement budget is shared and the mission only fails when the whole squad is down. Everyone plays the host's mission, difficulty and ship upgrades and brings their own primary, booster and stratagems. Teammates have coloured rings, name tags, health bars and minimap dots. Extracted samples go to every player's bank.
+
 ## 2026-12-08
 - Fixed: the lower objective cards (Major Order, hazard, Samples) no longer flash or look see-through while a timer runs, for example while holding the pad. The cards now sit on a darker plate that stays readable over lava and bright ground.
 - New logo: a gold star and LIBERTY spray-stencilled on an armour plate, on the loading screen, the briefing title, pause, results, the browser tab icon and the Mac app icon. The loading screen has a progress bar.

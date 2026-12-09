@@ -98,6 +98,7 @@ function drawMinimap() {
   mctx.strokeStyle = ex ? '#ffd23c' : 'rgba(255,210,60,.4)'; mctx.lineWidth = 2;
   mctx.beginPath(); mctx.arc(e.x * k, e.y * k, 6, 0, TAU); mctx.stroke();
   if (ex) { mctx.strokeStyle = 'rgba(255,210,60,' + (1 - pulse) * 0.8 + ')'; mctx.lineWidth = 1; mctx.beginPath(); mctx.arc(e.x * k, e.y * k, 7 + pulse * 7, 0, TAU); mctx.stroke(); }
+  if (G.players) for (const q of G.players) if (q !== p) { mctx.fillStyle = q.dead ? '#ff5a4a' : 'rgb(' + mateCol(q) + ')'; mctx.strokeStyle = 'rgba(0,0,0,.75)'; mctx.lineWidth = 1.5; mctx.beginPath(); mctx.arc((q.rx != null ? q.rx : q.x) * k, (q.ry != null ? q.ry : q.y) * k, 3.2, 0, TAU); mctx.stroke(); mctx.fill(); } // co-op teammates
   mctx.save(); mctx.translate(p.x * k, p.y * k); mctx.rotate(p.ang);
   mctx.fillStyle = p.dead ? '#ff5a4a' : '#fff'; mctx.strokeStyle = 'rgba(0,0,0,.75)'; mctx.lineWidth = 1.5;
   mctx.beginPath(); mctx.moveTo(6.5, 0); mctx.lineTo(-4, -4.5); mctx.lineTo(-2, 0); mctx.lineTo(-4, 4.5); mctx.closePath(); mctx.stroke(); mctx.fill();
@@ -211,6 +212,7 @@ function draw(dt) {
   // player
   if (!p.dead && !(G.shuttle && G.shuttle.state === 'leave')) drawPlayer(p);
   else if (p.dead && p.deadX != null) drawDeadSoldier(p);
+  if (G.players) drawMates(dt); // co-op teammates, with name tags (12-net.js)
 
   // arc thrower bolts: jagged, flickering lines
   if (G.arcs.length) {
@@ -403,8 +405,8 @@ function drawPlayer(p) {
     return;
   }
   const w = curWeapon(); bugCheck(); // (keeps the bug sprite cache baking in the background)
-  // laser sight from the muzzle to the aim point
-  { const t = aimPoint(700), mx = p.x + Math.cos(p.ang) * 30, my = p.y + Math.sin(p.ang) * 30;
+  // laser sight from the muzzle to the aim point (your own soldier only)
+  if (!p.mate) { const t = aimPoint(700), mx = p.x + Math.cos(p.ang) * 30, my = p.y + Math.sin(p.ang) * 30;
     const gr = ctx.createLinearGradient(mx, my, t.x, t.y);
     gr.addColorStop(0, 'rgba(255,60,40,.35)'); gr.addColorStop(0.7, 'rgba(255,60,40,.35)'); gr.addColorStop(1, 'rgba(255,60,40,0)');
     ctx.strokeStyle = gr; ctx.lineWidth = 1 / SCALE * 1.2; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(t.x, t.y); ctx.stroke();
@@ -414,7 +416,7 @@ function drawPlayer(p) {
   if (jh > 0) { ctx.fillStyle = 'rgba(0,0,0,' + (0.35 - jh * 0.15) + ')'; ctx.beginPath(); ctx.ellipse(p.x + 4, p.y + 6, 17 * (1 - jh * 0.3), 13 * (1 - jh * 0.3), 0, 0, TAU); ctx.fill(); }
   ctx.save(); ctx.translate(p.x, p.y - jh * 34); ctx.scale(1.2 * climb * (1 + jh * 0.3), 1.2 * climb * (1 + jh * 0.3)); // drawn bigger than the hitbox so you can find yourself
   ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(4, 6, 17, 13, 0, 0, TAU); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,210,60,.35)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(0, 2, 22, 17, 0, 0, TAU); ctx.stroke(); // ground ring
+  ctx.strokeStyle = p.mate ? 'rgba(' + p.mate + ',.6)' : 'rgba(255,210,60,.35)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(0, 2, 22, 17, 0, 0, TAU); ctx.stroke(); // ground ring (teammates: their colour)
   if (p.inv > 0 && Math.sin(G.t * 30) > 0) ctx.globalAlpha = 0.5;
   const ra = p.ragT > 0 ? p.ragAng : (p.diveT > 0 || p.proneT > 0) ? p.diveA : p.ang; ctx.rotate(ra); // ragdoll spin / dive direction
   const lx = LIGHT_X * Math.cos(ra) + LIGHT_Y * Math.sin(ra), ly = LIGHT_Y * Math.cos(ra) - LIGHT_X * Math.sin(ra); // light in the soldier's frame

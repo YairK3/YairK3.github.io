@@ -36,8 +36,11 @@ const SAVE = (() => {
 function saveGame() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch (e) { /* ignore */ } }
 
 /* ---------- input ---------- */
-const keys = Object.create(null);
-const mouse = { sx: 0, sy: 0, down: false, consumed: false, moved: false };
+/* keys and mouse are let: in online co-op the host swaps in each remote player's input while it simulates that player (12-net.js) */
+let keys = Object.create(null);
+let mouse = { sx: 0, sy: 0, down: false, consumed: false, moved: false };
+let AIM = null; // co-op host: the world point a remote player aims at (screenToWorld returns it while that player is simulated)
+const NET = { mode: null }; // online co-op: null (single player), 'host' or 'client' (12-net.js)
 const input = { onDown: null, onUp: null, onClear: null, onHide: null, active: false };
 function clearKeys() {
   for (const k in keys) keys[k] = false;

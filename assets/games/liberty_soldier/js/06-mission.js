@@ -79,7 +79,7 @@ function spawnGroup(cx, cy, n, minR, maxR, aggro) {
     const a = Math.random() * TAU, r = rand(minR, maxR);
     const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
     if (!freeSpot(x, y, 30)) continue;
-    if (d2(x, y, p.x, p.y) < 380 * 380) continue;
+    if (allPlayers().some(q => d2(x, y, q.x, q.y) < 380 * 380)) continue; // out of every soldier's face
     G.breaches.push({ x, y, t: 1.2 });
     decal(x, y, 34, 'rgba(50,35,20,.5)', 2);
     const t0 = alienType(), pack = t0 === 'hunter'; // hunters come in packs of 3-5
@@ -107,15 +107,15 @@ function checkObjectives() {
 function codeStr(c) { return c.split('').map(k => ARW[k]).join(''); }
 
 function updateMission(dt) {
-  const w = G.world, p = G.player;
-  const alive = !p.dead && p.dropT <= 0;
+  const w = G.world, P = allPlayers(), p = randomUpPlayer(); // co-op: breach waves pick a soldier at random
+  const alive = P.some(isUp);
   G.time += dt;
   if (G.tut) updateTutorial(dt);
   else if (!G.intro && G.result == null) { updateClock(dt); if (G.hz) updateHazard(dt); updateReinforce(dt); }
   // terminals
   for (const t of w.terminals) {
     if (t.done) continue;
-    const inside = alive && d2(p.x, p.y, t.x, t.y) < t.r * t.r;
+    const inside = P.some(q => isUp(q) && d2(q.x, q.y, t.x, t.y) < t.r * t.r);
     t.inside = inside;
     if (!inside) { if (G.termPanel && G.termPanel.t === t) G.termPanel = null; continue; }
     if (!t.unlocked) continue; // press E and type the code first
@@ -144,7 +144,7 @@ function updateMission(dt) {
   for (const n of w.nests) {
     if (n.dead) continue;
     n.flash = Math.max(0, n.flash - dt); n.pulse += dt * 2;
-    const dd = alive && !G.tut ? d2(p.x, p.y, n.x, n.y) : 1e9;
+    let dd = 1e9; if (!G.tut) for (const q of P) if (isUp(q)) dd = Math.min(dd, d2(q.x, q.y, n.x, n.y)); // the closest soldier
     if (dd > 900 * 900) continue;
     n.spawnT -= dt;
     if (n.spawnT <= 0) {
@@ -181,14 +181,22 @@ function updateMission(dt) {
     const lead = pt.members.find(m => m.hp > 0); if (!lead) continue;
     if (d2(lead.x, lead.y, pt.wx, pt.wy) < 80 * 80) for (let k = 0; k < 10; k++) { const a = Math.random() * TAU, d = rand(500, 900), nx = clamp(pt.wx + Math.cos(a) * d, 200, w.W - 200), ny = clamp(pt.wy + Math.sin(a) * d, 200, w.H - 200); if (freeSpot(nx, ny, 30)) { pt.wx = nx; pt.wy = ny; break; } }
   }
+  for (const q of P) asPlayer(q, () => playerPickups(dt)); // co-op: every soldier picks things up and can stray out of bounds
+  if (G.overT > 0) { G.overT -= dt; if (G.overT <= 0) endMission(); }
+  // messages expire
+  if (G.msgs) for (let i = G.msgs.length - 1; i >= 0; i--) { G.msgs[i].t -= dt; if (G.msgs[i].t <= 0) { G.msgs.splice(i, 1); G.msgDirty = true; } }
+}
+/* samples, the black box and the mission border for the current player */
+function playerPickups(dt) {
+  const w = G.world, p = G.player, alive = !p.dead && p.dropT <= 0;
   // samples: walk over them; they're lost on death unless you recover the drop
   if (alive) {
     for (const sm of w.samples) if (!sm.taken && d2(p.x, p.y, sm.x, sm.y) < 24 * 24) { sm.taken = true; if (sm.rare) G.carried.r++; else G.carried.c++; msg(sm.rare ? '+1 rare sample' : '+1 sample', sm.rare ? '#ff9a3a' : '#7dff8a'); AU.play('pickup'); }
     for (let i = G.sampleDrops.length - 1; i >= 0; i--) { const sd = G.sampleDrops[i]; if (d2(p.x, p.y, sd.x, sd.y) < 28 * 28) { G.carried.c += sd.c; G.carried.r += sd.r; G.sampleDrops.splice(i, 1); msg('Samples recovered', '#7dff8a'); AU.play('pickup'); } }
     const bb = w.blackbox; // optional: carry the black box to the landing pad
     if (bb && !bb.delivered) {
-      if (bb.carried) { bb.x = p.x; bb.y = p.y; if (d2(p.x, p.y, w.extract.x, w.extract.y) < 96 * 96) { bb.carried = false; bb.delivered = true; G.optDone = true; G.carried.c += 3; G.carried.r += 1; msg('Black box delivered (+3 samples, +1 rare)', '#7dff8a'); AU.play('sting'); } }
-      else if (p.diveT <= 0 && p.ragT <= 0 && d2(p.x, p.y, bb.x, bb.y) < 26 * 26 && !bb.cool && !carrying()) { bb.carried = true; msg('Black box picked up: carry it to the landing pad (E to drop)', '#ffd23c'); AU.play('pickup'); }
+      if (bb.carried) { if (carrierIs(bb)) { bb.x = p.x; bb.y = p.y; if (d2(p.x, p.y, w.extract.x, w.extract.y) < 96 * 96) { bb.carried = false; bb.delivered = true; G.optDone = true; G.carried.c += 3; G.carried.r += 1; msg('Black box delivered (+3 samples, +1 rare)', '#7dff8a'); AU.play('sting'); } } }
+      else if (p.diveT <= 0 && p.ragT <= 0 && d2(p.x, p.y, bb.x, bb.y) < 26 * 26 && !bb.cool && !carrying()) { bb.carried = true; bb.by = p.nid; msg('Black box picked up: carry it to the landing pad (E to drop)', '#ffd23c'); AU.play('pickup'); }
       if (bb.cool) bb.cool = Math.max(0, bb.cool - dt);
     }
   }
@@ -196,16 +204,13 @@ function updateMission(dt) {
   G.oob = alive && (p.x < 0 || p.y < 0 || p.x > w.W || p.y > w.H);
   if (G.oob) { G.oobT -= dt; if (G.oobT <= 0) { G.strikes.push({ x: p.x, y: p.y, r: 75, dmg: 1100, t: 0.05, warn: false }); G.beams.push({ x: p.x, y: p.y, t: 0, max: 0.35, w: 22 }); G.oobT = 10; } }
   else G.oobT = 10;
-  if (G.overT > 0) { G.overT -= dt; if (G.overT <= 0) endMission(); }
-  // messages expire
-  if (G.msgs) for (let i = G.msgs.length - 1; i >= 0; i--) { G.msgs[i].t -= dt; if (G.msgs[i].t <= 0) { G.msgs.splice(i, 1); G.msgDirty = true; } }
 }
 
 /* the reinforcement budget recharges one at a time while you're below the maximum (not after the destroyer leaves) */
 function reinforceTime() { return [150, 120, 90, 60][moduleLvl('bridge')]; }
 function updateReinforce(dt) {
   if (G.departed || G.lives >= G.maxLives) { G.reinfT = 0; return; }
-  if (G.player.dead) return; // paused while you wait for the pod
+  if (allPlayers().every(q => q.dead)) return; // paused while you wait for the pod
   G.reinfT += dt;
   if (G.reinfT >= reinforceTime()) { G.reinfT = 0; G.lives++; msg('Reinforcement budget +1', '#4fc3ff'); AU.play('ready'); }
 }
@@ -233,7 +238,7 @@ function updateClock(dt) {
 }
 /* planet hazards (G.hz.k): ion storms, meteor showers, tremors. Heat only changes stamina (updatePlayer). */
 function updateHazard(dt) {
-  const h = G.hz, p = G.player, alive = !p.dead && p.dropT <= 0;
+  const h = G.hz, p = randomUpPlayer(), alive = !p.dead && p.dropT <= 0;
   if (h.k === 'heat') return;
   h.t -= dt;
   if (h.k === 'ion') {
@@ -292,7 +297,7 @@ function updateHeron(dt) {
   if (s.state === 'wait') {
     s.h = 0; s.ramp = Math.min(1, s.ramp + dt / 0.6);
     const rx = e.x - 62 - 17, ry = e.y; // ramp centre
-    const on = !p.dead && Math.abs(p.x - rx) < 24 && Math.abs(p.y - ry) < 20;
+    const on = allPlayers().some(q => !q.dead && Math.abs(q.x - rx) < 24 && Math.abs(q.y - ry) < 20); // co-op: one soldier on board extracts the squad
     if (on) { s.board += dt; if (s.board >= 1) { s.state = 'leave'; s.t = 0; G.result = 'win'; G.overT = 3; msg('Extracted!', '#7dff8a'); AU.play('done'); } }
     else s.board = Math.max(0, s.board - dt);
   } else if (s.state === 'leave') { s.ramp = Math.max(0, s.ramp - dt * 2); s.h = s.t * s.t * 160; s.x = e.x + s.t * s.t * 220; }

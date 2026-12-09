@@ -1,5 +1,5 @@
 /* ===================== stratagems: loadout, arrow-code menu, beacons, strikes, pods, sentries, area effects ===================== */
-const CM = G.menu;
+let CM = G.menu; // let: swapped per player in co-op (12-net.js), always the same object as G.menu
 const MAX_LOADOUT = 5;
 const CALLIN_BY_ID = {};
 CALLINS.forEach(c => { CALLIN_BY_ID[c.id] = c; });
@@ -150,6 +150,11 @@ function throwBeacon() {
 
 const GAS_BOOMS = [];
 function updateCallins(dt) {
+  tickCooldowns(dt);
+  updateBeaconsAndStrikes(dt);
+}
+/* the current player's stratagem cooldowns and Falcon rearm (co-op: run once per soldier) */
+function tickCooldowns(dt) {
   for (const id in G.cd) if (G.cd[id] > 0) {
     G.cd[id] = Math.max(0, G.cd[id] - dt);
     if (G.cd[id] <= 0) { // off cooldown: refill a rearming jet strike, then ping and flash the icon if it's equipped
@@ -160,6 +165,8 @@ function updateCallins(dt) {
   }
   CM.err = Math.max(0, CM.err - dt);
   if (G.falcon.rearm > 0) { G.falcon.rearm -= dt; if (G.falcon.rearm <= 0) { falconReset(); msg('Falcon-1 rearmed', '#7dff8a'); } } CM.flashT = Math.max(0, (CM.flashT || 0) - dt);
+}
+function updateBeaconsAndStrikes(dt) {
 
   // beacons
   for (let i = G.beacons.length - 1; i >= 0; i--) {
@@ -334,15 +341,23 @@ function updatePods(dt) {
     }
     pod.life += dt;
     if (pod.used) { if (pod.life > 20) G.pods.splice(i, 1); continue; }
-    if (p.dead || p.dropT > 0) continue;
+    if (G.players) { for (const q of G.players) if (isUp(q) && G.pods[i] === pod && !pod.used) asPlayer(q, () => podTouch(pod, i)); continue; } // co-op: any soldier can pick it up
+    podTouch(pod, i);
+  }
+}
+function podTouch(pod, i) {
+  const p = G.player;
+  {
+    if (p.dead || p.dropT > 0) return;
     const near = d2(p.x, p.y, pod.x, pod.y) < 42 * 42;
     pod.near = near;
-    if (!near) continue;
+    if (!near) return;
     if (pod.kind === 'supply') {
       const k = p.pack, need = p.weapons.some(w => w && w.mags < w.def.maxMags) || p.nades < maxNades() || p.stims < maxStims() || (hasModule('logistics', 2) && p.hp < 100) ||
         (k && ((k.maxAmmo && k.ammo < k.maxAmmo) || (k.def.charges && k.charges < k.def.charges + (hasModule('engineering', 2) ? 1 : 0))));
-      if (!need) { if (!pod.fullMsg) { pod.fullMsg = true; msg('Resupply: already full. It waits here', '#9fd8a8'); } continue; } // don't waste the box when you're full
-      pod.used = true; pod.life = 0;
+      if (!need) { if (!pod.fullMsg) { pod.fullMsg = true; msg('Resupply: already full. It waits here', '#9fd8a8'); } return; } // don't waste the box when you're full
+      if (G.players) { pod.got = pod.got || []; if (pod.got.includes(p.nid)) return; pod.got.push(p.nid); if (pod.got.length >= G.players.length) { pod.used = true; pod.life = 0; } } // co-op: one refill per soldier
+      else { pod.used = true; pod.life = 0; }
       p.weapons[0].mags = p.weapons[0].def.maxMags;
       if (p.weapons[1]) p.weapons[1].mags = Math.max(p.weapons[1].mags, p.weapons[1].def.maxMags); // keeps an Engineering Bay extra
       p.nades = maxNades(); p.stims = maxStims(); if (hasModule('logistics', 2) && !p.dead) p.hp = 100;
@@ -507,8 +522,9 @@ function updateTurrets(dt) {
 
 /* fires, lasers, mines, shield domes */
 function updateAreaEffects(dt) {
-  const p = G.player, A = G.aliens;
+  const p = G.player, A = G.aliens, P = allPlayers();
   const pAlive = !p.dead && p.dropT <= 0;
+  const burnPlayers = (x, y, r, dps, src) => { for (const q of P) if (isUp(q) && d2(x, y, q.x, q.y) < (r + q.r) ** 2) asPlayer(q, () => { G.hitBy = src; hurtPlayer(dps * dt, true); G.hitBy = null; }); };
   for (let i = G.fires.length - 1; i >= 0; i--) {
     const f = G.fires[i];
     f.life -= dt;
@@ -518,7 +534,7 @@ function updateAreaEffects(dt) {
     if (Math.random() < dt * (SAVE.gfx === 'low' ? 1.5 : 3) && d2(f.x, f.y, G.cam.x, G.cam.y) < 1100 * 1100) { const q = part(f.x + rand(-f.r, f.r) * 0.5, f.y + rand(-f.r, f.r) * 0.5, G.wind.x * 2 + rand(-6, 6), -rand(20, 40), rand(3, 5), f.r * 0.3, 'rgba(38,32,28,.3)', 0.985, f.r * 0.35); q.kind = 3; } // smoke column
     queryAliens(f.x, f.y, f.r + ALIEN_REACH);
     for (let n = 0; n < nearN; n++) { const a = A[NEAR[n]]; if (d2(f.x, f.y, a.x, a.y) < (f.r + a.r) ** 2) damageAlien(a, 70 * dt, 0, 0, true); }
-    if (pAlive && d2(f.x, f.y, p.x, p.y) < (f.r + p.r) ** 2) { G.hitBy = 'your own fire'; hurtPlayer(22 * dt, true); G.hitBy = null; }
+    burnPlayers(f.x, f.y, f.r, 22, 'your own fire');
   }
   for (let i = G.gas.length - 1; i >= 0; i--) {
     const g = G.gas[i]; g.life -= dt;
@@ -528,7 +544,7 @@ function updateAreaEffects(dt) {
     if (Math.random() < dt * 14) { const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * g.r; const q = part(g.x + Math.cos(a) * r, g.y + Math.sin(a) * r, rand(-15, 15), rand(-15, 15), rand(1.2, 2), rand(18, 30), 'rgba(150,230,90,.22)', 0.97, 30); q.kind = 3; }
     queryAliens(g.x, g.y, g.r + ALIEN_REACH);
     for (let n = 0; n < nearN; n++) { const a = A[NEAR[n]]; if (d2(g.x, g.y, a.x, a.y) < (g.r + a.r) ** 2) { damageAlien(a, 32 * dt, 0, 0, true); a.slow = 0.3; } }
-    if (pAlive && d2(g.x, g.y, p.x, p.y) < (g.r + p.r) ** 2) { G.hitBy = 'your own gas'; hurtPlayer(7 * dt, true); G.hitBy = null; }
+    burnPlayers(g.x, g.y, g.r, 7, 'your own gas');
   }
   while (GAS_BOOMS.length) { // ignite after the loop so explode() doesn't fight the shared NEAR list
     const g = GAS_BOOMS.pop(), k = G.gas.indexOf(g); if (k >= 0) G.gas.splice(k, 1);
@@ -553,7 +569,7 @@ function updateAreaEffects(dt) {
     queryAliens(L.x, L.y, 32 + ALIEN_REACH);
     for (let n = 0; n < nearN; n++) { const a = A[NEAR[n]]; if (d2(L.x, L.y, a.x, a.y) < (32 + a.r) ** 2) damageAlien(a, 520 * dt, 0, 0, true); }
     for (const nst of G.world.nests) if (!nst.dead) for (const h of nst.holes) if (!h.dead && d2(L.x, L.y, h.x, h.y) < (32 + h.r) ** 2) damageHole(nst, h, 260 * dt, true);
-    if (pAlive && d2(L.x, L.y, p.x, p.y) < (30 + p.r) ** 2) { G.hitBy = 'your orbital laser'; hurtPlayer(40 * dt, true); G.hitBy = null; }
+    burnPlayers(L.x, L.y, 30, 40, 'your orbital laser');
     if (Math.random() < 0.7) { const a = Math.random() * TAU; part(L.x, L.y, Math.cos(a) * 140, Math.sin(a) * 140, 0.3, 3, Math.random() < 0.5 ? '#fff' : '#ff6a4a', 0.88); }
     if (Math.random() < dt * 8) decal(L.x + rand(-10, 10), L.y + rand(-10, 10), 22, 'rgba(20,10,5,.35)', 2);
     G.shake = Math.max(G.shake, 1.5);

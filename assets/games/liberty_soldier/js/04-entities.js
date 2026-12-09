@@ -9,6 +9,22 @@ const G = {
   cd: {}, menu: { open: false, input: '', ready: null, err: 0 }, maxAliens: 80, diff: DIFFS[1], tut: null, bonus: {}, wind: { x: 10, y: -4 }, windA: 0, lobs: [], puddles: [], patrols: [], breachEv: [], kick: { x: 0, y: 0 }, bloom: 0, falcon: { uses: {}, rearm: 0, re: {} }, carried: { c: 0, r: 0 }, sampleDrops: [], optDone: false, intro: null, zoom: 1, shots: 0, hits: 0, stratUsed: 0, hitMark: { t: 0, kill: false },
 };
 
+/* ---------- players (online co-op) ----------
+   Single player: G.players is null and everything works on G.player. In co-op (12-net.js) G.players holds every soldier;
+   the host simulates them all and asPlayer(p, fn) swaps p's input, stratagem menu and screen effects in while fn runs. */
+function allPlayers() { return G.players || [G.player]; }
+function isUp(p) { return !p.dead && p.dropT <= 0; }
+function asPlayer(p, fn) { if (!G.players || p === G.player || !p.ctx) return fn(); netEnter(p); try { return fn(); } finally { netLeave(); } }
+function nearestPlayer(x, y) { // the closest soldier on the ground (G.player when nobody is)
+  if (!G.players) return G.player;
+  let best = null, bd = Infinity;
+  for (const q of G.players) { if (!isUp(q)) continue; const dd = d2(x, y, q.x, q.y); if (dd < bd) { bd = dd; best = q; } }
+  return best || G.player;
+}
+function randomUpPlayer() { if (!G.players) return G.player; const up = G.players.filter(isUp); return up.length ? up[(Math.random() * up.length) | 0] : G.player; }
+function carrierIs(o) { return !G.players || o.by == null || o.by === G.player.nid; } // co-op: carried objectives remember who holds them
+function playerById(id) { return (G.players && G.players.find(q => q.nid === id)) || G.player; }
+
 /* ---------- pools (no per-frame allocation) ---------- */
 const BULLETS = [];
 for (let i = 0; i < 500; i++) BULLETS.push({ on: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, max: 1, dmg: 0, from: 0, blast: null, color: '#fff', flame: false, pierce: false, hits: null });
@@ -72,7 +88,7 @@ function msg(text, color) {
 }
 
 /* ---------- player ---------- */
-function primaryId() { const id = SAVE.primary; return PRIMARIES.includes(id) && isUnlocked(id) ? id : 'rifle'; }
+function primaryId() { const id = SAVE.primary; return PRIMARIES.includes(id) && (isUnlocked(id) || NET.owner > 0) ? id : 'rifle'; } // co-op: a remote player's unlocks live on their own computer
 function hasBooster(id) { return SAVE.booster === id; }
 function moduleLvl(id) { return (SAVE.ship && SAVE.ship[id]) | 0; }
 function hasModule(id, tier) { return moduleLvl(id) >= (tier || 1); }
@@ -115,7 +131,7 @@ function newPlayer(x, y) {
   };
 }
 function curWeapon() { const p = G.player; return p.weapons[p.cur] || p.weapons[0]; }
-function screenToWorld(sx, sy) { return { x: (sx - VW / 2) / SCALE + G.cam.x, y: (sy - VH / 2) / SCALE + G.cam.y }; }
+function screenToWorld(sx, sy) { if (AIM) return { x: AIM.x, y: AIM.y }; return { x: (sx - VW / 2) / SCALE + G.cam.x, y: (sy - VH / 2) / SCALE + G.cam.y }; }
 
 function startReload() {
   const p = G.player, w = curWeapon();
@@ -194,7 +210,7 @@ function aimPoint(maxD) {
   return { x: clamp(tx, 20, G.world.W - 20), y: clamp(ty, 20, G.world.H - 20) };
 }
 
-const HITDIR = [];
+let HITDIR = []; // let: swapped per player in co-op
 for (let i = 0; i < 4; i++) HITDIR.push({ ang: 0, t: 0 });
 let hitIdx = 0;
 function hurtPlayer(dmg, quiet, sx, sy) {
@@ -234,13 +250,15 @@ function killPlayer() {
   }
   if (G.carried.c + G.carried.r > 0) { G.sampleDrops.push({ x: p.x, y: p.y, c: G.carried.c, r: G.carried.r }); G.carried.c = G.carried.r = 0; msg('Samples dropped. Recover them!', '#7dff8a'); }
   dropCarried(p); // black box or power cell
-  if (G.departed) { p.respawnT = 999; msg('No destroyer, no reinforcements.', '#ff6b5a'); G.overT = 2.5; G.result = 'lose'; G.failWhy = 'Killed after the destroyer left orbit'; }
+  const mates = G.players && G.players.some(q => !q.dead); // co-op: the mission only fails when the whole squad is down
+  if (G.departed) { p.respawnT = 999; msg('No destroyer, no reinforcements.', '#ff6b5a'); if (!mates) { G.overT = 2.5; G.result = 'lose'; G.failWhy = 'Killed after the destroyer left orbit'; } }
   else if (G.lives > 0) { G.lives--; p.respawnT = hasModule('hellpod', 3) ? 2 : 4; msg('Reinforcing… (' + G.lives + ' left)', '#ff6b5a'); }
-  else { p.respawnT = 999; msg('No reinforcements left.', '#ff6b5a'); G.overT = 2.5; G.result = 'lose'; G.failWhy = 'Out of reinforcements'; }
+  else { p.respawnT = 999; msg(mates ? 'No reinforcements left: wait for the budget to recharge' : 'No reinforcements left.', '#ff6b5a'); if (!mates) { G.overT = 2.5; G.result = 'lose'; G.failWhy = 'Out of reinforcements'; } }
 }
 function respawn() {
   const p = G.player;
   let x = p.x, y = p.y;
+  if (G.players) { const m = G.players.find(q => q !== p && isUp(q)); if (m) { x = m.x; y = m.y; } } // co-op: drop in next to a teammate
   for (let i = 0; i < 40; i++) {
     const a = Math.random() * TAU, r = 80 + Math.random() * 120;
     const nx = x + Math.cos(a) * r, ny = y + Math.sin(a) * r;
@@ -275,6 +293,7 @@ function updatePlayer(dt) {
   const p = G.player;
   if (p.dead) {
     p.respawnT -= dt;
+    if (G.players && p.respawnT > 900 && G.lives > 0 && !G.departed && G.result == null) { G.lives--; p.respawnT = 3; msg('Reinforcing… (' + G.lives + ' left)', '#ff6b5a'); } // co-op: the budget recharged while you waited
     if (p.respawnT <= 0 && G.result == null) respawn();
     return;
   }
@@ -346,8 +365,8 @@ function updatePlayer(dt) {
   const wcur = curWeapon(), held = carrying();
   const sp = 165 * (p.sprint ? 1.55 : 1) * (p.reloadT > 0 ? 0.85 : 1) * (wcur.def.heavy ? 0.85 : 1) * (held ? 0.65 : 1) * (G.hz && G.hz.quake > 0 ? 0.55 : 1);
   const k = 1 - Math.exp(-dt * 14);
-  p.vx = lerp(p.vx, mx * sp, k); p.vy = lerp(p.vy, my * sp, k);
-  p.x += p.vx * dt; p.y += p.vy * dt;
+  if (p.netUse) { const np = p.netPos; p.vx = np.vx; p.vy = np.vy; p.x = np.x; p.y = np.y; } // co-op: a remote player moves on their own screen and sends the result
+  else { p.vx = lerp(p.vx, mx * sp, k); p.vy = lerp(p.vy, my * sp, k); p.x += p.vx * dt; p.y += p.vy * dt; }
   pushOut(p, p.r, 380);
   footprint(p);
   p.walk += Math.hypot(p.vx, p.vy) * dt * 0.06;
@@ -456,7 +475,7 @@ function landImpact(x, y, friendly, propKind) {
   for (let n = 0; n < nearN; n++) { const a = G.aliens[NEAR[n]]; if (a.hp > 0 && d2(x, y, a.x, a.y) < (cr + a.r) ** 2) POD_HITS.push(a); }
   for (const a of POD_HITS) { const d = Math.hypot(a.x - x, a.y - y) || 1; damageAlien(a, friendly ? 200 : a.hp + 1, (a.x - x) / d * 600, (a.y - y) / d * 600); } // pods crush bugs
   const p = G.player;
-  if (friendly && !p.dead && d2(x, y, p.x, p.y) < 30 * 30) hurtPlayer(80, false, x, y);
+  if (friendly) for (const q of allPlayers()) if (!q.dead && d2(x, y, q.x, q.y) < 30 * 30) asPlayer(q, () => hurtPlayer(80, false, x, y));
   { const pd = Math.hypot(p.x - x, p.y - y); G.shake = Math.max(G.shake, 14 * clamp(1.2 - pd / 700, 0.2, 1)); }
   for (let i = 0; i < 12; i++) { const a = Math.random() * TAU, sp = rand(80, 180); const q = part(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rand(1, 1.5), rand(1.8, 3), '#5a4632', 0.985); q.kind = 1; q.h = 2; q.vh = rand(120, 260); }
   for (let i = 0; i < 14; i++) { const a = i / 14 * TAU, sp = rand(140, 200); const q = part(x + Math.cos(a) * 10, y + Math.sin(a) * 10, Math.cos(a) * sp, Math.sin(a) * sp, rand(1.4, 2.2), 10, 'rgba(150,130,110,.42)', 0.93, 26); q.kind = 3; }
@@ -535,8 +554,8 @@ function lineOfSight(x0, y0, x1, y1) {
 }
 /* how far bugs can see you: crouched behind cover helps, sprinting gives you away. Shots make noise. */
 const SIGHT = { still: 170, walk: 280, sprint: 380 };
-function sightRange() {
-  const p = G.player;
+function sightRange(p) {
+  p = p || G.player;
   if (p.proneT > 0 || p.diveT > 0) return SIGHT.still * (hasModule('scramblers', 2) ? 0.85 : 1);
   const sp = Math.hypot(p.vx, p.vy);
   return (p.sprint ? SIGHT.sprint : sp > 30 ? SIGHT.walk : SIGHT.still) * (hasModule('scramblers', 2) ? 0.85 : 1);
@@ -588,7 +607,7 @@ function updateBreaches(dt) {
 /* brutes and chargers turn slowly (rad/s), so you can get round to their unarmoured back */
 const HEAVY_TURN = 1.1;
 function heavyTurn(a, dx, dy, dt, rate) { const d = angDiff(a.ang, Math.atan2(dy, dx)); a.ang += clamp(d, -rate * dt, rate * dt); }
-function bugHit(dmg, a) { const p = G.player; if (p.diveT > 0.2 || p.jumpT > 0) return; for (const sh of G.shields) if (d2(p.x, p.y, sh.x, sh.y) < sh.r * sh.r && d2(a.x, a.y, sh.x, sh.y) >= sh.r * sh.r) return; hurtPlayer(dmg, false, a.x, a.y); }
+function bugHit(dmg, a, p) { p = p || G.player; if (p.diveT > 0.2 || p.jumpT > 0) return; for (const sh of G.shields) if (d2(p.x, p.y, sh.x, sh.y) < sh.r * sh.r && d2(a.x, a.y, sh.x, sh.y) >= sh.r * sh.r) return; asPlayer(p, () => hurtPlayer(dmg, false, a.x, a.y)); }
 /* bile spewer artillery: an arcing glob with a ground marker, splash damage and a lingering puddle */
 function lobBile(x, y, tx, ty) { G.lobs.push({ sx: x, sy: y, tx, ty, t: 0, flight: 1.1 }); AU.play('acid', 0, x, y); }
 /* armour: pen below armour bounces off with sparks, equal pen does half damage, higher pen full. pen undefined = ignores armour (fire, lasers, crushing). */
@@ -633,10 +652,11 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
   return kind;
 }
 function updateAliens(dt) {
-  const p = G.player, A = G.aliens;
-  const pAlive = !p.dead && p.dropT <= 0;
+  const A = G.aliens, multi = G.players && G.players.length > 1;
+  let p = G.player, pAlive = !p.dead && p.dropT <= 0;
   let nearN2 = 0, aggroN = 0;
-  const sight = sightRange(), noise = G.noise || 0; G.noise = 0;
+  let sight = sightRange(p); const noise = G.noise || 0; G.noise = 0;
+  if (multi) for (const q of G.players) q.sight = sightRange(q);
   for (let i = 0; i < A.length; i++) {
     const a = A[i];
     if (a.hp <= 0) continue;
@@ -652,6 +672,7 @@ function updateAliens(dt) {
       if (Math.random() < dt * 6) part(a.x + rand(-a.r, a.r), a.y + rand(-a.r, a.r), 0, -20, 0.3, 2, '#9fe8ff', 0.9);
       continue;
     }
+    if (multi) { p = nearestPlayer(a.x, a.y); pAlive = isUp(p); sight = p.sight; } // co-op: each bug goes after the closest soldier
     a.atkT -= dt; a.leg += dt; a.gait = (a.gait || 0) + dt * (0.4 + Math.hypot(a.vx, a.vy) / (a.r * 0.9));
     let tx = p.x, ty = p.y;
     const dx = tx - a.x, dy = ty - a.y, dist = Math.hypot(dx, dy) || 1;
@@ -688,7 +709,7 @@ function updateAliens(dt) {
       // slight weave so swarms don't move in single file
       const s = Math.sin(a.leg * 3) * 0.35 * a.side;
       wantX += -dy / dist * s; wantY += dx / dist * s;
-      if (dist < a.r + p.r + 6 && a.atkT <= 0) { a.atkT = a.d.atk; bugHit(a.d.dmg, a); }
+      if (dist < a.r + p.r + 6 && a.atkT <= 0) { a.atkT = a.d.atk; bugHit(a.d.dmg, a, p); }
     } else if (a.type === 'spitter') {
       const keep = a.d.keep;
       if (dist > keep + 40) { wantX = dx / dist; wantY = dy / dist; }
@@ -701,18 +722,18 @@ function updateAliens(dt) {
         fireBullet(a.x + Math.cos(ang) * a.r, a.y + Math.sin(ang) * a.r, ang, 380, a.d.dmg, 1, 1.6, null, '#c8ff3a');
         AU.play('acid', 0, a.x, a.y);
       }
-      if (dist < a.r + p.r + 4 && a.atkT <= 0) { a.atkT = a.d.atk; bugHit(a.d.dmg * 0.6, a); }
+      if (dist < a.r + p.r + 4 && a.atkT <= 0) { a.atkT = a.d.atk; bugHit(a.d.dmg * 0.6, a, p); }
     } else if (a.type === 'hunter') { // fast, leaps at you
       a.stT -= dt;
       if (a.state === 0) {
         wantX = dx / dist; wantY = dy / dist;
         const s2 = Math.sin(a.leg * 4) * 0.4 * a.side; wantX += -dy / dist * s2; wantY += dx / dist * s2;
         if (dist < 190 && a.stT <= 0 && pAlive) { a.state = 1; a.stT = 0.4; a.chx = dx / dist; a.chy = dy / dist; }
-        if (dist < a.r + p.r + 5 && a.atkT <= 0) { a.atkT = a.d.atk; bugHit(a.d.dmg * 0.7, a); }
+        if (dist < a.r + p.r + 5 && a.atkT <= 0) { a.atkT = a.d.atk; bugHit(a.d.dmg * 0.7, a, p); }
       } else if (a.state === 1) { spd = 0; a.chx = dx / dist; a.chy = dy / dist; if (a.stT <= 0) { a.state = 2; a.stT = 0.35; a.hitDone = false; } } // crouch
       else {
         wantX = a.chx; wantY = a.chy; spd = 540;
-        if (!a.hitDone && dist < a.r + p.r + 8) { a.hitDone = true; bugHit(a.d.dmg, a); }
+        if (!a.hitDone && dist < a.r + p.r + 8) { a.hitDone = true; bugHit(a.d.dmg, a, p); }
         if (a.stT <= 0) { a.state = 0; a.stT = 1.6; }
       }
     } else if (a.type === 'spewer') { // slow artillery
@@ -726,7 +747,7 @@ function updateAliens(dt) {
       if (a.state === 0) {
         wantX = dx / dist; wantY = dy / dist;
         if (a.stT <= 0 && dist < 520 && pAlive) { a.state = 1; a.stT = 1.0; a.beamA = Math.atan2(dy, dx); AU.play('roar', 0, a.x, a.y); }
-        if (dist < a.r + p.r + 6 && a.atkT <= 0) { a.atkT = a.d.atk; bugHit(a.d.dmg, a); p.vx += dx / dist * 500; p.vy += dy / dist * 500; }
+        if (dist < a.r + p.r + 6 && a.atkT <= 0) { a.atkT = a.d.atk; bugHit(a.d.dmg, a, p); p.vx += dx / dist * 500; p.vy += dy / dist * 500; }
       } else {
         spd = 0;
         a.beamA += clamp(angDiff(a.beamA, Math.atan2(dy, dx)), -dt * (a.state === 1 ? 1.5 : 0.6), dt * (a.state === 1 ? 1.5 : 0.6));
@@ -737,8 +758,10 @@ function updateAliens(dt) {
           let bl = 380; // the beam stops at a shield dome
           for (const sh of G.shields) { const fx = sh.x - mx0, fy = sh.y - my0, tc = fx * ca + fy * sa, dq = fx * fx + fy * fy - tc * tc; if (tc > 0 && dq < sh.r * sh.r && d2(mx0, my0, sh.x, sh.y) > sh.r * sh.r) bl = Math.min(bl, Math.max(0, tc - Math.sqrt(sh.r * sh.r - dq))); }
           a.beamL = bl;
-          const t2 = clamp((p.x - mx0) * ca + (p.y - my0) * sa, 0, bl), qx = mx0 + ca * t2, qy = my0 + sa * t2;
-          if (pAlive && d2(p.x, p.y, qx, qy) < (28 + p.r) ** 2) hurtPlayer(45 * dt, true, a.x, a.y);
+          for (const q of allPlayers()) { // the beam burns every soldier in it
+            const t2 = clamp((q.x - mx0) * ca + (q.y - my0) * sa, 0, bl), qx = mx0 + ca * t2, qy = my0 + sa * t2;
+            if (isUp(q) && d2(q.x, q.y, qx, qy) < (28 + q.r) ** 2) asPlayer(q, () => hurtPlayer(45 * dt, true, a.x, a.y));
+          }
           if (Math.random() < 0.8) { const tt = Math.random() * bl; part(mx0 + ca * tt, my0 + sa * tt, rand(-40, 40), rand(-40, 40), 0.4, rand(3, 6), '#ffb21e', 0.9); }
           if (a.stT <= 0) { a.state = 0; a.stT = 6; }
         }
@@ -749,13 +772,13 @@ function updateAliens(dt) {
         heavyTurn(a, dx, dy, dt, HEAVY_TURN); wantX = Math.cos(a.ang); wantY = Math.sin(a.ang);
         const facing = Math.abs(angDiff(a.ang, Math.atan2(dy, dx))) < 0.5;
         if (dist < 420 && a.stT <= 0 && pAlive && facing) { a.state = 1; a.stT = 0.7; AU.play('roar', 0, a.x, a.y); }
-        if (dist < a.r + p.r + 6 && a.atkT <= 0 && Math.abs(angDiff(a.ang, Math.atan2(dy, dx))) < 1.1) { a.atkT = a.d.atk; bugHit(a.d.dmg * 0.6, a); }
+        if (dist < a.r + p.r + 6 && a.atkT <= 0 && Math.abs(angDiff(a.ang, Math.atan2(dy, dx))) < 1.1) { a.atkT = a.d.atk; bugHit(a.d.dmg * 0.6, a, p); }
       } else if (a.state === 1) { // wind-up: aim tracks slowly
         spd = 0; heavyTurn(a, dx, dy, dt, HEAVY_TURN * 0.6); a.chx = Math.cos(a.ang); a.chy = Math.sin(a.ang);
         if (a.stT <= 0) { a.state = 2; a.stT = 1.4; a.hitDone = false; }
       } else {
         wantX = a.chx; wantY = a.chy; spd = 380;
-        if (!a.hitDone && dist < a.r + p.r + 8) { a.hitDone = true; bugHit(a.d.dmg, a); p.vx += a.chx * 600; p.vy += a.chy * 600; }
+        if (!a.hitDone && dist < a.r + p.r + 8) { a.hitDone = true; bugHit(a.d.dmg, a, p); p.vx += a.chx * 600; p.vy += a.chy * 600; }
         if (Math.random() < 0.6) part(a.x, a.y, rand(-30, 30), rand(-30, 30), 0.5, 8, 'rgba(140,120,100,.4)', 0.9, 12);
         if (a.stT <= 0) { a.state = 0; a.stT = 2.5; a.stun = 1.6; } // winded after a charge: a window to flank
       }
@@ -765,14 +788,14 @@ function updateAliens(dt) {
         heavyTurn(a, dx, dy, dt, HEAVY_TURN * 1.3); wantX = Math.cos(a.ang); wantY = Math.sin(a.ang);
         const facing = Math.abs(angDiff(a.ang, Math.atan2(dy, dx))) < 0.5;
         if (dist < 280 && a.stT <= 0 && pAlive && facing) { a.state = 1; a.stT = 0.6; AU.play('roar', 0, a.x, a.y); }
-        if (dist < a.r + p.r + 6 && a.atkT <= 0 && Math.abs(angDiff(a.ang, Math.atan2(dy, dx))) < 1.1) { a.atkT = a.d.atk; bugHit(a.d.dmg, a); }
+        if (dist < a.r + p.r + 6 && a.atkT <= 0 && Math.abs(angDiff(a.ang, Math.atan2(dy, dx))) < 1.1) { a.atkT = a.d.atk; bugHit(a.d.dmg, a, p); }
       } else if (a.state === 1) { // wind-up: aim tracks slowly
         heavyTurn(a, dx, dy, dt, HEAVY_TURN * 0.8); a.chx = Math.cos(a.ang); a.chy = Math.sin(a.ang);
         spd = 0;
         if (a.stT <= 0) { a.state = 2; a.stT = 0.9; a.hitDone = false; }
       } else {
         wantX = a.chx; wantY = a.chy; spd = 340;
-        if (!a.hitDone && dist < a.r + p.r + 8) { a.hitDone = true; bugHit(a.d.dmg * 1.2, a); p.vx += a.chx * 500; p.vy += a.chy * 500; }
+        if (!a.hitDone && dist < a.r + p.r + 8) { a.hitDone = true; bugHit(a.d.dmg * 1.2, a, p); p.vx += a.chx * 500; p.vy += a.chy * 500; }
         if (Math.random() < 0.5) part(a.x, a.y, rand(-30, 30), rand(-30, 30), 0.5, 7, 'rgba(140,120,100,.4)', 0.9, 10);
         if (a.stT <= 0) { a.state = 0; a.stT = 2.2; a.stun = 1.1; } // winded after a charge
       }
@@ -833,7 +856,7 @@ function bulletAlienAt(b, x, y) {
   return null;
 }
 function updateBullets(dt) {
-  const p = G.player, w = G.world, A = G.aliens;
+  const w = G.world, A = G.aliens;
   for (let i = 0; i < BULLETS.length; i++) {
     const b = BULLETS[i];
     if (!b.on) continue;
@@ -857,10 +880,9 @@ function updateBullets(dt) {
         if (b.flame) for (const nst of w.nests) if (!nst.dead) for (const h of nst.holes) if (!h.dead && d2(b.x, b.y, h.x, h.y) < h.r * h.r) damageHole(nst, h, b.dmg * 0.1, true); // bug holes only fear explosives
       } else if (shieldBlocks(b.x, b.y)) {
         dead = true; burst(b.x, b.y, 6, '#9fe8ff', 80, 0.3, 2.5); break;
-      } else if (!p.dead && p.dropT <= 0 && d2(b.x, b.y, p.x, p.y) < (p.r + 5) * (p.r + 5)) {
-        hurtPlayer(b.dmg, false, b.x - b.vx, b.y - b.vy); dead = true;
-        decal(b.x, b.y, 10, 'rgba(240,170,40,.35)', 1);
-        break;
+      } else {
+        let hp = null; for (const q of allPlayers()) if (isUp(q) && d2(b.x, b.y, q.x, q.y) < (q.r + 5) * (q.r + 5)) { hp = q; break; }
+        if (hp) { asPlayer(hp, () => hurtPlayer(b.dmg, false, b.x - b.vx, b.y - b.vy)); dead = true; decal(b.x, b.y, 10, 'rgba(240,170,40,.35)', 1); break; }
       }
     }
     b.life -= dt;
@@ -941,8 +963,7 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
   if (G.world.clutch) damageEggs(x, y, r, dmg);
   const tw = G.world.tower;
   if (tw && !tw.dead) { const d = Math.sqrt(d2(x, y, tw.x, tw.y)); if (d < r + tw.r) damageTower(dmg * (1 - 0.5 * d / (r + tw.r))); }
-  const p = G.player;
-  if (friendly !== false && !p.dead) {
+  if (friendly !== false) for (const p of allPlayers()) if (!p.dead) asPlayer(p, () => {
     const d = Math.sqrt(d2(x, y, p.x, p.y));
     if (d < r + p.r) {
       const dealt = dmg * (1 - 0.5 * d / (r + p.r)) * 0.45 * (p.diveT > 0 || p.proneT > 0 ? 0.5 : 1) * (ffMul == null ? 1 : ffMul); // diving halves blast damage
@@ -953,11 +974,16 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
         p.rvx = (p.x - x) / (d || 1) * 520; p.rvy = (p.y - y) / (d || 1) * 520; p.spin = (Math.random() < 0.5 ? -1 : 1) * rand(10.5, 21);
       }
     }
-  }
+  });
 }
 
 /* ---------- small effects ---------- */
 function updateEffects(dt) {
+  updateParticles(dt);
+  updateNades(dt);
+}
+/* particles, embers, wind and blast rings: visual only, so a co-op client runs this too */
+function updateParticles(dt) {
   for (let i = 0; i < PARTS.length; i++) {
     const p = PARTS[i];
     if (p.life <= 0) continue;
@@ -975,6 +1001,8 @@ function updateEffects(dt) {
   if (G.fires.length && fxOn()) for (const f of G.fires) if (Math.random() < dt * 5 && d2(f.x, f.y, G.cam.x, G.cam.y) < 900 * 900) { const q = part(f.x + rand(-f.r, f.r) * 0.6, f.y + rand(-f.r, f.r) * 0.6, rand(-20, 20), -rand(30, 70), rand(1, 2.2), rand(0.8, 1.4), Math.random() < 0.5 ? '#ffb050' : '#ff7a2a', 0.96); q.kind = 7; } // embers off fires (visual)
   G.windA += dt * 0.05; G.wind.x = Math.cos(G.windA) * 16; G.wind.y = Math.sin(G.windA) * 7 - 5;
   for (let i = G.booms.length - 1; i >= 0; i--) { const b = G.booms[i]; b.t += dt; if (b.t >= b.max) G.booms.splice(i, 1); }
+}
+function updateNades(dt) {
   // grenades
   for (let i = G.nades.length - 1; i >= 0; i--) {
     const n = G.nades[i];
@@ -988,19 +1016,18 @@ function updateEffects(dt) {
     if (n.fuse <= 0) { explode(n.x, n.y, hasModule('armory', 3) ? 143 : 110, 260, true); if (n.hole) killHole(n.hole.n, n.hole.h); G.nades.splice(i, 1); }
   }
   // bile globs and puddles
-  const pl = G.player;
   for (let i = G.lobs.length - 1; i >= 0; i--) {
     const l = G.lobs[i]; l.t += dt;
     if (l.t < l.flight) continue;
     if (shieldBlocks(l.tx, l.ty)) { burst(l.tx, l.ty, 12, '#9fe8ff', 120, 0.4, 3); AU.play('shieldhit', 0, l.tx, l.ty); G.lobs.splice(i, 1); continue; } // splashes on the dome
-    if (!pl.dead && d2(pl.x, pl.y, l.tx, l.ty) < (60 + pl.r) ** 2) hurtPlayer(28, false, l.tx, l.ty);
+    for (const pl of allPlayers()) if (!pl.dead && d2(pl.x, pl.y, l.tx, l.ty) < (60 + pl.r) ** 2) asPlayer(pl, () => hurtPlayer(28, false, l.tx, l.ty));
     G.puddles.push({ x: l.tx, y: l.ty, r: 52, life: 4, max: 4 });
     burst(l.tx, l.ty, 14, '#ffb21e', 140, 0.5, 3); decal(l.tx, l.ty, 40, 'rgba(230,150,20,.4)', 1); AU.play('acid', 0, l.tx, l.ty);
     G.lobs.splice(i, 1);
   }
   for (let i = G.puddles.length - 1; i >= 0; i--) {
     const pu = G.puddles[i]; pu.life -= dt;
-    if (!pl.dead && pl.dropT <= 0 && d2(pl.x, pl.y, pu.x, pu.y) < pu.r * pu.r) hurtPlayer(14 * dt, true);
+    for (const pl of allPlayers()) if (isUp(pl) && d2(pl.x, pl.y, pu.x, pu.y) < pu.r * pu.r) asPlayer(pl, () => hurtPlayer(14 * dt, true));
     if (pu.life <= 0) G.puddles.splice(i, 1);
   }
   // breaches (dirt bursts where aliens dig out)

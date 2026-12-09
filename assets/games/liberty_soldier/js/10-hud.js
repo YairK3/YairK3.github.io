@@ -396,7 +396,7 @@ const MTIP = (() => {
   addEventListener('scroll', hide, true); addEventListener('mousedown', hide, true);
   return { hide };
 })();
-const BRIEF_TABS = [['mission', 'Mission'], ['loadout', 'Loadout'], ['ship', 'Ship'], ['controls', 'Controls']];
+const BRIEF_TABS = [['mission', 'Mission'], ['loadout', 'Loadout'], ['ship', 'Ship'], ['controls', 'Controls'], ['coop', 'Co‑op']];
 function setBriefTab(id) {
   G.briefTab = id;
   for (const b of document.querySelectorAll('.br-tabs button')) b.classList.toggle('on', b.dataset.tab === id);
@@ -455,6 +455,7 @@ function showStart() {
         '<section class="br-tab" data-tab="loadout">' + setupLoadoutHtml() + '<div id="loadout"></div></section>' +
         '<section class="br-tab" data-tab="ship">' + (rookie ? '<h3 class="br-h">Super Destroyer modules</h3><p class="br-time">🔒 Extract with samples to unlock.</p>' : '<div id="ship"></div>') + '</section>' +
         '<section class="br-tab" data-tab="controls">' + controlsHtml() + '</section>' +
+        '<section class="br-tab" data-tab="coop"><div id="coop"></div></section>' +
       '</div>' +
     '</div>' +
     '<div class="brief-foot"><div class="bf-slots" id="bfSlots"></div><span class="bf-diff" id="bfDiff"></span><span class="lo-samples" id="bfSamples"></span><button class="deploy" id="playBtn"><span class="fill"></span><b>HOLD TO DEPLOY</b></button></div>'
@@ -465,6 +466,7 @@ function showStart() {
   bindSetup();
   setBriefTab(G.briefTab);
   bindHoldDeploy();
+  if (typeof netLobbyRender === 'function') netLobbyRender(); // the Co-op tab and, for a joined player, the deploy button (12-net.js)
   startPlanet();
   const goMission = n => { SAVE.level = clamp(n, 1, SAVE.best); saveGame(); AU.init(); AU.play('beep', 1); startMission(SAVE.level); showStart(); };
   $('mPrev').onclick = () => goMission(SAVE.level - 1);
@@ -481,7 +483,7 @@ function showStart() {
 /* number keys 1-4 switch briefing tabs */
 addEventListener('keydown', e => {
   if (G.state !== 'menu' || !document.querySelector('.br-tabs') || e.target.tagName === 'INPUT') return;
-  const i = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code); if (i >= 0) { setBriefTab(BRIEF_TABS[i][0]); AU.init(); AU.play('beep', 1); }
+  const i = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(e.code); if (i >= 0) { setBriefTab(BRIEF_TABS[i][0]); AU.init(); AU.play('beep', 1); }
 });
 function orderHtml() {
   ensureOrder(); const o = SAVE.order;
@@ -519,7 +521,7 @@ function bindHoldDeploy() {
     if (f >= 1) { stop(); deploy(); return; }
     raf = requestAnimationFrame(tick);
   };
-  const start = e => { if (btn.disabled || raf) return; if (e) e.preventDefault(); AU.init(); AU.play('beep', 2); raf = requestAnimationFrame(tick); };
+  const start = e => { if (btn.disabled || raf || NET.mode === 'client') return; if (e) e.preventDefault(); AU.init(); AU.play('beep', 2); raf = requestAnimationFrame(tick); };
   btn.addEventListener('pointerdown', start);
   btn.addEventListener('pointerup', stop); btn.addEventListener('pointerleave', stop);
   btn.addEventListener('keydown', e => { if (e.code === 'Enter' || e.code === 'Space') start(e); });
@@ -715,19 +717,20 @@ function deploy() {
 }
 function pauseGame() {
   if (G.state !== 'play') return;
-  G.state = 'pause'; input.active = false; clearKeys(); closeMenu();
+  if (NET.mode) { G.coopPause = true; input.active = false; clearKeys(); if (NET.mode === 'client') netSendKey('Space', true); else closeMenu(); } // co-op: an overlay, the mission keeps running
+  else { G.state = 'pause'; input.active = false; clearKeys(); closeMenu(); }
   const w = G.world, left = Math.max(0, MISSION_LIMIT - (G.clock || 0)), di = clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1);
   const stat = (k, v, cls) => '<div class="pz-st' + (cls ? ' ' + cls : '') + '"><small>' + k + '</small><b>' + v + '</b></div>';
   showScreen(
     '<div class="pz">' +
       '<div class="pz-l">' +
         '<h2>' + EMBLEM + 'PAUSED</h2><div class="pz-sub">' + w.name.toUpperCase() + ' · MISSION ' + G.level + ' · ' + DIFFS[di].name.toUpperCase() + '</div>' +
-        '<button class="big" id="resumeBtn">Resume <kbd>Esc</kbd></button>' +
+        '<button class="big" id="resumeBtn">Resume <kbd>Esc</kbd></button>' + (NET.mode ? '<p class="note">Online co-op: the mission keeps running while this is open.</p>' : '') +
         '<div class="pz-opt"><span>Sound</span><span class="seg"><button id="sOn" class="' + (SAVE.sound ? 'on' : '') + '">On</button><button id="sOff" class="' + (SAVE.sound ? '' : 'on') + '">Off</button></span></div>' +
         volHtml() +
         '<div class="pz-opt"><span>Graphics</span><span class="seg"><button id="gHi" class="' + (SAVE.gfx !== 'low' ? 'on' : '') + '">High</button><button id="gLo" class="' + (SAVE.gfx === 'low' ? 'on' : '') + '">Low</button></span></div>' +
         (FX.autoLow && SAVE.gfx !== 'low' ? '<p class="note">Lighting was turned off because the game ran slowly.</p>' : '') +
-        '<button class="big alt" id="quitBtn">Abandon mission</button>' +
+        '<button class="big alt" id="quitBtn">' + (NET.mode === 'client' ? 'Leave the squad' : 'Abandon mission') + '</button>' +
       '</div>' +
       '<div class="pz-r">' +
         '<h3 class="br-h">Mission status</h3><div class="pz-stats">' +
@@ -751,6 +754,7 @@ function pauseGame() {
     const b = e.currentTarget; AU.init();
     if (!armed) { armed = setTimeout(() => { armed = 0; b.textContent = 'Abandon mission'; b.classList.remove('armed'); }, 3000); b.textContent = 'Click again to abandon'; b.classList.add('armed'); AU.play('err'); return; }
     clearTimeout(armed);
+    G.coopPause = false; if (NET.mode) netAbandon(); // co-op: the host takes the squad back to the briefing, a joined player leaves
     G.state = 'menu'; startMission(SAVE.level); G.started = false; $('hud').classList.add('hidden'); showStart();
   };
 }
@@ -767,7 +771,7 @@ function bindVol() {
   }
 }
 pauseGame.refresh = () => { G.state = 'play'; pauseGame(); };
-function resumeGame() { hideScreen(); G.state = 'play'; input.active = true; AU.init(); aqReset(false); }
+function resumeGame() { hideScreen(); G.coopPause = false; G.state = 'play'; input.active = true; AU.init(); aqReset(false); }
 function showResult(win) {
   G.state = 'over'; input.active = false; clearKeys();
   const acc = G.shots ? Math.round(G.hits / G.shots * 100) : 0, w = G.world, di = clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1);

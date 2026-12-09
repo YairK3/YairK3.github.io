@@ -90,8 +90,8 @@ function mainDone() {
 /* what the soldier is carrying with both hands (black box or a power cell), or null */
 function carrying() {
   const w = G.world;
-  if (w.blackbox && w.blackbox.carried) return w.blackbox;
-  if (w.cells) for (const c of w.cells) if (c.carried) return c;
+  if (w.blackbox && w.blackbox.carried && carrierIs(w.blackbox)) return w.blackbox;
+  if (w.cells) for (const c of w.cells) if (c.carried && carrierIs(c)) return c;
   return null;
 }
 function dropCarried(p, cool) {
@@ -102,12 +102,13 @@ function dropCarried(p, cool) {
 /* E near the listening post starts planting it */
 function objInteract(p) {
   const po = G.world.post;
-  if (po && !po.done && !po.planting && d2(p.x, p.y, po.x, po.y) < 40 * 40) { po.planting = true; po.prog = 0; msg('Planting the listening post: stay unseen', '#9fd0ff'); AU.play('beep', 0); return true; }
+  if (po && !po.done && !po.planting && d2(p.x, p.y, po.x, po.y) < 40 * 40) { po.planting = true; po.prog = 0; po.by = p.nid; msg('Planting the listening post: stay unseen', '#9fd0ff'); AU.play('beep', 0); return true; }
   return false;
 }
 
 function updateObjectives(dt) {
-  const w = G.world, p = G.player, alive = !p.dead && p.dropT <= 0;
+  const w = G.world, P = allPlayers();
+  let p = G.player, alive = !p.dead && p.dropT <= 0;
   const L = lvlScale(G.level);
   // power cells and the generator
   if (w.main === 'cells' && G.phase === 'obj') {
@@ -116,19 +117,20 @@ function updateObjectives(dt) {
       if (c.delivered) continue;
       if (c.cool) c.cool = Math.max(0, c.cool - dt);
       if (c.carried) {
+        p = playerById(c.by); // co-op: the soldier holding it
         c.x = p.x; c.y = p.y;
         if (d2(p.x, p.y, g.x, g.y) < g.r * g.r) {
           c.carried = false; c.delivered = true; c.x = g.x; c.y = g.y; g.cells++;
           msg(g.cells < 3 ? 'Warden core installed (' + g.cells + '/3)' : 'All Warden cores installed', '#4fc3ff'); AU.play('done'); storyLine(RELAY_LINES[g.cells - 1]);
           if (g.cells < 3) { grantBonus('napalm2', 2); spawnGroup(g.x, g.y, (2 + L * 0.6) * hiveFactor(), 480, 680, true); }
         }
-      } else if (alive && !carrying() && p.diveT <= 0 && p.ragT <= 0 && !c.cool && d2(p.x, p.y, c.x, c.y) < 28 * 28) {
-        c.carried = true; msg('Warden core picked up: carry it to the relay (E to drop)', '#ffd23c'); AU.play('pickup');
+      } else if (P.some(q => isUp(q) && asPlayer(q, () => !carrying()) && q.diveT <= 0 && q.ragT <= 0 && !c.cool && d2(q.x, q.y, c.x, c.y) < 28 * 28 && (p = q))) {
+        c.carried = true; c.by = p.nid; msg('Warden core picked up: carry it to the relay (E to drop)', '#ffd23c'); AU.play('pickup');
         if (!c.touched) { c.touched = true; spawnGroup(c.x, c.y, (2 + L * 0.8) * hiveFactor(), 480, 680, true); } // the bugs feel it move
       }
     }
     if (g.cells >= 3 && !g.done) {
-      const inside = alive && d2(p.x, p.y, g.x, g.y) < 150 * 150;
+      const inside = P.some(q => isUp(q) && d2(q.x, q.y, g.x, g.y) < 150 * 150);
       if (!g.active) { g.active = true; msg('The relay is waking: hold the area', '#4fc3ff'); AU.play('alarm'); spawnGroup(g.x, g.y, (3 + L * 1.5) * hiveFactor(), 500, 700, true); }
       if (inside) {
         const before = g.spin; g.spin = Math.min(1, g.spin + dt / 20);
@@ -144,6 +146,7 @@ function updateObjectives(dt) {
     const a = G.alpha;
     if (!a || a.hp <= 0) alphaDown(a);
     else {
+      p = nearestPlayer(a.x, a.y); alive = isUp(p);
       const d = Math.hypot(a.x - p.x, a.y - p.y);
       if (!G.alphaSeen && alive && d < 600) { G.alphaSeen = true; msg('Cantor located: kill it!', '#ff6a3a'); AU.play('roar'); grantBonus('napalm2', 2); }
       if (!G.alphaSeen) {
@@ -175,6 +178,7 @@ function updateObjectives(dt) {
   // listening post: plant it (6 s) without a hunting bug close by
   const po = w.post;
   if (po && po.planting && !po.done) {
+    p = playerById(po.by); alive = isUp(p); // co-op: the soldier planting it
     let why = null;
     if (!alive || d2(p.x, p.y, po.x, po.y) > 50 * 50) why = 'Planting interrupted';
     else for (const a of G.aliens) if (a.aggro && a.hp > 0 && d2(a.x, a.y, p.x, p.y) < 450 * 450) { why = 'Spotted: planting interrupted'; break; }

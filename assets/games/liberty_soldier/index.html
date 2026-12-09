@@ -8,7 +8,7 @@
 <link rel="icon" type="image/svg+xml" href="logo.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2026-12-08u5">
+<link rel="stylesheet" href="style.css?v=2026-12-09c1">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -62,13 +62,13 @@ const $=id=>document.getElementById(id);
 let failed=false;
 window.addEventListener('error',e=>{failed=true;const l=$('loading');if(l&&l.isConnected)l.textContent='Something went wrong: '+e.message;});
 (async function(){
- const BASE='js/',VER='2026-12-08u5';/* bump VER (and the style.css tag) whenever any js/ or css file changes */
- const FILES=[['01-core.js'],['01a-audio.js'],['02-data.js'],['02b-story.js'],['03-world.js','Scanning planet…'],['04-entities.js'],['05-callins.js'],['06-mission.js'],['06b-objectives.js'],['07-art.js'],['08-fx.js'],['09-render.js'],['10-hud.js'],['11-main.js','Preparing drop…']];
+ const BASE='js/',VER='2026-12-09c1';/* bump VER (and the style.css tag) whenever any js/ or css file changes */
+ const FILES=[['01-core.js'],['01a-audio.js'],['02-data.js'],['02b-story.js'],['03-world.js','Scanning planet…'],['04-entities.js'],['05-callins.js'],['06-mission.js'],['06b-objectives.js'],['07-art.js'],['08-fx.js'],['09-render.js'],['10-hud.js'],['11-main.js','Preparing drop…'],['12-net.js']];
  for(const[f]of FILES){const l=document.createElement('link');l.rel='preload';l.as='script';l.href=BASE+f+'?v='+VER;document.head.appendChild(l);}
  let n=0;
  for(const[f,msg]of FILES){
-  $('loadBar').style.width=(++n/FILES.length*100)+'%';
-  if(msg){$('loadTxt').textContent=msg;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));}
+  if($('loadBar'))$('loadBar').style.width=(++n/FILES.length*100)+'%';/* 12-net.js loads after 11-main has booted and removed the loading screen */
+  if(msg&&$('loadTxt')){$('loadTxt').textContent=msg;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));}
   await new Promise((ok,bad)=>{const s=document.createElement('script');s.src=BASE+f+'?v='+VER;s.async=false;s.onload=ok;s.onerror=()=>bad(new Error('Could not load '+f));document.body.appendChild(s);})
    .catch(e=>{failed=true;$('loading').textContent=e.message;});
   if(failed)return;
