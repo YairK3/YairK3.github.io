@@ -459,7 +459,7 @@ function showStart() {
         '<section class="br-tab" data-tab="settings">' + settingsHtml() + '</section>' +
       '</div>' +
     '</div>' +
-    '<div class="brief-foot"><div class="bf-slots" id="bfSlots"></div><span class="bf-diff" id="bfDiff"></span><span class="lo-samples" id="bfSamples"></span><button class="deploy" id="playBtn"><span class="fill"></span><b>HOLD TO DEPLOY</b></button></div>'
+    '<div class="brief-foot"><div class="bf-slots" id="bfSlots"></div><span class="bf-arm" id="bfArm"></span><span class="bf-diff" id="bfDiff"></span><span class="lo-samples" id="bfSamples"></span><button class="deploy" id="playBtn"><span class="fill"></span><b>HOLD TO DEPLOY</b></button></div>'
   , 'wide brief', 'war-bg');
   document.querySelector('.br-tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; AU.init(); AU.play('beep', 1); setBriefTab(b.dataset.tab); };
   bindLoadout();
@@ -753,7 +753,34 @@ function setupLoadoutHtml() {
     Object.keys(MELEE).map(k => '<button data-melee="' + k + '" data-tip="' + MELEE[k].desc + '">' + MELEE[k].name + '</button>').join('') + '</span></div>' +
     '<div class="set"><div class="set-h">Booster</div><span class="seg" id="boostSeg">' +
     Object.keys(BOOSTERS).map(k => '<button data-boost="' + k + '" data-tip="' + BOOSTERS[k].desc + '">' + BOOSTERS[k].name + '</button>').join('') + '</span></div>' +
+    armourSetHtml() +
     '</div></div>';
+}
+/* armour picker (Loadout tab): two sets per weight class, locked ones bought with samples like primaries */
+function armourCardHtml(a) {
+  const w = ARMOUR_WT[a.wt], lk = !isUnlocked(a.id), c = UNLOCK_COST[a.id];
+  let pips = ''; for (let i = 0; i < 3; i++) pips += '<i' + (i < w.pips ? ' class="on"' : '') + '></i>';
+  return '<button class="arm' + (lk ? ' locked' : '') + '" data-arm="' + a.id + '" style="--ac:' + a.col + '" data-tip="' + armourTip(a) + (lk ? '&#10;Locked: click to unlock for ' + c.c + ' samples' + (c.r ? ' + ' + c.r + ' rare' : '') : '') + '">' +
+    '<b>' + a.name.replace(/^\S+ /, '') + '</b><span class="arm-w"><span class="pips">' + pips + '</span></span>' +
+    '<em>' + (lk ? '🔒 ' + c.c + '<i class="smp"></i>' + (c.r ? c.r + '<i class="smp r"></i>' : '') : ARMOUR_PAS[a.pas].name) + '</em></button>';
+}
+function armourSetHtml() { return '<div class="set set-arm"><div class="set-h">Armour</div><div class="arm-grid" id="armGrid">' + ARMOURS.map(armourCardHtml).join('') + '</div></div>'; }
+function bindArmour() {
+  const grid = $('armGrid'); if (!grid) return;
+  const show = () => { const id = armourId(), a = ARMOUR_BY_ID[id];
+    for (const b of grid.children) b.classList.toggle('on', b.dataset.arm === id);
+    const bf = $('bfArm'); if (bf) { bf.innerHTML = '<i style="background:' + a.col + '"></i>' + a.name.replace(/^\S+ /, ''); bf.dataset.tip = armourTip(a).replace(/&#10;/g, '\n'); } };
+  grid.onclick = e => {
+    const b = e.target.closest('[data-arm]'); if (!b) return; const id = b.dataset.arm; AU.init();
+    if (!isUnlocked(id)) {
+      const c = UNLOCK_COST[id];
+      if (SAVE.samples.c < c.c || SAVE.samples.r < c.r) { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); AU.play('err'); return; }
+      SAVE.samples.c -= c.c; SAVE.samples.r -= c.r; SAVE.unlocked.push(id); AU.play('pickup');
+      b.outerHTML = armourCardHtml(ARMOUR_BY_ID[id]); bindLoadout(); // refresh the sample counts
+    } else AU.play('reload');
+    SAVE.armour = id; saveGame(); show();
+  };
+  show();
 }
 function bindSetup() {
   const show = () => {
@@ -784,6 +811,7 @@ function bindSetup() {
   $('diff').oninput = e => { SAVE.difficulty = +e.target.value; saveGame(); show(); };
   $('meleeSeg').onclick = e => { const b = e.target.closest('[data-melee]'); if (!b) return; SAVE.melee = b.dataset.melee; saveGame(); AU.init(); AU.play('swing'); show(); };
   $('tutChk').onchange = e => { G.wantTut = e.target.checked; };
+  bindArmour();
   bindMods();
   show();
 }

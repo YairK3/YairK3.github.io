@@ -50,6 +50,21 @@ try {
     check(await page.evaluate(() => !document.getElementById('restartBtn')), 'a new player sees no Restart campaign button');
     await page.close();
   }
+  {
+    const page = await open({ level: 2, best: 2, wins: 1, tutDone: true, samples: { c: 10, r: 0 } });
+    const r = await page.evaluate(() => {
+      setBriefTab('loadout'); const g = document.getElementById('armGrid'), b = () => g.querySelector('[data-arm="bulwark"]');
+      const o = { cards: g.children.length, on: !!g.querySelector('.arm.on[data-arm="oathline"]') };
+      b().click(); o.bought = SAVE.armour === 'bulwark' && SAVE.samples.c === 4 && b().classList.contains('on') && /Bulwark/.test(document.getElementById('bfArm').textContent);
+      g.querySelector('[data-arm="anvil"]').click(); o.poor = SAVE.armour === 'bulwark'; // 4 samples can't buy the Anvil
+      return o;
+    });
+    check(r.cards === 6 && r.on, 'the Loadout tab shows six armour sets with the Oath Line picked');
+    check(r.bought && r.poor, 'clicking a locked set buys and wears it; one you cannot afford stays locked');
+    await deploy(page);
+    check(await page.evaluate(() => armourId() === 'bulwark' && G.player.nades === maxNades() - 1 && maxNades() >= 6), 'the mission starts in the bought armour with its extra grenades');
+    await page.close();
+  }
 
   console.log('Fighting (mission 5, Hard, a bot shoots and throws stratagems for 20 s)');
   {

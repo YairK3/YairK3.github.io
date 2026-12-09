@@ -491,19 +491,25 @@ function drawPlayer(p) {
   ctx.restore(); // end recoil / reload pose
   // torso: shaded bone armour, black webbing with pouches, yellow-trimmed pauldrons (sways with the stride)
   ctx.rotate(Math.sin(p.walk * 6) * 0.05 * wk);
-  ctx.fillStyle = '#cdc3a2'; ctx.beginPath(); ctx.ellipse(0, 0, 10, 12.5, 0, 0, TAU); ctx.fill(); soldierLit(0, 0, 10, 12.5, lx, ly, 0.55);
-  ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(0, 0, 10, 12.5, 0, 0, TAU); ctx.stroke();
+  const AR = armour(), awt = AR.wt, trx = awt === 'light' ? 9 : awt === 'heavy' ? 11 : 10, try_ = awt === 'light' ? 11.5 : awt === 'heavy' ? 13.5 : 12.5; // armour set: slimmer or bulkier torso
+  ctx.fillStyle = awt === 'heavy' ? '#c2b896' : '#cdc3a2'; ctx.beginPath(); ctx.ellipse(0, 0, trx, try_, 0, 0, TAU); ctx.fill(); soldierLit(0, 0, trx, try_, lx, ly, 0.55);
+  ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(0, 0, trx, try_, 0, 0, TAU); ctx.stroke();
+  if (awt === 'heavy') { ctx.fillStyle = '#9d9478'; ctx.beginPath(); ctx.ellipse(3, 0, 5.5, 9.5, 0, -1.4, 1.4); ctx.closePath(); ctx.fill(); ctx.strokeStyle = AR.col; ctx.lineWidth = 1; ctx.stroke(); } // heavy chest plate
   ctx.strokeStyle = 'rgba(90,80,60,.6)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(-1, 0, 7, 9.5, 0, -1.2, 1.2); ctx.stroke(); // chest plate seam
   ctx.strokeStyle = '#1c1e22'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(-7, -9); ctx.lineTo(6, 8); ctx.moveTo(-7, 9); ctx.lineTo(6, -8); ctx.stroke();
   ctx.fillStyle = '#1c1e22'; ctx.fillRect(-3, -12, 3, 24);
   ctx.fillStyle = '#3a3e36'; ctx.fillRect(3, -4.5, 3, 3); ctx.fillRect(3, 1.5, 3, 3); // chest pouches
-  for (let s = -1; s <= 1; s += 2) { ctx.fillStyle = '#d9d0b2'; ctx.beginPath(); ctx.ellipse(1, s * 10.5, 5.2, 3.5, -s * 0.2, 0, TAU); ctx.fill(); soldierLit(1, s * 10.5, 5.2, 3.5, lx, ly, 0.6);
-    ctx.strokeStyle = '#f2c230'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(1, s * 10.5, 5.2, 3.5, -s * 0.2, 0, TAU); ctx.stroke(); }
+  { const pw = awt === 'light' ? 3.8 : awt === 'heavy' ? 6.2 : 5.2, ph = awt === 'light' ? 2.6 : awt === 'heavy' ? 4.3 : 3.5, py = awt === 'light' ? 9.5 : awt === 'heavy' ? 11.8 : 10.5; // pauldrons sized by weight, trimmed in the set colour
+    for (let s = -1; s <= 1; s += 2) {
+      if (awt === 'heavy') { ctx.fillStyle = '#7d765f'; ctx.beginPath(); ctx.ellipse(-4, s * (py + 0.8), pw * 0.8, ph * 0.85, -s * 0.35, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 1; ctx.stroke(); } // a second plate layered behind
+      ctx.fillStyle = '#d9d0b2'; ctx.beginPath(); ctx.ellipse(1, s * py, pw, ph, -s * 0.2, 0, TAU); ctx.fill(); soldierLit(1, s * py, pw, ph, lx, ly, 0.6);
+      ctx.strokeStyle = AR.col; ctx.lineWidth = awt === 'heavy' ? 1.6 : 1.2; ctx.beginPath(); ctx.ellipse(1, s * py, pw, ph, -s * 0.2, 0, TAU); ctx.stroke();
+      if (awt === 'heavy') { ctx.strokeStyle = 'rgba(60,52,36,.6)'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.ellipse(1, s * py, pw * 0.62, ph * 0.55, -s * 0.2, 0, TAU); ctx.stroke(); } } } // raised inner plate
   // angular helmet with a black T-visor and a glint that sweeps across it (blue glow stays in the glow map)
   ctx.fillStyle = '#d4cbad'; ctx.beginPath();
   for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + Math.PI / 6, rr = k === 0 || k === 5 ? 7.8 : 7; if (k) ctx.lineTo(1 + Math.cos(a) * rr, Math.sin(a) * rr); else ctx.moveTo(1 + Math.cos(a) * rr, Math.sin(a) * rr); }
   ctx.closePath(); ctx.fill(); soldierLit(1, 0, 7.5, 7.5, lx, ly, 0.7); ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 1.5; ctx.stroke();
-  ctx.strokeStyle = 'rgba(120,110,90,.7)'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(-5, 0); ctx.lineTo(3, 0); ctx.stroke(); // crest ridge
+  ctx.strokeStyle = AR.id === DEFAULT_ARMOUR ? 'rgba(120,110,90,.7)' : AR.col; ctx.lineWidth = AR.id === DEFAULT_ARMOUR ? 0.9 : 1.6; ctx.beginPath(); ctx.moveTo(-5, 0); ctx.lineTo(3, 0); ctx.stroke(); // crest ridge (set colour)
   ctx.fillStyle = '#0b0d10'; ctx.fillRect(4.2, -4.6, 2.4, 9.2); ctx.fillRect(5.5, -1.1, 3.4, 2.2);
   ctx.fillStyle = '#6ff0ff'; ctx.fillRect(5, -3.6, 0.9, 7.2);
   { const gt = (G.t * 0.45 + p.walk * 0.05) % 1.6; if (gt < 0.5) { ctx.fillStyle = 'rgba(255,255,255,' + Math.sin(gt / 0.5 * Math.PI) * 0.95 + ')'; ctx.fillRect(4.6, -4 + gt / 0.5 * 7, 1.6, 1.2); } } // visor glint

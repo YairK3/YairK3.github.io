@@ -74,11 +74,15 @@ function msg(text, color) {
 /* ---------- player ---------- */
 function primaryId() { const id = SAVE.primary; return PRIMARIES.includes(id) && isUnlocked(id) ? id : 'rifle'; }
 function hasBooster(id) { return SAVE.booster === id; }
+function armourId() { const id = SAVE.armour; return ARMOUR_BY_ID[id] && isUnlocked(id) ? id : DEFAULT_ARMOUR; }
+function armour() { return ARMOUR_BY_ID[armourId()]; }
+function armourWt() { return ARMOUR_WT[armour().wt]; }
+function armourHas(k) { return armour().pas === k; }
 function moduleLvl(id) { return (SAVE.ship && SAVE.ship[id]) | 0; }
 function hasModule(id, tier) { return moduleLvl(id) >= (tier || 1); }
 function cdFactor() { return [1, 0.9, 0.82, 0.75][moduleLvl('cannons')]; }
-function maxNades() { return 4 + Math.min(2, moduleLvl('armory')) + (hasPerk('nade') ? 1 : 0); }
-function maxStims() { return 4 + Math.min(2, moduleLvl('armory')) + (hasModule('medical', 3) ? 1 : 0) + (hasPerk('stim') ? 1 : 0); }
+function maxNades() { return 4 + Math.min(2, moduleLvl('armory')) + (hasPerk('nade') ? 1 : 0) + (armourHas('bandolier') ? 2 : 0); }
+function maxStims() { return 4 + Math.min(2, moduleLvl('armory')) + (hasModule('medical', 3) ? 1 : 0) + (hasPerk('stim') ? 1 : 0) + (armourHas('medkit') ? 2 : 0); }
 function makePack(id) {
   const d = PACKS[id], eng = hasModule('engineering', 2);
   return { id, def: d, cd: 0, charges: d.charges ? d.charges + (eng ? 1 : 0) : 0, ammo: d.ammo ? d.ammo + (eng ? 100 : 0) : 0, maxAmmo: d.ammo ? d.ammo + (eng ? 100 : 0) : 0,
@@ -120,7 +124,7 @@ function screenToWorld(sx, sy) { return { x: (sx - VW / 2) / SCALE + G.cam.x, y:
 function startReload() {
   const p = G.player, w = curWeapon();
   if (p.reloadT > 0 || p.dead || w.ammo >= w.def.mag || w.mags <= 0) return;
-  p.reloadT = p.reloadMax = w.def.reload * (p.cur === 1 && hasModule('engineering', 3) ? 0.75 : 1); AU.play('reload', w.id); if (w.def.mag > 1) bark('reload'); // single-shot weapons reload every shot: no bark spam
+  p.reloadT = p.reloadMax = w.def.reload * (p.cur === 1 && hasModule('engineering', 3) ? 0.75 : 1) * (armourHas('hands') ? 0.75 : 1); AU.play('reload', w.id); if (w.def.mag > 1) bark('reload'); // single-shot weapons reload every shot: no bark spam
   if (w.def.mag > 1) { const md = decal(p.x + rand(-6, 6), p.y + rand(-6, 6), 3, '#25272b', 6); md.rot = p.ang + rand(-1, 1); } // the old magazine drops, with whatever was left in it
   if (G.tut) G.tut.reloaded = true;
 }
@@ -202,7 +206,7 @@ function hurtPlayer(dmg, quiet, sx, sy) {
   if (p.dead || p.inv > 0 || p.dropT > 0 || G.state !== 'play' || G.result) return;
   if (G.tut) dmg *= 0.25; // the tutorial is forgiving
   if (hasBooster('vitals')) dmg *= 0.8;
-  dmg *= G.diff.dmg;
+  dmg *= G.diff.dmg * armourWt().dmg; // armour weight class
   const k = p.pack;
   if (k && k.id === 'shieldpack' && k.sh > 0) { // the shield bubble soaks damage first
     const ab = Math.min(k.sh, dmg); k.sh -= ab; dmg -= ab; k.shT = k.def.delay; k.hitT = 0.15;
@@ -342,9 +346,9 @@ function updatePlayer(dt) {
   const wantSprint = (keys.ShiftLeft || keys.ShiftRight) && len > 0.1;
   p.sprint = wantSprint && p.stam > 0.02;
   const lungs = hasBooster('lungs'), heat = G.hz && G.hz.k === 'heat' ? 0.5 : 1;
-  if (p.sprint) p.stam = Math.max(0, p.stam - dt * (lungs ? 0.18 : 0.28)); else p.stam = Math.min(1, p.stam + dt * (len > 0.1 ? 0.12 : 0.22) * (lungs ? 1.4 : 1) * heat);
+  if (p.sprint) p.stam = Math.max(0, p.stam - dt * (lungs ? 0.18 : 0.28)); else p.stam = Math.min(1, p.stam + dt * (len > 0.1 ? 0.12 : 0.22) * (lungs ? 1.4 : 1) * heat * armourWt().stam);
   const wcur = curWeapon(), held = carrying();
-  const sp = 165 * (p.sprint ? 1.55 : 1) * (p.reloadT > 0 ? 0.85 : 1) * (wcur.def.heavy ? 0.85 : 1) * (held ? 0.65 : 1) * (G.hz && G.hz.quake > 0 ? 0.55 : 1);
+  const sp = 165 * (p.sprint ? 1.55 : 1) * (p.reloadT > 0 ? 0.85 : 1) * (wcur.def.heavy ? 0.85 : 1) * (held ? 0.65 : 1) * (G.hz && G.hz.quake > 0 ? 0.55 : 1) * armourWt().spd;
   const k = 1 - Math.exp(-dt * 14);
   p.vx = lerp(p.vx, mx * sp, k); p.vy = lerp(p.vy, my * sp, k);
   p.x += p.vx * dt; p.y += p.vy * dt;
@@ -647,7 +651,7 @@ function updateAliens(dt) {
   const p = G.player, A = G.aliens;
   const pAlive = !p.dead && p.dropT <= 0;
   let nearN2 = 0, aggroN = 0;
-  const sight = sightRange(), noise = G.noise || 0; G.noise = 0;
+  const stealth = armourHas('quiet') ? 0.75 : 1, sight = sightRange() * stealth, noise = (G.noise || 0) * stealth; G.noise = 0; // Low Profile armour
   for (let i = 0; i < A.length; i++) {
     const a = A[i];
     if (a.hp <= 0) continue;
@@ -956,10 +960,10 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
   if (friendly !== false && !p.dead) {
     const d = Math.sqrt(d2(x, y, p.x, p.y));
     if (d < r + p.r) {
-      const dealt = dmg * (1 - 0.5 * d / (r + p.r)) * 0.45 * (p.diveT > 0 || p.proneT > 0 ? 0.5 : 1) * (ffMul == null ? 1 : ffMul); // diving halves blast damage
+      const dealt = dmg * (1 - 0.5 * d / (r + p.r)) * 0.45 * (p.diveT > 0 || p.proneT > 0 ? 0.5 : 1) * (ffMul == null ? 1 : ffMul) * (armourHas('lining') ? 0.5 : 1); // diving halves blast damage, so does Blast Lining
       const hp0 = p.hp; G.hitBy = G.blastSrc || 'your own explosion'; hurtPlayer(dealt, false, x, y); G.hitBy = null;
       p.vx += (p.x - x) / (d || 1) * 300; p.vy += (p.y - y) / (d || 1) * 300;
-      if (dealt >= 15 && hp0 - p.hp >= 8 && !p.dead) { // ragdoll: flung away, spinning (not when the shield pack soaked it)
+      if (dealt >= 15 && hp0 - p.hp >= 8 && !p.dead && !armourHas('lining')) { // ragdoll: flung away, spinning (not when the shield pack soaked it)
         p.ragT = 0.6; p.diveT = 0; p.proneT = 0; p.ragAng = p.ang;
         p.rvx = (p.x - x) / (d || 1) * 520; p.rvy = (p.y - y) / (d || 1) * 520; p.spin = (Math.random() < 0.5 ? -1 : 1) * rand(10.5, 21);
       }

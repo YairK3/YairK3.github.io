@@ -74,6 +74,35 @@ const BOOSTERS = {
   budget: { name: 'Extra Reinforcements', desc: '+2 reinforcements every mission.' },
 };
 
+/* armour sets: picked on the briefing Loadout tab. The weight class trades speed and stamina regen against damage taken;
+   each set carries one passive (`pas`, checked with armourHas(k)). 'oathline' is the default and plays exactly like the old soldier. */
+const ARMOUR_WT = {
+  light: { name: 'Light', spd: 1.1, stam: 1.3, dmg: 1.2, pips: 1 },
+  medium: { name: 'Medium', spd: 1, stam: 1, dmg: 1, pips: 2 },
+  heavy: { name: 'Heavy', spd: 0.88, stam: 0.75, dmg: 0.78, pips: 3 },
+};
+const ARMOUR_PAS = {
+  quiet: { name: 'Low Profile', desc: 'Bugs spot you 25% closer and hear your shots 25% less far.' },
+  hands: { name: 'Fast Hands', desc: 'Reload 25% faster.' },
+  none: { name: 'Standard Issue', desc: 'No passive. No surprises.' },
+  medkit: { name: 'Field Kit', desc: '+2 stims.' },
+  bandolier: { name: 'Bandolier', desc: '+2 grenades.' },
+  lining: { name: 'Blast Lining', desc: 'Explosions do half damage to you and never knock you down.' },
+};
+const ARMOURS = [
+  { id: 'skein', name: 'LC-11 Skein', wt: 'light', pas: 'quiet', col: '#4fd1c5' },
+  { id: 'courier', name: 'LC-14 Courier', wt: 'light', pas: 'hands', col: '#e8a23a' },
+  { id: 'oathline', name: 'LC-30 Oath Line', wt: 'medium', pas: 'none', col: '#f2c230' },
+  { id: 'mender', name: 'LC-36 Mender', wt: 'medium', pas: 'medkit', col: '#6fdc7a' },
+  { id: 'bulwark', name: 'LC-60 Bulwark', wt: 'heavy', pas: 'bandolier', col: '#e0603a' },
+  { id: 'anvil', name: 'LC-68 Anvil', wt: 'heavy', pas: 'lining', col: '#7ab0e8' },
+];
+const ARMOUR_BY_ID = Object.fromEntries(ARMOURS.map(a => [a.id, a]));
+const DEFAULT_ARMOUR = 'oathline';
+Object.assign(UNLOCK_COST, { skein: { c: 5, r: 0 }, courier: { c: 5, r: 0 }, bulwark: { c: 6, r: 0 }, anvil: { c: 8, r: 1 }, mender: { c: 4, r: 0 } }); // the Oath Line is free
+function armourTip(a) { const w = ARMOUR_WT[a.wt], pc = v => (v > 1 ? '+' : '') + Math.round((v - 1) * 100) + '%';
+  return a.name + ' · ' + w.name + '&#10;' + (a.wt === 'medium' ? 'Speed, stamina and damage taken: standard' : 'Speed ' + pc(w.spd) + ' · Stamina regen ' + pc(w.stam) + ' · Damage taken ' + pc(w.dmg)) + '&#10;' + ARMOUR_PAS[a.pas].name + ': ' + ARMOUR_PAS[a.pas].desc; }
+
 /* planet hazards: one per mission from mission 2 (frost worlds never get heat) */
 const HAZARDS = {
   ion: { name: 'Ion Storms', desc: 'Storms knock stratagems offline for 15 s at a time.', col: '#7ab8ff' },

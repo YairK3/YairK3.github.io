@@ -697,3 +697,19 @@ button[data-tip], .lo-card[data-tip], input[data-tip] { cursor: pointer; }
 .perks li.on { color: #cfe3c8; } .perks em { font-style: normal; display: inline-block; min-width: 26px; color: #8a96a4; } .perks li.on em { color: #ffd23c; }
 .restart.off { opacity: .45; cursor: default; }
 .setcols .vetbox .restart { margin: 8px 0 0; width: 100%; font-size: 13px; }
+/* armour picker (Loadout tab) */
+.arm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.arm { position: relative; display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; gap: 1px 6px; padding: 5px 8px 5px 11px; text-align: left; border: 1px solid #3a4452; background: #1c2128; color: #e8ecf1; font: 600 14px 'Barlow Condensed', sans-serif; cursor: pointer; min-width: 0; overflow: hidden; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%); }
+.arm::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--ac); opacity: .55; }
+.arm b { grid-column: 1 / -1; font-weight: 700; letter-spacing: .04em; white-space: nowrap; }
+.arm em { font-style: normal; font-size: 12px; color: var(--ac); white-space: nowrap; } .arm em .smp { margin: 0 2px 1px 3px; width: 6px; height: 6px; }
+.arm-w { grid-row: 2; grid-column: 2; font-size: 11px; color: #8a96a4; letter-spacing: .1em; text-transform: uppercase; display: flex; align-items: center; gap: 4px; }
+.arm .pips { display: inline-flex; gap: 2px; } .arm .pips i { width: 4px; height: 9px; background: #3a4452; } .arm .pips i.on { background: #c9d2dc; }
+.arm-w { grid-row: 2; } .arm em { grid-row: 2; grid-column: 1; }
+.arm:hover { border-color: #6a7686; }
+.arm.on { border-color: var(--ac); background: linear-gradient(90deg, color-mix(in srgb, var(--ac) 22%, #1c2128), #1c2128 80%); box-shadow: 0 0 10px color-mix(in srgb, var(--ac) 30%, transparent); }
+.arm.on::before { opacity: 1; } .arm.on .pips i.on { background: var(--ac); }
+.arm.locked { opacity: .6; } .arm.locked em { color: #8a96a4; }
+.arm.shake { animation: shake .3s; }
+.bf-arm { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #c9d2dc; }
+.bf-arm i { width: 8px; height: 8px; transform: rotate(45deg); }
