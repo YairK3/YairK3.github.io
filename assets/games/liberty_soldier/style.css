@@ -418,6 +418,14 @@ button.big, .ship-card { clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px)
 #wpn.low #hpFill { background: linear-gradient(#ff7a6a, #e8402e); animation: blink .5s infinite alternate; }
 #wpn.low { border-left-color: var(--red); box-shadow: inset 6px 0 18px -10px var(--red); }
 #wpn.heal #hpFill { background: linear-gradient(#b8ffc0, #6ee07a); }
+/* piloting the walker: armour bar in steel blue, rocket pips, pilot health in the stamina strip */
+#wpn.mech #hpFill { background: linear-gradient(#bfe8ff, #4fc3ff); }
+#wpn.mech.low #hpFill { background: linear-gradient(#ff7a6a, #e8402e); }
+#wpn.mech #stFill { background: #7dff8a; }
+#wpn.mech #slot { color: #4fc3ff; }
+#magPips i.rk { width: 4px; }
+#magPips i.rk.on { background: #ff9a4a; }
+#magPips .rkl { font-size: 11px; letter-spacing: 1px; opacity: .7; margin-left: 4px; }
 .w-stam { height: 3px; margin: 4px 0 0 20px; background: rgba(255,255,255,.08); }
 .w-stam i { display: block; height: 100%; background: #9fe8ff; transition: width .1s linear; }
 #wpn .w-kit { display: flex; align-items: center; gap: 12px; margin-top: 6px; }

@@ -177,6 +177,7 @@ const AU = (() => {
     shieldhit() { if (!has('glass')) return false; smp('glass', 0.18, rand(1.6, 2)); tone(rand(600, 800), 0.18, 'sine', 0.08, 0.8); },
     shieldbreak() { if (!has('glass')) return false; smp('glass', 0.6, 1); smp('field', 0.3, 0.6); },
     jump() { if (!has('thrust')) return false; smp('thrust', 1, 1.2, 0, rand(0, 3), 0.55); tone(60, 0.4, 'sawtooth', 0.1, 0.7); },
+    mechstep() { if (!has('punchH', 'metH')) return false; smp('punchH', 0.7, rand(0.5, 0.58)); smp('metH', 0.18, rand(0.6, 0.7), 0.03); tone(40, 0.3, 'sine', 0.35, 0.6); },
     jumpland() { if (!has('punchH')) return false; smp('punchH', 0.55, 0.75); hiss(0.25, 0.3, 600, 1, 0.3); },
     nuke() { if (!has('lowBoom', 'crunchBig')) return false; smp('lowBoom', 1, 0.6); smp('crunchBig', 1, 0.55); smp('lowThud', 0.8, 0.5, 0.6); tone(32, 3.5, 'sine', 0.7, 0.5, 0.02); hiss(4, 0.5, 700, 1, 0.08, 0.05); },
     meteorhit() { if (!has('lowThud')) return false; smp('lowThud', 0.9, 0.75); tone(52, 0.9, 'sine', 0.6, 0.5); hiss(0.8, 0.45, 600, 0.7, 0.1); for (let i = 0; i < 4; i++) tone(rand(90, 160), 0.18, 'sine', 0.1, 0.5, 0.12 + i * 0.09); },
@@ -313,6 +314,10 @@ const AU = (() => {
     meteorfall() { const o = tone(70, 1.3, 'sine', 0.22, 0.6, 0, null, 1.0); hiss(1.3, 0.3, 160, 0.7, 3.5, 0, 'lowpass', null, 1.05); tone(140, 1.2, 'triangle', 0.04, 0.55, 0.1, null, 0.9); },
     meteorhit() { tone(58, 0.9, 'sine', 0.75, 0.45); tone(36, 1.1, 'sine', 0.55, 0.7, 0.02); hiss(0.9, 0.6, 700, 0.7, 0.1); hiss(0.2, 0.25, 1400, 0.7, 0.3); for (let i = 0; i < 4; i++) tone(rand(90, 160), 0.18, 'sine', 0.12, 0.5, 0.12 + i * 0.09); }, // thump, earth crunch, falling rubble
     siren() { for (let i = 0; i < 2; i++) tone(330, 0.9, 'sawtooth', 0.12, 2.2, i * 0.95, null, 0.3); },
+    /* the walker */
+    mechstep() { thump(55, 0.35, 0.7); tone(38, 0.3, 'sine', 0.35, 0.6); clank(320, 0.06, 0.03); hiss(0.18, 0.12, 900, 1, 0.4, 0.02); }, // heavy foot down, servo clank
+    mechgun() { gun(0.7, 1900, 1200, 55, 1.6, 0.6, 3.5); tone(70, 0.18, 'sine', 0.3, 0.5); }, // autocannon: deeper and fatter than the MG
+    mechboot() { tone(90, 0.6, 'sawtooth', 0.06, 2.2, 0, null, 0.2); [330, 440, 660].forEach((f, i) => tone(f, 0.12, 'square', 0.04, 1, 0.3 + i * 0.1)); clank(500, 0.06, 0.05); }, // hatch, servo spin-up, three chirps
     heron() { tone(90, 4, 'sawtooth', 0.05, 1.4, 0, null, 2); hiss(4, 0.25, 1200, 1.5, 1.8, 0, 'bandpass', null, 2); const o = tone(46, 4, 'square', 0.04, 1, 0, null, 2); }, // dropship turbines spooling in
   };
   /* ---- loops ---- */

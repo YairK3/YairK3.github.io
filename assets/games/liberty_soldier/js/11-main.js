@@ -13,6 +13,7 @@ input.onDown = (code, e) => {
   if (G.termPanel && ARROW_OF[code]) { termArrow(ARROW_OF[code]); return; }
   if (code === 'Space') { if (SAVE.acc.sticky && CM.open) closeMenu(); else openMenu(); return; } // Toggle mode: Space opens and closes the menu
   if (CM.open && ARROW_OF[code]) { menuArrow(ARROW_OF[code], code); if (!(CM.via === 'arrows' && !code.startsWith('Arrow'))) return; }
+  if (walkerKey(code)) return; // piloting: E climbs out, kit keys do nothing
   if (code === 'KeyR') startReload();
   else if (code === 'KeyG') throwGrenade();
   else if (code === 'KeyF') useStim();
@@ -37,13 +38,13 @@ addEventListener('mousemove', e => { mouse.sx = e.clientX; mouse.sy = e.clientY;
 cv.addEventListener('mousedown', e => {
   mouse.sx = e.clientX; mouse.sy = e.clientY;
   if (G.state !== 'play') return;
-  if (e.button === 2) { cancelReady(); return; }
-  if (e.button === 1) { e.preventDefault(); meleeAttack(); return; }
+  if (e.button === 2) { if (!CM.ready && G.player.mech) mouse.rdown = true; cancelReady(); return; } // RMB: walker rockets
+  if (e.button === 1) { e.preventDefault(); if (!G.player.mech) meleeAttack(); return; }
   if (e.button !== 0) return;
   if (CM.ready) { throwBeacon(); mouse.down = true; mouse.consumed = true; return; }
   mouse.down = true; mouse.consumed = false;
 });
-addEventListener('mouseup', e => { if (e.button === 0) { mouse.down = false; mouse.consumed = false; } });
+addEventListener('mouseup', e => { if (e.button === 0) { mouse.down = false; mouse.consumed = false; } if (e.button === 2) mouse.rdown = false; });
 cv.addEventListener('contextmenu', e => e.preventDefault());
 $('tut').addEventListener('click', e => { if (e.target.id === 'tutSkip') { endTutorial(true); e.stopPropagation(); } });
 /* wheel: one swap per scroll gesture. A trackpad swipe (and its momentum) sends dozens of small events, so add them up
@@ -107,7 +108,7 @@ function musicMood() {
 /* footfalls while you walk or sprint: one every 44 units walking, 34 sprinting; none while diving, jumping, prone or in the drop */
 let stepD = 0;
 function footsteps(dt) {
-  const p = G.player; if (!p || p.dead || p.dropT > 0 || p.diveT > 0 || p.proneT > 0 || p.jumpT > 0 || p.ragT > 0) return;
+  const p = G.player; if (!p || p.dead || p.dropT > 0 || p.diveT > 0 || p.proneT > 0 || p.jumpT > 0 || p.ragT > 0 || p.mech) return; // the walker has its own footfalls
   const sp = Math.hypot(p.vx || 0, p.vy || 0); if (sp < 40) { stepD = 0; return; }
   stepD += sp * dt;
   if (stepD > (p.sprint ? 34 : 44)) { stepD = 0; AU.play('step', p.sprint ? 1.5 : 1); }

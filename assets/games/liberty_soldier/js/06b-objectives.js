@@ -122,7 +122,7 @@ function updateObjectives(dt) {
           msg(g.cells < 3 ? 'Warden core installed (' + g.cells + '/3)' : 'All Warden cores installed', '#4fc3ff'); AU.play('done'); storyLine(RELAY_LINES[g.cells - 1]);
           if (g.cells < 3) { grantBonus('napalm2', 2); spawnGroup(g.x, g.y, (2 + L * 0.6) * hiveFactor(), 480, 680, true); }
         }
-      } else if (alive && !carrying() && p.diveT <= 0 && p.ragT <= 0 && !c.cool && d2(p.x, p.y, c.x, c.y) < 28 * 28) {
+      } else if (alive && !p.mech && !carrying() && p.diveT <= 0 && p.ragT <= 0 && !c.cool && d2(p.x, p.y, c.x, c.y) < 28 * 28) {
         c.carried = true; msg('Warden core picked up: carry it to the relay (E to drop)', '#ffd23c'); AU.play('pickup');
         if (!c.touched) { c.touched = true; spawnGroup(c.x, c.y, (2 + L * 0.8) * hiveFactor(), 480, 680, true); } // the bugs feel it move
       }
