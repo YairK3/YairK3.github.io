@@ -404,7 +404,7 @@ function genRoost(w, level, clear) {
 }
 function roostStart(w) {
   const ro = w.roost; if (!ro || ro.dead || G.tut) return;
-  for (let i = 0; i < 4; i++) { const a = spawnAlien('flyer', ro.x + rand(-60, 60), ro.y - 70 + rand(-40, 40), false, true); if (a) { a.emerge = 0; a.home = ro; a.hr = rand(45, 110); a.h = 60; } }
+  for (let i = 0; i < 4 && G.aliens.length < Math.round(G.maxAliens * 0.6); i++) { const a = spawnAlien('flyer', ro.x + rand(-60, 60), ro.y - 70 + rand(-40, 40), false, true); if (a) { a.emerge = 0; a.home = ro; a.hr = rand(45, 110); a.h = 60; } }
 }
 function updateRoost(dt, alive) {
   const ro = G.world.roost, p = G.player; if (!ro || ro.dead) return;
