@@ -104,6 +104,7 @@ const OBJ_ICON = { // 48×48 objective glyphs in the stratagem icon style (fill 
   extract: '<path d="M24 2l9 12v18l6 6v6l-9-4H18l-9 4v-6l6-6V14z"/><path class="h" d="M21 16h6v6h-6z"/><path class="h" d="M20 40h8l-4 7z"/>',
   hazard: '<path d="M24 3l22 40H2z"/><path class="h" d="M21 16h6l-1 14h-4zM21 34h6v5h-6z"/>',
   order: '<path d="M24 2l6.5 14 15.5 1.7-11.6 10.4 3.3 15.3L24 35.5l-13.7 7.9 3.3-15.3L2 17.7l15.5-1.7z"/><path class="h" d="M24 9l3.8 8.5-3.8.5-3.8-.5z"/>',
+  roost: '<path d="M18 46l3-24 3-20 3 20 3 24z"/><path class="h" d="M22 30h4v4h-4zM22.5 18h3v4h-3z"/><path d="M4 10c4-2 7-1 9 2 2-3 5-4 9-2-4 0-6 2-9 5-3-3-5-5-9-5zM30 20c3-2 6-1 7 2 2-3 4-3 7-2-3 0-5 2-7 4-2-2-4-4-7-4z"/>',
   samples: '<path d="M17 3h14v5h-2v11l11 20c2 4 0 6-4 6H12c-4 0-6-2-4-6l11-20V8h-2z"/><path class="h" d="M13 33h22l3 6c1 2 0 3-2 3H12c-2 0-3-1-2-3z"/>',
 };
 const EMBLEM = '<img class="emblem" src="logo.svg" alt="">'; // the game logo (logo.svg: stencilled armour plate)
@@ -112,7 +113,7 @@ const objIcon = k => '<svg viewBox="0 0 48 48">' + (OBJ_ICON[k] || OBJ_ICON.orde
 function ocIcon(cls, text) {
   if (/\bhz\b/.test(cls)) return 'hazard';
   const t = text.toUpperCase();
-  for (const [re, k] of [[/UPLOAD/, 'uplink'], [/NEST|BREACH|BROOD|HIVE/, t.includes('BROOD') ? 'eggs' : 'nest'], [/RELAY|CORE/, 'relay'], [/CANTOR/, 'cantor'], [/TOWER/, 'tower'], [/BLACK BOX/, 'blackbox'], [/POST/, 'post'], [/EXTRACT|HERON|PAD/, 'extract'], [/ORDER/, 'order'], [/SAMPLE/, 'samples']]) if (re.test(t)) return k;
+  for (const [re, k] of [[/UPLOAD/, 'uplink'], [/NEST|BREACH|BROOD|HIVE/, t.includes('BROOD') ? 'eggs' : 'nest'], [/RELAY|CORE/, 'relay'], [/CANTOR/, 'cantor'], [/TOWER/, 'tower'], [/BLACK BOX/, 'blackbox'], [/POST/, 'post'], [/BELFRY/, 'roost'], [/EXTRACT|HERON|PAD/, 'extract'], [/ORDER/, 'order'], [/SAMPLE/, 'samples']]) if (re.test(t)) return k;
   return 'order';
 }
 const SMALL = {
@@ -220,6 +221,7 @@ function updateHUD(dt) {
     if (w.optional === 'tower') obj += card('o opt' + (G.optDone ? ' ok' : ''), 'SPORE TOWER', G.optDone ? '✔' : '', '');
     else if (w.blackbox) obj += card('y opt' + (G.optDone ? ' ok' : ''), 'BLACK BOX', G.optDone ? '✔' : w.blackbox.carried ? 'CARRYING' : '', '');
     else obj += extraOptCard(card);
+    obj += roostCard(card);
   } else if (G.result === 'win') obj += card('y ok', 'EXTRACTED', '');
   else if (G.shuttle && G.shuttle.state === 'wait') obj += card('y act', 'BOARD THE HERON', '', 'Stand on the ramp', G.shuttle.board || 0);
   else if (G.shuttle) obj += card('y act', 'HOLD THE PAD', '', 'The Heron is landing');
@@ -476,7 +478,7 @@ function showStart() {
           '<h3 class="br-h">Objectives</h3><div class="br-objs">' +
             mainBrief(objRow) +
             objRow('o', 'nest', w.nests.length + ' Nests', 'Destroy every hive nest. Grenades and explosives seal the holes.') +
-            optBrief(objRow) +
+            optBrief(objRow) + roostBrief(objRow) +
             objRow('y', 'extract', 'Extract', 'Call the Heron at the pad and hold for 60 s.') +
           '</div>' +
           '<div class="br-chips"><span class="chip" data-tip="The Super Destroyer leaves orbit after ' + (MISSION_LIMIT / 60) + ' minutes. After that: no stratagems, and dying ends the mission.">⏱ ' + (MISSION_LIMIT / 60) + ' MIN</span>' +

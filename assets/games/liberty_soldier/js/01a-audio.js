@@ -10,7 +10,7 @@ const AU = (() => {
   let ctx = null, master = null, noise = null, sfx = null, musBus = null, revIn = null, lp = null, muffleUntil = 0, mus = null, curve = null, crackleBuf = null, ambBed = null, nextClick = 0, nextThrob = 0;
   let OUT = null; // where the current one-shot's layers go (its positional gain)
   const last = Object.create(null);
-  const GAP = { flameon: 0.3, cannon: 0.05, shieldhit: 0.08, minetrip: 0.05, dog: 0.07, sentry: 0.06, hit: 0.03, die: 0.04, boom: 0.04, killtick: 0.04, crit: 0.05, growl: 0.12, rumble: 0.5, step: 0.12 };
+  const GAP = { flameon: 0.3, cannon: 0.05, shieldhit: 0.08, minetrip: 0.05, dog: 0.07, sentry: 0.06, hit: 0.03, die: 0.04, boom: 0.04, killtick: 0.04, crit: 0.05, growl: 0.12, screech: 0.15, rumble: 0.5, step: 0.12 };
   function init() {
     if (ctx) { if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume(); return; } // 'interrupted' is Safari after a call or lock screen
     try {
@@ -242,6 +242,7 @@ const AU = (() => {
     growl() { tone(95, 0.35, 'sawtooth', 0.12, 0.7); tone(142, 0.3, 'sawtooth', 0.05, 0.6, 0.03); hiss(0.25, 0.08, 700, 3, 0.6); }, // a hunter crouching to leap
     rumble() { tone(48, 1.4, 'sine', 0.35, 0.7); tone(72, 1.2, 'sawtooth', 0.07, 0.6); hiss(1.2, 0.12, 200, 1, 0.5); }, // the ground cracking open for a breach
     roar() { tone(70, 0.6, 'sawtooth', 0.18, 0.6); tone(105, 0.5, 'sawtooth', 0.08, 0.5); hiss(0.5, 0.2, 400, 2); },
+    screech() { tone(rand(1500, 1800), 0.4, 'sawtooth', 0.05, 1.6); tone(rand(2300, 2600), 0.32, 'square', 0.025, 1.4, 0.03); hiss(0.35, 0.07, 3800, 5, 1.3, 0, 'bandpass'); }, // a Descant about to dive
     acid() { hiss(0.15, 0.15, 1800, 6, 0.5); hiss(0.25, 0.08, 500, 4, 0.6, 0.05, 'bandpass'); },
     /* ---- explosions ---- */
     boom() { hiss(0.05, 0.5, 2400, 1, 0.5, 0, 'lowpass', grit(3)); hiss(0.7, 0.6, 900, 1, 0.12); tone(68, 0.45, 'sine', 0.45, 0.45); pops(3, 0.4, 1500, 0.05, 0.1); },

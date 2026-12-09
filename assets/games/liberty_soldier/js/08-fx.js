@@ -34,7 +34,7 @@ function castShadows(lg, w, lx, ly, R, alpha, amb, vis, bugs, ca, sa, cosHalf) {
   };
   if (SHK !== G.t) { SHK = G.t; SHROCKS.length = 0; for (const rk of w.rocks) if (vis(rk.x, rk.y, 700 + rk.r)) SHROCKS.push(rk); } // rocks near the screen, gathered once per frame for every light
   for (let i = 0; i < SHROCKS.length; i++) { const rk = SHROCKS[i]; if (vis(rk.x, rk.y, R * 0.5 + rk.r) && Math.abs(rk.x - lx) < R + rk.r && Math.abs(rk.y - ly) < R + rk.r) quad(rk.x, rk.y, rk.r * 0.82, 1); }
-  if (bugs) for (const a of G.aliens) if (a.r >= 16 && a.emerge <= 0 && Math.abs(a.x - lx) < R && Math.abs(a.y - ly) < R) quad(a.x, a.y, a.r * 0.8, 0.35);
+  if (bugs) for (const a of G.aliens) if (a.r >= 16 && a.emerge <= 0 && !a.under && Math.abs(a.x - lx) < R && Math.abs(a.y - ly) < R) quad(a.x, a.y, a.r * 0.8, 0.35);
   lg.fill(); lg.globalAlpha = 1; lg.globalCompositeOperation = 'lighter';
 }
 
@@ -216,7 +216,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   }
   // aliens: glowing eyes and acid sacs
   for (const a of G.aliens) {
-    if (a.emerge > 0 || !vis(a.x, a.y, 40)) continue;
+    if (a.emerge > 0 || a.under || !vis(a.x, a.y, 40)) continue;
     const hx = a.x + Math.cos(a.ang) * a.r * 1.1, hy = a.y + Math.sin(a.ang) * a.r * 1.1;
     E(hx, hy, a.type === 'brute' ? 16 : 10, '255,220,80', a.stalk && !stalkerSeen(a) ? 0.25 : 0.75); // a cloaked Stalker only shows faint eyes
     if (a.type === 'spitter') { L(a.x, a.y, 70, '255,170,40', 0.35); E(a.x - Math.cos(a.ang) * a.r * 0.8, a.y - Math.sin(a.ang) * a.r * 0.8, 26, '255,178,30', 0.55); }
