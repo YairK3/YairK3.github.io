@@ -21,6 +21,7 @@ input.onDown = (code, e) => {
   else if (code === 'KeyC' || code === 'ControlLeft' || code === 'ControlRight') startDive();
   else if (code === 'Digit1') swapWeapon(0);
   else if (code === 'Digit2') swapWeapon(1);
+  else if (code === 'Digit3') swapWeapon(2); // sidearm
   else if (code === 'KeyQ') swapWeapon();
   else if (code === 'KeyX') usePack();
   else if (code === 'Tab') { /* held: tactical map (drawn while keys.Tab) */ }

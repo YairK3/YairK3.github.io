@@ -73,6 +73,8 @@ function msg(text, color) {
 
 /* ---------- player ---------- */
 function primaryId() { const id = SAVE.primary; return PRIMARIES.includes(id) && isUnlocked(id) ? id : 'rifle'; }
+function sidearmId() { const id = SAVE.sidearm; return SIDEARMS.includes(id) && isUnlocked(id) ? id : 'pistol'; }
+function nadeId() { const id = SAVE.nade; return THROWABLES[id] && isUnlocked(id) ? id : 'frag'; }
 function hasBooster(id) { return SAVE.booster === id; }
 function armourId() { const id = SAVE.armour; return ARMOUR_BY_ID[id] && isUnlocked(id) ? id : DEFAULT_ARMOUR; }
 function armour() { return ARMOUR_BY_ID[armourId()]; }
@@ -81,7 +83,7 @@ function armourHas(k) { return armour().pas === k; }
 function moduleLvl(id) { return (SAVE.ship && SAVE.ship[id]) | 0; }
 function hasModule(id, tier) { return moduleLvl(id) >= (tier || 1); }
 function cdFactor() { return [1, 0.9, 0.82, 0.75][moduleLvl('cannons')]; }
-function maxNades() { return 4 + Math.min(2, moduleLvl('armory')) + (hasPerk('nade') ? 1 : 0) + (armourHas('bandolier') ? 2 : 0); }
+function maxNades() { return 4 + Math.min(2, moduleLvl('armory')) + (hasPerk('nade') ? 1 : 0) + (armourHas('bandolier') ? 2 : 0) + THROWABLES[nadeId()].extra; }
 function maxStims() { return 4 + Math.min(2, moduleLvl('armory')) + (hasModule('medical', 3) ? 1 : 0) + (hasPerk('stim') ? 1 : 0) + (armourHas('medkit') ? 2 : 0); }
 function makePack(id) {
   const d = PACKS[id], eng = hasModule('engineering', 2);
@@ -113,7 +115,7 @@ function usePack() {
 function makeWeapon(id) { const d = WEAPONS[id]; return { id, def: d, ammo: d.mag, mags: d.mags }; }
 function newPlayer(x, y) {
   return {
-    x, y, vx: 0, vy: 0, r: 13, hp: 100, ang: -Math.PI / 2, weapons: [makeWeapon(primaryId()), null], cur: 0, pack: null, jumpT: 0,
+    x, y, vx: 0, vy: 0, r: 13, hp: 100, ang: -Math.PI / 2, weapons: [makeWeapon(primaryId()), null, makeWeapon(sidearmId())], cur: 0, lastMain: 0, burstN: 0, pack: null, jumpT: 0,
     fireT: 0, reloadT: 0, stims: maxStims(), nades: maxNades() - 1, stam: 1, dead: false, respawnT: 0, inv: 0, walk: 0, hurtT: 0,
     dropT: 1.1, healT: 0, sprint: false, meleeT: 0, swing: 0, swingSide: 1, diveT: 0, proneT: 0, ragT: 0, ragAng: 0, spin: 0, rvx: 0, rvy: 0, dvx: 0, dvy: 0, diveA: 0,
   };
@@ -128,11 +130,15 @@ function startReload() {
   if (w.def.mag > 1) { const md = decal(p.x + rand(-6, 6), p.y + rand(-6, 6), 3, '#25272b', 6); md.rot = p.ang + rand(-1, 1); } // the old magazine drops, with whatever was left in it
   if (G.tut) G.tut.reloaded = true;
 }
+/* slots: 0 primary, 1 support, 2 sidearm. Q / wheel toggle primary and support (sidearm if there's no support); from the sidearm they go back. 3 again goes back too. */
 function swapWeapon(i) {
   const p = G.player;
-  if (i == null) i = p.cur ? 0 : 1;
+  if (i == null) i = p.cur === 2 ? p.lastMain : p.cur ? 0 : p.weapons[1] ? 1 : 2;
+  else if (i === 2 && p.cur === 2) i = p.lastMain;
+  if (!p.weapons[i]) i = i === 1 ? 0 : i;
   if (!p.weapons[i] || i === p.cur) return;
-  p.cur = i; p.reloadT = 0; p.fireT = 0.25; AU.play('equip');
+  if (p.cur !== 2) p.lastMain = p.cur;
+  p.cur = i; p.reloadT = 0; p.burstN = 0; p.fireT = i === 2 ? 0.08 : 0.25; AU.play('equip'); // the sidearm draws fast
 }
 function throwGrenade() {
   const p = G.player;
@@ -140,7 +146,8 @@ function throwGrenade() {
   p.nades--;
   const m = aimPoint(320);
   const dx = m.x - p.x, dy = m.y - p.y, d = Math.hypot(dx, dy) || 1;
-  G.nades.push({ x: p.x, y: p.y, sx: p.x, sy: p.y, tx: m.x, ty: m.y, t: 0, flight: 0.25 + d / 700, fuse: 1.6 });
+  const k = nadeId();
+  G.nades.push({ x: p.x, y: p.y, sx: p.x, sy: p.y, tx: m.x, ty: m.y, t: 0, flight: 0.25 + d / 700, fuse: k === 'contact' ? 9 : k === 'frag' ? 1.6 : 1.1, k });
   AU.play('nade');
 }
 function useStim() {
@@ -252,7 +259,7 @@ function respawn() {
   }
   p.x = x; p.y = y; p.vx = p.vy = 0; p.hp = 100; p.dead = false; p.ragT = p.diveT = p.proneT = p.jumpT = p.healT = 0; p.stam = 1; p.dropT = 2.8; p.inv = 0; p.reinforce = true; // blue beam first, then the pod (steerable with WASD)
   msg('WASD: steer your pod onto bugs', '#5aaaff');
-  p.weapons[0] = makeWeapon(primaryId()); p.cur = 0; p.reloadT = 0;
+  p.weapons[0] = makeWeapon(primaryId()); p.weapons[2] = makeWeapon(sidearmId()); p.cur = 0; p.lastMain = 0; p.burstN = 0; p.reloadT = 0;
   p.stims = Math.max(p.stims, 2); p.nades = Math.max(p.nades, 2);
   if (hasBooster('packed')) { p.weapons[0].mags = p.weapons[0].def.maxMags; p.stims = Math.max(p.stims, maxStims()); p.nades = Math.max(p.nades, maxNades()); }
 }
@@ -315,7 +322,7 @@ function updatePlayer(dt) {
     if (p.ragT <= 0) for (let i = 0; i < 8; i++) { const q = part(p.x, p.y, rand(-90, 90), rand(-90, 90), 1, 8, 'rgba(150,130,110,.4)', 0.92, 14); q.kind = 3; }
     return;
   }
-  if (p.reloadT > 0 && (p.diveT > 0 || p.jumpT > 0 || p.proneT > 0)) { p.reloadT -= dt; if (p.reloadT <= 0) { const rw = curWeapon(); rw.ammo = rw.def.mag; rw.mags--; p.reloadT = 0; } } // reloading carries on through dives and jumps
+  if (p.reloadT > 0 && (p.diveT > 0 || p.jumpT > 0 || p.proneT > 0)) { p.reloadT -= dt; if (p.reloadT <= 0) { const rw = curWeapon(); rw.ammo = rw.def.mag; if (!rw.def.inf) rw.mags--; p.reloadT = 0; } } // reloading carries on through dives and jumps
   if (p.diveT > 0) {
     p.diveT -= dt; p.x += p.dvx * dt; p.y += p.dvy * dt; p.vx = p.dvx * 0.3; p.vy = p.dvy * 0.3; pushOut(p, p.r, 380);
     if (p.diveT <= 0) { p.proneT = 0.35; for (let i = 0; i < 6; i++) { const q = part(p.x, p.y, rand(-70, 70), rand(-70, 70), 0.8, 7, 'rgba(150,130,110,.4)', 0.92, 12); q.kind = 3; } }
@@ -361,14 +368,17 @@ function updatePlayer(dt) {
   p.fireT -= dt;
   if (p.reloadT > 0) {
     p.reloadT -= dt;
-    if (p.reloadT <= 0) { w.ammo = d.mag; w.mags--; p.reloadT = 0; }
+    if (p.reloadT <= 0) { w.ammo = d.mag; if (!d.inf) w.mags--; p.reloadT = 0; }
   } else {
-    const firing = mouse.down && !mouse.consumed && !(held && !d.oneHand);
+    const trig = mouse.down && !mouse.consumed && !(held && !d.oneHand);
+    if (!mouse.down) p.trigLock = false;
+    const firing = d.burst ? p.burstN > 0 || (trig && !p.trigLock) : trig; // burst weapons: one burst per click
     if (!firing && (p.heat || 0) > 4 && Math.random() < dt * 12) { const q = part(p.x + Math.cos(p.ang) * 24, p.y + Math.sin(p.ang) * 24, rand(-10, 10), -rand(10, 30), 0.9, 3, 'rgba(190,190,190,.35)', 0.95, 8); q.kind = 3; } // muzzle smoke after a burst
     if (!firing) p.heat = Math.max(0, (p.heat || 0) - dt * 6);
     if (firing && !G.menu.ready && !G.menu.open && !p.sprint && p.fireT <= 0) {
       if (w.ammo > 0) {
         w.ammo--; p.fireT = d.rate;
+        if (d.burst) { if (p.burstN <= 0) { p.burstN = d.burst; p.trigLock = true; } if (--p.burstN > 0 && w.ammo > 0) p.fireT = d.rate; else { p.burstN = 0; p.fireT = d.gap; } }
         const mx2 = p.x + Math.cos(p.ang) * 20, my2 = p.y + Math.sin(p.ang) * 20;
         let a = p.ang;
         if (d.arc) { fireArc(p, d, mx2, my2); G.shots++; }
@@ -389,11 +399,43 @@ function updatePlayer(dt) {
         G.kick.x -= Math.cos(p.ang) * (d.recoil || 0); G.kick.y -= Math.sin(p.ang) * (d.recoil || 0); G.bloom = Math.min(14, G.bloom + (d.recoil || 0) * 0.9); p.heat = (p.heat || 0) + 1; // recoil
         const kick = d.backblast || d.pierce ? 120 : d.flame ? 1 : 8; p.vx -= Math.cos(p.ang) * kick; p.vy -= Math.sin(p.ang) * kick;
         if (d.flame) AU.loop('flame'); else AU.play(d.sound);
-        G.noise = Math.max(G.noise || 0, (d.flame ? 220 : d.blast || d.backblast ? 520 : d.pierce ? 480 : d.oneHand ? 300 : 380) * (hasModule('scramblers', 3) ? 0.7 : 1)); // bugs hear gunfire
+        G.noise = Math.max(G.noise || 0, (d.noise || (d.flame ? 220 : d.blast || d.backblast ? 520 : d.pierce ? 480 : d.oneHand ? 300 : 380)) * (hasModule('scramblers', 3) ? 0.7 : 1)); // bugs hear gunfire
         if (w.ammo === 0 && w.mags > 0) startReload();
       } else if (w.mags > 0) startReload();
-      else { AU.play('empty'); p.fireT = 0.3; if (p.cur === 1 && p.weapons[0]) { msg('Out of ammo'); swapWeapon(0); } }
+      else { AU.play('empty'); p.fireT = 0.3; if (p.cur !== 2) { const pw = p.weapons[0]; msg('Out of ammo'); swapWeapon(p.cur === 1 && pw.ammo + pw.mags > 0 ? 0 : 2); } } // fall back to the primary, then the sidearm
     }
+  }
+}
+
+/* a thrown grenade goes off, by type (THROWABLES). Armory T3 widens the blasts 30%. */
+function nadeBlast(n) {
+  const k = n.k || 'frag', wide = hasModule('armory', 3) ? 1.3 : 1;
+  if (k === 'frag') explode(n.x, n.y, 110 * wide, 260, true);
+  else if (k === 'contact') explode(n.x, n.y, 78 * wide, 210, true);
+  else if (k === 'firebrand') { explode(n.x, n.y, 55 * wide, 70, true, true); G.fires.push({ x: n.x, y: n.y, r: 85 * wide, life: 8, max: 8 }); AU.play('napalm', 0, n.x, n.y); }
+  else if (k === 'stunnade') {
+    const R = 150 * wide; stunArea(n.x, n.y, R, 4, 2, 0.8);
+    G.booms.push({ x: n.x, y: n.y, r: R, t: 0, max: 0.6, color: '120,200,255', stun: 1 }); addLight(n.x, n.y, R * 1.6, '150,215,255', 0.25, 1.6);
+    for (let i = 0; i < 28; i++) { const a = Math.random() * TAU, r = Math.random() * R; part(n.x + Math.cos(a) * r, n.y + Math.sin(a) * r, 0, 0, rand(0.3, 0.8), 3, '#9fe8ff', 0.9); }
+    AU.play('stun', 0, n.x, n.y); G.noise = Math.max(G.noise || 0, 200);
+  } else if (k === 'smokecan') { G.smokes.push({ x: n.x, y: n.y, r: 0, R: 115 * wide, life: 12, max: 12 }); AU.play('smoke', 0, n.x, n.y); }
+  if (n.hole) killHole(n.hole.n, n.hole.h); // only blast types ever drop into a hole
+}
+/* smoke clouds: grow over 1 s, block bug line of sight (lineOfSight), thin out over the last 2 s */
+G.smokes = [];
+function smokeBlocks(x0, y0, x1, y1) {
+  for (const s of G.smokes) {
+    const r = s.r * Math.min(1, s.life / 2) * 0.85; if (r < 20) continue;
+    const dx = x1 - x0, dy = y1 - y0, L = dx * dx + dy * dy || 1, t = clamp(((s.x - x0) * dx + (s.y - y0) * dy) / L, 0, 1);
+    if (d2(s.x, s.y, x0 + dx * t, y0 + dy * t) < r * r) return true;
+  }
+  return false;
+}
+function updateSmokes(dt) {
+  for (let i = G.smokes.length - 1; i >= 0; i--) {
+    const s = G.smokes[i]; s.life -= dt; s.r = Math.min(s.R, s.r + s.R * dt * 1.4);
+    if (s.life <= 0) { G.smokes.splice(i, 1); continue; }
+    if (fxOn() && Math.random() < dt * 6 && s.life > 1.5) { const a = Math.random() * TAU, rr = Math.random() * s.r * 0.8, q = part(s.x + Math.cos(a) * rr, s.y + Math.sin(a) * rr, rand(-12, 12), rand(-12, 6), rand(1.5, 2.5), rand(10, 16), 'rgba(170,175,180,.35)', 0.97, 26); q.kind = 3; }
   }
 }
 
@@ -537,6 +579,7 @@ function alienType() {
 /* line of sight: blocked by rocks (sampled every 40 units) */
 /* rocks and battle props (wrecks, bunkers...) block a bug's view */
 function lineOfSight(x0, y0, x1, y1) {
+  if (G.smokes.length && smokeBlocks(x0, y0, x1, y1)) return false; // smoke grenades
   const d = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, (d / 30) | 0), props = G.world.props;
   for (let i = 1; i < n; i++) {
     const f = i / n, x = x0 + (x1 - x0) * f, y = y0 + (y1 - y0) * f;
@@ -990,6 +1033,7 @@ function updateEffects(dt) {
   if (G.fires.length && fxOn()) for (const f of G.fires) if (Math.random() < dt * 5 && d2(f.x, f.y, G.cam.x, G.cam.y) < 900 * 900) { const q = part(f.x + rand(-f.r, f.r) * 0.6, f.y + rand(-f.r, f.r) * 0.6, rand(-20, 20), -rand(30, 70), rand(1, 2.2), rand(0.8, 1.4), Math.random() < 0.5 ? '#ffb050' : '#ff7a2a', 0.96); q.kind = 7; } // embers off fires (visual)
   G.windA += dt * 0.05; G.wind.x = Math.cos(G.windA) * 16; G.wind.y = Math.sin(G.windA) * 7 - 5;
   for (let i = G.booms.length - 1; i >= 0; i--) { const b = G.booms[i]; b.t += dt; if (b.t >= b.max) G.booms.splice(i, 1); }
+  updateSmokes(dt);
   // grenades
   for (let i = G.nades.length - 1; i >= 0; i--) {
     const n = G.nades[i];
@@ -997,10 +1041,11 @@ function updateEffects(dt) {
     if (n.t < n.flight) { const f = n.t / n.flight; n.x = lerp(n.sx, n.tx, f); n.y = lerp(n.sy, n.ty, f); n.h = Math.sin(f * Math.PI) * 40; }
     else {
       n.h = 0;
-      if (!n.landed) { n.landed = true; const hit = holeNear(n.x, n.y, 30); if (hit) { n.x = hit.h.x; n.y = hit.h.y; n.hole = hit; n.fuse = Math.min(n.fuse, 0.3); } } // it rolls into the hole
+      if (!n.landed) { n.landed = true; const T = THROWABLES[n.k || 'frag'], hit = T.seal && holeNear(n.x, n.y, 30); if (hit) { n.x = hit.h.x; n.y = hit.h.y; n.hole = hit; n.fuse = Math.min(n.fuse, 0.3); } else if (n.k === 'contact') n.fuse = 0; } // it rolls into the hole (stun and smoke bounce off)
     }
+    if (n.k === 'contact' && !n.landed && n.t > 0.08) { queryAliens(n.x, n.y, 12 + ALIEN_REACH); for (let q = 0; q < nearN; q++) { const a = G.aliens[NEAR[q]]; if (a.hp > 0 && a.emerge <= 0 && d2(a.x, a.y, n.x, n.y) < (a.r + 6) ** 2) { n.fuse = 0; break; } } } // goes off on the first bug it touches
     n.fuse -= dt;
-    if (n.fuse <= 0) { explode(n.x, n.y, hasModule('armory', 3) ? 143 : 110, 260, true); if (n.hole) killHole(n.hole.n, n.hole.h); G.nades.splice(i, 1); }
+    if (n.fuse <= 0) { G.nades.splice(i, 1); nadeBlast(n); }
   }
   // bile globs and puddles
   const pl = G.player;

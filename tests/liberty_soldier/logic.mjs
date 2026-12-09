@@ -204,6 +204,53 @@ try {
     check(r.tips, 'every armour tooltip names its passive');
   }
 
+  console.log('Sidearms and throwables');
+  {
+    const r = await page.evaluate(() => {
+      const o = {};
+      const sv = sanitizeSave({ sidearm: 'revolver', nade: 'smokecan' }); o.save = sv.sidearm === 'revolver' && sv.nade === 'smokecan' && sanitizeSave({}).sidearm === 'pistol' && sanitizeSave({}).nade === 'frag';
+      SAVE.sidearm = 'revolver'; SAVE.nade = 'stunnade'; o.locked = sidearmId() === 'pistol' && nadeId() === 'frag'; // locked picks fall back
+      SAVE.unlocked = (SAVE.unlocked || START_UNLOCKED.slice()).concat(['revolver', 'mpistol', 'contact', 'firebrand', 'stunnade', 'smokecan']);
+      SAVE.sidearm = 'mpistol'; SAVE.nade = 'smokecan'; startMission(2); G.state = 'play'; G.aliens.length = 0;
+      const p = G.player; p.dropT = 0; G.intro = null;
+      o.slot = p.weapons[2] && p.weapons[2].id === 'mpistol' && maxNades() === 4 + Math.min(2, moduleLvl('armory')) + THROWABLES.smokecan.extra + (hasPerk('nade') ? 1 : 0);
+      swapWeapon(2); o.drawn = p.cur === 2 && p.fireT <= 0.1; swapWeapon(2); o.back = p.cur === 0;
+      // a burst: one click fires exactly three rounds
+      swapWeapon(2); p.fireT = 0; const w = p.weapons[2], a0 = w.ammo; mouse.down = true; mouse.consumed = false;
+      for (let i = 0; i < 30; i++) updatePlayer(0.016); mouse.down = false; for (let i = 0; i < 30; i++) updatePlayer(0.016);
+      o.burst = a0 - w.ammo;
+      // endless spare magazines
+      w.ammo = 0; const m0 = w.mags; startReload(); for (let i = 0; i < 120; i++) updatePlayer(0.016); o.inf = w.ammo === w.def.mag && w.mags === m0;
+      // fires one-handed while carrying
+      o.oneHand = SIDEARMS.every(k => WEAPONS[k].oneHand && WEAPONS[k].inf && AU.names().includes(WEAPONS[k].sound));
+      // out of ammo on the primary falls back to the sidearm
+      swapWeapon(0); p.weapons[0].ammo = 0; p.weapons[0].mags = 0; p.fireT = 0; mouse.down = true; updatePlayer(0.016); mouse.down = false; o.fallback = p.cur === 2;
+      // smoke blocks line of sight; stun grenade stuns; frag in a bug hole seals it, smoke doesn't
+      const x = p.x + 300, y = p.y; o.losBefore = lineOfSight(p.x, p.y, x, y);
+      nadeBlast({ x: p.x + 150, y: p.y, k: 'smokecan' }); for (let i = 0; i < 80; i++) updateSmokes(0.016);
+      o.smoke = !lineOfSight(p.x, p.y, x, y);
+      const b = spawnAlien('brute', p.x + 200, p.y + 200, true, true); b.emerge = 0; buildAlienGrid(); nadeBlast({ x: b.x, y: b.y, k: 'stunnade' }); o.stun = b.stun > 1.5;
+      const n = G.world.nests[0], h = n.holes.find(q => !q.dead);
+      G.nades.push({ x: h.x + 10, y: h.y, sx: h.x + 10, sy: h.y, tx: h.x + 10, ty: h.y, t: 0, flight: 0.01, fuse: 1.1, k: 'smokecan' });
+      for (let i = 0; i < 90; i++) updateEffects(0.016); o.smokeHole = !h.dead;
+      G.nades.push({ x: h.x + 10, y: h.y, sx: h.x + 10, sy: h.y, tx: h.x + 10, ty: h.y, t: 0, flight: 0.01, fuse: 1.6, k: 'frag' });
+      for (let i = 0; i < 90; i++) updateEffects(0.016); o.fragHole = h.dead;
+      SAVE.sidearm = 'pistol'; SAVE.nade = 'frag';
+      return o;
+    });
+    check(r.save, 'sidearm and throwable picks survive sanitizeSave, with defaults');
+    check(r.locked, 'locked picks fall back to the Steward and frag');
+    check(r.slot, 'the sidearm sits in slot 3 and the throwable changes the grenade count');
+    check(r.drawn && r.back, 'key 3 draws the sidearm fast and puts it away again');
+    check(r.burst === 3, 'the Hornet fires a three-round burst per click (' + r.burst + ')');
+    check(r.inf, 'sidearm reloads never use up spare magazines');
+    check(r.oneHand, 'every sidearm is one-handed, endless and has its own sound');
+    check(r.fallback, 'an empty primary falls back to the sidearm');
+    check(r.losBefore && r.smoke, 'a smoke cloud blocks line of sight');
+    check(r.stun, 'a stun grenade stuns a brute');
+    check(r.smokeHole && r.fragHole, 'smoke bounces off a bug hole, a frag seals it');
+  }
+
   console.log('Carry-over between missions');
   {
     const r = await page.evaluate(() => {
@@ -215,7 +262,7 @@ try {
       G.carried = { c: 9, r: 3 }; G.kills = 44; G.clock = 900; G.deaths = 3; G.noise = 500; G.blastSrc = 'x'; G.hitMark = { t: 1 };
       G.player.hp = 3; G.player.pack = makePack('jump');
       startMission(4);
-      const empty = ['fires', 'gas', 'strikes', 'mines', 'beacons', 'pods', 'turrets', 'booms', 'nades'];
+      const empty = ['fires', 'gas', 'strikes', 'mines', 'beacons', 'pods', 'turrets', 'booms', 'nades', 'smokes'];
       for (const k of empty) if (G[k].length) bad.push(k + ' not cleared (' + G[k].length + ')');
       if (G.aliens.some(a => a.aggro)) bad.push('aggro bugs kept');
       if (G.carried.c || G.carried.r) bad.push('carried samples kept');

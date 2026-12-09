@@ -206,13 +206,15 @@ function draw(dt) {
   for (const n of G.nades) {
     if (n.hole) continue; // dropped into a bug hole
     ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.arc(n.x, n.y, 4, 0, TAU); ctx.fill();
-    ctx.fillStyle = n.fuse < 0.5 && Math.sin(G.t * 40) > 0 ? '#ff4' : '#3a4a2a'; ctx.beginPath(); ctx.arc(n.x, n.y - (n.h || 0), 5, 0, TAU); ctx.fill();
+    ctx.fillStyle = n.fuse < 0.5 && Math.sin(G.t * 40) > 0 ? '#ff4' : THROWABLES[n.k || 'frag'].col; ctx.beginPath(); ctx.arc(n.x, n.y - (n.h || 0), 5, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(230,230,210,.5)'; ctx.fillRect(n.x - 1.5, n.y - (n.h || 0) - 6, 3, 2.5); // cap
   }
 
   // aliens
   for (const a of G.aliens) if (vis(a.x, a.y, a.r * 2.2)) drawAlien(a);
   drawAreaOver(vis);
   drawLobs();
+  drawSmokes(vis);
   // player
   if (!p.dead && !(G.shuttle && G.shuttle.state === 'leave')) drawPlayer(p);
   else if (p.dead && p.deadX != null) drawDeadSoldier(p);
@@ -405,6 +407,20 @@ function soldierLit(cx, cy, rx, ry, lx, ly, k) {
   g.addColorStop(0, 'rgba(255,250,232,' + k * 0.4 + ')'); g.addColorStop(0.3, 'rgba(255,250,232,0)'); g.addColorStop(0.55, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(30,22,10,' + Math.min(0.75, k * 1.1) + ')');
   ctx.fillStyle = g; ctx.fill();
 }
+/* smoke grenade clouds: overlapping soft grey puffs that churn slowly; drawn over the bugs, under the soldier */
+function drawSmokes(vis) {
+  for (const s of G.smokes) {
+    if (!vis(s.x, s.y, s.R + 40)) continue;
+    const fade = Math.min(1, s.life / 2) * Math.min(1, (s.max - s.life) / 0.3);
+    for (let i = 0; i < 9; i++) {
+      const a = i / 9 * TAU + G.t * 0.15 * (i % 2 ? 1 : -1), d = i ? s.r * 0.45 : 0, x = s.x + Math.cos(a) * d, y = s.y + Math.sin(a) * d - (i ? 0 : 6), r = s.r * (i ? 0.6 : 0.8) + Math.sin(G.t * 0.8 + i) * 4;
+      if (r < 2) continue;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, 'rgba(178,182,186,' + 0.6 * fade + ')'); g.addColorStop(0.6, 'rgba(150,155,160,' + 0.42 * fade + ')'); g.addColorStop(1, 'rgba(140,145,150,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+    }
+  }
+}
 function drawPlayer(p) {
   if (p.dropT > 0) { // drop pod (mission start and reinforcements: a blue beam marks the spot first)
     if (p.reinforce) drawBeam(p.x, p.y, '90,170,255', 1);
@@ -463,10 +479,13 @@ function drawPlayer(p) {
   const rk = w.def.rate ? clamp((p.fireT - w.def.rate + 0.06) / 0.06, 0, 1) : 0; // recoil kick right after a shot
   const rot = p.reloadT > 0 ? -0.6 * Math.sin((1 - p.reloadT / (p.reloadMax || w.def.reload)) * Math.PI) : p.sprint && sp > 0.5 ? -0.45 : 0; // reload tilt / port arms when sprinting
   ctx.save(); ctx.translate(-rk * (1.5 + (w.def.recoil || 1) * 0.4), 0); if (rot) { ctx.translate(6, 4); ctx.rotate(rot); ctx.translate(-6, -4); }
-  const long = { rocket: 30, mg: 28, rail: 34, flame: 24, gl: 22, smg: 17, dmr: 31, shotgun: 25, arc: 24 }[w.id] || 24, gh = w.id === 'rocket' || w.id === 'gl' ? 7 : w.id === 'dmr' || w.id === 'smg' ? 4 : 5;
-  ctx.fillStyle = '#16191e'; ctx.fillRect(4, 2.5, long, gh);
-  ctx.fillStyle = '#3c424a'; ctx.fillRect(6, 3.3, long * 0.45, 2);
-  ctx.fillStyle = 'rgba(200,215,230,.35)'; ctx.fillRect(5, 2.6, long - 2, 0.7); // metal edge catching the light
+  const side = w.def.side, bx = side ? 14 : 4; // sidearms: a short pistol held out at arm's length
+  const long = side ? { revolver: 15, mpistol: 13 }[w.id] || 12 : { rocket: 30, mg: 28, rail: 34, flame: 24, gl: 22, smg: 17, dmr: 31, shotgun: 25, arc: 24 }[w.id] || 24, gh = side ? 4 : w.id === 'rocket' || w.id === 'gl' ? 7 : w.id === 'dmr' || w.id === 'smg' ? 4 : 5;
+  if (side) { ctx.fillStyle = '#22262c'; ctx.fillRect(bx, 4.5, 3.2, 5.5); if (w.id === 'mpistol') { ctx.fillStyle = '#16191e'; ctx.fillRect(bx + 0.4, 9.5, 2.4, 4); } } // grip (and the Hornet's long magazine)
+  ctx.fillStyle = '#16191e'; ctx.fillRect(bx, 2.5, long, gh);
+  ctx.fillStyle = '#3c424a'; ctx.fillRect(bx + 2, 3.3, long * 0.45, side ? 1.4 : 2);
+  ctx.fillStyle = 'rgba(200,215,230,.35)'; ctx.fillRect(bx + 1, 2.6, long - 2, 0.7); // metal edge catching the light
+  if (w.id === 'revolver') { ctx.fillStyle = '#3a3f46'; ctx.beginPath(); ctx.arc(bx + 4, 4.2, 2.7, 0, TAU); ctx.fill(); ctx.fillStyle = '#c9a14a'; ctx.fillRect(bx + 3.4, 3.6, 1.2, 1.2); }
   if (w.id === 'smg') { ctx.fillStyle = '#16191e'; ctx.fillRect(11, 6.5, 3, 5); }
   if (w.id === 'shotgun') { ctx.fillStyle = '#0e1013'; ctx.fillRect(14, 2.5, 15, 1.6); ctx.fillRect(14, 5.6, 15, 1.6); ctx.fillStyle = '#6a4a2a'; ctx.fillRect(13, 2, 5, 6); }
   if (w.id === 'dmr') { ctx.fillStyle = '#22262c'; ctx.fillRect(9, -0.8, 9, 3.2); ctx.fillStyle = '#6ff0ff'; ctx.fillRect(17.2, 0, 1, 1.6); }
@@ -477,7 +496,7 @@ function drawPlayer(p) {
   if (w.id === 'rail') { ctx.fillStyle = '#9fe8ff'; ctx.fillRect(12, 4, 22, 1.6); }
   if (w.id === 'flame') { ctx.fillStyle = '#b4502a'; ctx.beginPath(); ctx.arc(-12, 0, 6, 0, TAU); ctx.fill(); ctx.fillStyle = '#ffb347'; ctx.beginPath(); ctx.arc(28, 5, 2 + Math.random(), 0, TAU); ctx.fill(); }
   if (rk > 0.2 && !w.def.flame && !w.def.arc && w.id !== 'rocket') { // muzzle flash: a hot core and three uneven tongues
-    const mx = 4 + long + 1, my = 2.5 + gh / 2, fk = rk * (w.def.mag <= 1 || w.id === 'shotgun' || w.id === 'rail' || w.id === 'dmr' ? 1.5 : 1), go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter';
+    const mx = bx + long + 1, my = 2.5 + gh / 2, fk = rk * (w.def.mag <= 1 || w.id === 'shotgun' || w.id === 'rail' || w.id === 'dmr' ? 1.5 : 1), go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter';
     const f1 = (7 + Math.random() * 6) * fk, f2 = (3 + Math.random() * 2.5) * fk;
     ctx.fillStyle = 'rgba(255,170,60,' + 0.75 * rk + ')'; ctx.beginPath(); ctx.moveTo(mx, my - 2.2 * fk); ctx.lineTo(mx + f1, my); ctx.lineTo(mx, my + 2.2 * fk); ctx.lineTo(mx + f2 * 0.7, my + f2); ctx.lineTo(mx - 0.5, my); ctx.lineTo(mx + f2 * 0.7, my - f2); ctx.closePath(); ctx.fill();
     ctx.fillStyle = 'rgba(255,250,215,' + rk + ')'; ctx.beginPath(); ctx.ellipse(mx + f1 * 0.25, my, f1 * 0.3, 1.5 * fk, 0, 0, TAU); ctx.fill();
@@ -485,9 +504,15 @@ function drawPlayer(p) {
   }
   // arms: sleeves with lit gloves
   ctx.fillStyle = '#cfc6a6'; ctx.beginPath(); ctx.ellipse(10, 5.5, 4, 3, 0, 0, TAU); ctx.ellipse(4, -6, 4, 3.2, 0.6, 0, TAU); ctx.fill();
+  if (side) { // both arms out to the pistol
+    ctx.strokeStyle = '#cfc6a6'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(4, -6); ctx.lineTo(bx + 1, 4); ctx.moveTo(10, 5.5); ctx.lineTo(bx, 6.5); ctx.stroke();
+    ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(5, -4); ctx.lineTo(bx, 5.5); ctx.stroke();
+    ctx.fillStyle = '#2a2d30'; ctx.beginPath(); ctx.arc(bx + 1.5, 5.2, 2.2, 0, TAU); ctx.arc(bx + 0.5, 7.4, 2, 0, TAU); ctx.fill();
+  } else {
   ctx.strokeStyle = '#cfc6a6'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(4, -6); ctx.lineTo(16, 4); ctx.stroke();
   ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(5, -4); ctx.lineTo(15, 5.5); ctx.stroke();
   ctx.fillStyle = '#2a2d30'; ctx.beginPath(); ctx.arc(16, 4.5, 2.2, 0, TAU); ctx.arc(11.5, 6.5, 2, 0, TAU); ctx.fill();
+  }
   ctx.restore(); // end recoil / reload pose
   // torso: shaded bone armour, black webbing with pouches, yellow-trimmed pauldrons (sways with the stride)
   ctx.rotate(Math.sin(p.walk * 6) * 0.05 * wk);

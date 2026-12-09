@@ -13,6 +13,10 @@ const WEAPONS = {
   smg: { name: 'SMG-9 Ranger', short: 'SMG', flags: 'One-handed: fires while carrying the black box', mag: 40, mags: 7, maxMags: 9, recoil: 1.2, rate: 0.07, dmg: 14, spread: 0.1, speed: 900, reload: 1.3, range: 520, sound: 'smg', color: '#ffe27a', pen: 1, oneHand: true }, // one-handed: fires while carrying the black box
   dmr: { name: 'MR-3 Marksman', short: 'MARKSMAN', mag: 15, mags: 6, maxMags: 8, recoil: 5, rate: 0.32, dmg: 75, spread: 0.008, speed: 1500, reload: 2.0, range: 950, sound: 'dmr', color: '#fff0a0', pen: 2 },
   gl: { name: 'GL-6 Grenade Launcher', short: 'GL', recoil: 5, mag: 8, mags: 3, maxMags: 4, rate: 0.45, dmg: 0, blast: { r: 65, dmg: 180 }, spread: 0.03, speed: 520, reload: 2.8, range: 480, sound: 'gl', color: '#ffb347', pen: 2 },
+  /* sidearms (key 3): one-handed, quick to draw, endless spare magazines (inf) */
+  pistol: { name: 'PS-4 Steward', short: 'STEWARD', side: true, oneHand: true, inf: true, mag: 15, mags: 4, maxMags: 4, recoil: 1.5, rate: 0.16, dmg: 24, spread: 0.06, speed: 950, reload: 1.0, range: 560, sound: 'pistol', color: '#ffe27a', pen: 1, noise: 260, flags: 'Endless spare mags, quiet' },
+  revolver: { name: 'HR-6 Magistrate', short: 'MAGISTRATE', side: true, oneHand: true, inf: true, mag: 6, mags: 4, maxMags: 4, recoil: 5, rate: 0.42, dmg: 95, spread: 0.02, speed: 1300, reload: 2.0, range: 720, sound: 'revolver', color: '#fff0a0', pen: 2, noise: 400, flags: 'Six heavy rounds, pierces light armour' },
+  mpistol: { name: 'MP-3 Hornet', short: 'HORNET', side: true, oneHand: true, inf: true, mag: 24, mags: 4, maxMags: 4, recoil: 1, rate: 0.045, burst: 3, gap: 0.26, dmg: 16, spread: 0.13, speed: 900, reload: 1.3, range: 480, sound: 'mpistol', color: '#ffe27a', pen: 1, noise: 300, flags: 'Three-round bursts' },
 };
 
 /* Stratagems. Pick up to 5 on the briefing screen; extraction is always added. No code may be a prefix of another. */
@@ -62,9 +66,20 @@ const START_UNLOCKED = ['strafe', 'barrage', 'sentry', 'mg', 'resupply', 'precis
 const UNLOCK_COST = { napalm: { c: 6, r: 0 }, heavy: { c: 6, r: 0 }, laser: { c: 10, r: 2 }, stun: { c: 6, r: 0 }, mortar: { c: 8, r: 0 }, shield: { c: 5, r: 0 }, rsentry: { c: 8, r: 1 },
   rocket: { c: 6, r: 0 }, flame: { c: 6, r: 0 }, rail: { c: 8, r: 1 }, gl: { c: 6, r: 0 },
   smg: { c: 4, r: 0 }, dmr: { c: 6, r: 1 }, // primaries too (rifle and scattergun are free)
+  revolver: { c: 6, r: 1 }, mpistol: { c: 5, r: 0 }, contact: { c: 4, r: 0 }, firebrand: { c: 6, r: 0 }, stunnade: { c: 5, r: 0 }, smokecan: { c: 4, r: 0 }, // sidearms and throwables (Steward and frag are free)
   jump: { c: 5, r: 0 }, dog: { c: 8, r: 1 }, shieldpack: { c: 6, r: 1 } }; // backpacks (the supply pack is free)
 const PRIMARIES = ['rifle', 'shotgun', 'smg', 'dmr'];
 const PRIMARY_DESC = { rifle: 'All-rounder. 30 rounds.', shotgun: 'Eight incendiary pellets. Deadly up close; bugs keep burning.', smg: 'Fast and one-handed: shoots while carrying the black box.', dmr: 'Slow, accurate, hard-hitting. Pierces light armour.' };
+const SIDEARMS = ['pistol', 'revolver', 'mpistol'];
+const SIDEARM_DESC = { pistol: 'Service pistol. Fast, quiet, never runs dry.', revolver: 'Six slow, heavy rounds. Punches through light armour.', mpistol: 'Three-round bursts. Hoses down small bugs.' };
+/* throwables (G), one type per mission, picked on the briefing. extra = carried count vs. frag; seal = drops into bug holes and seals them */
+const THROWABLES = {
+  frag: { name: 'HG-1 Frag', short: 'FRAG', extra: 0, seal: true, col: '#3a4a2a', desc: 'Big blast after a 1.6 s fuse. Seals bug holes.' },
+  contact: { name: 'HG-3 Contact', short: 'CONTACT', extra: 0, seal: true, col: '#7a3328', desc: 'Goes off the moment it touches a bug or the ground. Smaller blast. Seals bug holes.' },
+  firebrand: { name: 'HG-5 Firebrand', short: 'FIREBRAND', extra: -1, seal: true, col: '#b4502a', desc: 'Small blast, then the ground burns for 8 s. Seals bug holes.' },
+  stunnade: { name: 'HG-7 Stun', short: 'STUN', extra: -1, seal: false, col: '#2f6a8c', desc: 'Freezes bugs nearby: small ones 4 s, heavies 2 s. Harmless to you. Bounces off bug holes.' },
+  smokecan: { name: 'HG-2 Smoke', short: 'SMOKE', extra: 1, seal: false, col: '#8a8f94', desc: 'A cloud for 12 s. Bugs can\'t see through it. Lose a hunt or slip past a patrol.' },
+};
 
 /* boosters: one passive perk per mission, picked on the briefing screen */
 const BOOSTERS = {
