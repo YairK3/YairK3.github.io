@@ -251,6 +251,33 @@ try {
     check(r.smokeHole && r.fragHole, 'smoke bounces off a bug hole, a frag seals it');
   }
 
+  console.log('Walker');
+  {
+    const r = await page.evaluate(() => {
+      const o = {};
+      startMission(3); G.state = 'play'; G.aliens.length = 0; G.tut = null; const p = G.player; p.dropT = 0; G.cd = {};
+      const c = CALLIN_BY_ID.walker; o.icon = !!ICON[c.icon]; o.uses = usesLeft(c) === 2 && callinReady(c);
+      const wk = spawnWalker(p.x + 40, p.y); wk.deploy = 0;
+      o.board = walkerInteract(p) && p.mech === wk && p.r > 13;
+      const hp0 = p.hp; hurtPlayer(50, false, p.x + 30, p.y); o.soak = p.hp === hp0 && wk.hp < wk.maxHp;
+      for (let i = 0; i < 4; i++) { const a = spawnAlien('skitter', wk.x + Math.cos(wk.legA) * 12, wk.y + Math.sin(wk.legA) * 12, true, true); a.emerge = 0; }
+      buildAlienGrid(); walkerCrush(wk); o.crush = G.aliens.filter(a => a.hp > 0).length === 0;
+      walkerKey('KeyE'); o.exit = !p.mech && p.r === 13 && wk.pilot === false;
+      walkerInteract(p); hurtPlayer(1e6, false); o.eject = !p.mech && !p.dead && wk.doom > 0;
+      G.uses.walker = 2; o.limit = !callinReady(c) && notReadyReason(c) === 'no uses left';
+      startMission(4); o.clean = G.walkers.length === 0 && !G.player.mech && !(G.uses.walker);
+      return o;
+    });
+    check(r.icon && r.uses, 'the walker stratagem has an icon and 2 uses');
+    check(r.board, 'E next to a landed walker boards it (bigger hitbox)');
+    check(r.soak, 'damage goes to the walker, not the pilot');
+    check(r.crush, 'walking into skitters crushes them');
+    check(r.exit, 'E climbs out');
+    check(r.eject, 'a breached walker ejects the pilot alive and counts down to its blast');
+    check(r.limit, 'no third walker in one mission');
+    check(r.clean, 'walkers and uses do not carry over to the next mission');
+  }
+
   console.log('Carry-over between missions');
   {
     const r = await page.evaluate(() => {

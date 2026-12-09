@@ -78,7 +78,7 @@ const mouse = { sx: 0, sy: 0, down: false, consumed: false, moved: false };
 const input = { onDown: null, onUp: null, onClear: null, onHide: null, active: false };
 function clearKeys() {
   for (const k in keys) keys[k] = false;
-  mouse.down = false;
+  mouse.down = false; mouse.rdown = false;
   if (input.onClear) input.onClear();
 }
 const GAME_KEYS = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab']);

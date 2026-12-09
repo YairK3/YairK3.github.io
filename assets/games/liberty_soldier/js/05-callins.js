@@ -34,6 +34,7 @@ function callinVisible(c) { return c.kind !== 'extract' || G.phase === 'exfil'; 
 function callinReady(c) {
   if (c.kind === 'extract') return G.phase === 'exfil' && G.extractT < 0 && !G.shuttle && inExtractZone();
   if (c.bonus && !((G.bonus[c.id] || 0) > 0)) return false;
+  if (c.uses && usesLeft(c) <= 0) return false;
   if (jammed()) return false;
   if (c.falcon) return G.falcon.rearm <= 0 && (G.falcon.uses[c.id] || 0) > 0 && (G.cd[c.id] || 0) <= 0;
   return (G.cd[c.id] || 0) <= 0;
@@ -77,6 +78,7 @@ function inShape(sh, cx, cy, ang, px, py, pad) {
 }
 function throwRange(c) { return c && (c.kind === 'barrage' || c.kind === 'heavy' || c.kind === 'napalm2' || c.kind === 'nuke') ? 450 : 380; }
 function callinCd(c) { return c.cd * G.diff.cd * cdFactor() * (hasPerk('cd') ? 0.95 : 1) * (c.id === 'resupply' && hasModule('logistics') ? 0.75 : 1); }
+function usesLeft(c) { return c.uses - ((G.uses && G.uses[c.id]) || 0); } // stratagems with a per-mission limit (the walker)
 function falconMax(c) { return c.falcon + Math.min(2, moduleLvl('hangar')); }
 function falconReset() { G.falcon.rearm = 0; G.falcon.re = {}; for (const c of CALLINS) if (c.falcon) G.falcon.uses[c.id] = falconMax(c); }
 function openMenu() {
@@ -91,6 +93,7 @@ function notReadyReason(c) {
   if (c.kind === 'extract') return 'call it at the pad terminal';
   if (jammed()) return jamReason();
   if (c.bonus && !((G.bonus[c.id] || 0) > 0)) return 'no uses left';
+  if (c.uses && usesLeft(c) <= 0) return 'no uses left';
   const cd = G.cd[c.id] || 0;
   if (c.falcon && G.falcon.re[c.id]) return 'rearming, ' + fmtTime(cd + 0.99);
   if (cd > 0) return 'ready in ' + fmtTime(cd + 0.99);
@@ -141,6 +144,7 @@ function throwBeacon() {
     G.falcon.uses[c.id]--; G.cd[c.id] = 2;
     if (G.falcon.uses[c.id] <= 0) { G.cd[c.id] = falconRearm(); G.falcon.re[c.id] = 1; msg(c.name + ' rearming', '#ff9a6a'); }
   } else G.cd[c.id] = callinCd(c);
+  if (c.uses) { G.uses[c.id] = (G.uses[c.id] || 0) + 1; if (usesLeft(c) <= 0) G.cd[c.id] = 0; }
   CM.ready = null; G.stratUsed++; bark('throw');
   if (c.bonus) { G.bonus[c.id]--; buildActive(); }
   if (c.kind === 'nuke') { msg('NUKE INBOUND. Get clear!', '#ff5a3c'); AU.play('siren'); }
@@ -204,6 +208,7 @@ function updateCallins(dt) {
   // jets (visual only)
   for (let i = G.jets.length - 1; i >= 0; i--) { const j = G.jets[i]; j.t += dt; if (j.t > j.max) G.jets.splice(i, 1); }
   updatePods(dt);
+  updateWalkers(dt);
   updateTurrets(dt);
   updateAreaEffects(dt);
 }
@@ -321,6 +326,8 @@ function updatePods(dt) {
           const base = TURRET_DEF[pod.kind], am = Math.round(base.ammo * (hasModule('robotics', 2) ? 1.5 : 1) * (hasModule('robotics', 3) ? 1.3 : 1)), lf = base.life * (hasModule('robotics') ? 1.5 : 1);
           G.turrets.push({ type: pod.kind, x: pod.x, y: pod.y, ang: 0, ammo: am, maxAmmo: am, life: lf, maxLife: lf, fireT: 1, target: null, retarget: 0, losT: 0, ringT: 3, warned: false });
           G.pods.splice(i, 1);
+        } else if (pod.kind === 'walker') {
+          spawnWalker(pod.x, pod.y); G.pods.splice(i, 1);
         } else if (pod.kind === 'shield') {
           const sl = 30 * (hasModule('robotics') ? 1.5 : 1);
           G.shields.push({ x: pod.x, y: pod.y, r: 115, life: sl, max: sl });
@@ -337,7 +344,7 @@ function updatePods(dt) {
     }
     pod.life += dt;
     if (pod.used) { if (pod.life > 20) G.pods.splice(i, 1); continue; }
-    if (p.dead || p.dropT > 0) continue;
+    if (p.dead || p.dropT > 0 || p.mech) continue;
     const near = d2(p.x, p.y, pod.x, pod.y) < 42 * 42;
     pod.near = near;
     if (!near) continue;
@@ -380,6 +387,7 @@ function interact() {
   const p = G.player;
   if (p.dead) return;
   { const c = carrying(); if (c) { dropCarried(p, true); msg(c === G.world.blackbox ? 'Black box dropped' : 'Power cell dropped'); return; } }
+  if (walkerInteract(p)) return;
   if (objInteract(p)) return;
   for (const c of G.world.caches) if (!c.open && d2(p.x, p.y, c.x, c.y) < 40 * 40) { openCache(c); return; }
   for (const t of G.world.terminals) if (t.inside && !t.unlocked && !t.done) { G.termPanel = { t, input: '', err: 0 }; AU.play('beep', 0); return; } // uplink code panel
