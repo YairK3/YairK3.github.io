@@ -343,7 +343,7 @@ function endMission() {
   SAVE.lib = (SAVE.lib || 0) + G.libGain; G.libDone = false;
   if (SAVE.lib >= 100) { SAVE.lib = 0; SAVE.sector = (SAVE.sector || 1) + 1; G.libDone = true; }
   saveGame();
-  if (!win) AU.play('lose');
+  AU.play(win ? 'victory' : 'lose');
   showResult(win);
 }
 

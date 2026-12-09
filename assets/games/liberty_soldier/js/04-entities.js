@@ -503,9 +503,17 @@ function spawnAlien(type, x, y, aggro, force) {
     type, d, x, y, vx: 0, vy: 0, r: d.r, hp, max: hp, atkT: Math.random() * d.atk, aggro: !!aggro,
     ang: Math.random() * TAU, wanderT: 0, wx: x, wy: y, state: 0, stT: 0, chx: 0, chy: 0, flash: 0, emerge: 0.5, leg: Math.random() * 10, side: Math.random() < 0.5 ? 1 : -1,
   };
+  // variants (not in the tutorial or on early missions): a Stalker is a cloaked hunter, a Shield Skitter hides behind a plate
+  if (!G.tut) {
+    const L = G.level;
+    if (type === 'hunter' && L >= 5 && Math.random() < Math.min(0.3, (L - 4) * 0.04)) { a.stalk = true; a.reveal = 0; }
+    else if (type === 'skitter' && L >= 4 && Math.random() < Math.min(0.18, (L - 3) * 0.03)) { a.shield = true; a.hp = a.max = hp * 2.5; a.front = 4; }
+  }
   G.aliens.push(a);
   return a;
 }
+/* a Stalker shows itself when it is burning, gassed, stunned, hurt in the last 1.5 s, or within 110 of you */
+function stalkerSeen(a) { const p = G.player; return a.reveal > 0 || a.burn > 0 || a.slow > 0 || a.stun > 0 || d2(a.x, a.y, p.x, p.y) < 110 * 110; }
 /* bug mix: relative weights that are normalised, so the odds always add up to 100% and skitters stay part of the swarm */
 function alienType() {
   const L = G.level;
@@ -598,9 +606,10 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
   if (pen != null) {
     let arm = a.d.armor || 0;
     const off = Math.abs(angDiff(a.ang, Math.atan2(-ky, -kx))); // 0 = hit from straight ahead, PI = from behind
-    if (a.d.front != null || a.d.back != null) {
+    const dFront = a.front != null ? a.front : a.d.front; // a Shield Skitter carries its own front plate
+    if (dFront != null || a.d.back != null) {
       const front = off < Math.PI / 3;
-      if (front && a.d.front != null) arm = a.d.front; else if (!front && a.d.back != null) arm = a.d.back;
+      if (front && dFront != null) arm = dFront; else if (!front && a.d.back != null) arm = a.d.back;
     }
     if (a.d.rear && off > Math.PI * 0.75) { arm = 0; dmg *= 1.5; kind = 'crit'; } // the glowing weak spot on the back
     if (a.type === 'titan' && a.state >= 1 && off < 0.6) { arm = 3; kind = 'crit'; } // open mouth while it charges and fires the beam
@@ -613,7 +622,7 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
     }
     if (pen === arm) { dmg *= 0.5; kind = 'half'; }
   }
-  a.hp -= dmg; if (!quiet) a.flash = 0.08; a.aggro = true;
+  a.hp -= dmg; if (!quiet) a.flash = 0.08; a.aggro = true; if (a.stalk && !quiet) a.reveal = 1.5;
   const kb = a.type === 'brute' || a.type === 'charger' || a.type === 'titan' ? 0.02 : a.type === 'spewer' ? 0.06 : 0.12;
   a.vx += kx * kb; a.vy += ky * kb;
   if (!quiet) { const kl = Math.hypot(kx, ky) || 1; ichor(a.x + kx / kl * a.r * 0.4, a.y + ky / kl * a.r * 0.4, kx, ky, 3, Math.random() < 0.5 ? '#d8901e' : '#a8620e', 170); } // bile spray
@@ -642,7 +651,7 @@ function updateAliens(dt) {
   for (let i = 0; i < A.length; i++) {
     const a = A[i];
     if (a.hp <= 0) continue;
-    a.flash = Math.max(0, a.flash - dt);
+    a.flash = Math.max(0, a.flash - dt); if (a.reveal > 0) a.reveal -= dt;
     if (a.emerge > 0) { a.emerge -= dt; continue; }
     if (a.burn > 0) { // burning: damage over time, ignores armour
       a.burn -= dt; damageAlien(a, 18 * dt, 0, 0, true);

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-09 (2)
+- New: **veteran ranks**. Every mission pays XP (a win most, a loss still counts; more on harder difficulties). Ranks 1-20 unlock small perks: +1 grenade (R3), +5% samples (R5), +1 stim (R8), stratagem cooldowns -5% (R10), reinforcements recharge 10% faster (R14), +10% samples (R18). At rank 20 you can **prestige** on the Settings tab: rank and XP reset, and each prestige adds +5% samples for good. The rank shows in the briefing header and on the results screen.
+- New bugs from mission 4-5: the **Shield Skitter** (a skitter with a plate across its front, 2.5x health; rifle-class fire bounces off the front, so flank it or use a blast, rocket or railgun) and the **Stalker** (a cloaked hunter that is nearly invisible until it burns, is gassed or stunned, gets hurt, or comes within 110 of you; only faint eyes give it away).
+- Music: new moods on top of the fight and extraction layers: a cold two-note tension motif while a bug is getting suspicious, a driving low pulse when a Cantor or Bile Titan is within 1000, a climbing tick over the last 10 s of extraction, a victory stinger, and the music ducks under big blasts.
+- Fixed: noise, blast source, hit marker, last flash and the finished Major Order could leak from one mission into the next; a new mission now clears them.
+- Tests: `tests/liberty_soldier/logic.mjs` (stratagem codes, save repair, map generation for missions 1-40, armour rules, ranks, bug variants, music moods, mission carry-over, a NaN sweep) runs in CI after the smoke test.
+
 ## 2026-12-09
 - New: **mission modifiers** on the briefing (Frenzied, Glass Cannon, Swarming, Long cooldowns, Blackout). Each one makes the mission harder and adds a sample bonus (+15 to +30%, shown next to the heading). They edit a per-mission copy of the difficulty, so the base difficulty table is untouched.
 - New: **Daily Op** (button under the mission picker). The UTC date picks the planet, two fixed modifiers and Hard difficulty, the same for everyone. Your best score per day is kept locally (score = kills, samples and a clear bonus, times the modifier pay). It does not change campaign progress, medals or sector liberation.

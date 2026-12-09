@@ -215,7 +215,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   for (const a of G.aliens) {
     if (a.emerge > 0 || !vis(a.x, a.y, 40)) continue;
     const hx = a.x + Math.cos(a.ang) * a.r * 1.1, hy = a.y + Math.sin(a.ang) * a.r * 1.1;
-    E(hx, hy, a.type === 'brute' ? 16 : 10, '255,220,80', 0.75);
+    E(hx, hy, a.type === 'brute' ? 16 : 10, '255,220,80', a.stalk && !stalkerSeen(a) ? 0.25 : 0.75); // a cloaked Stalker only shows faint eyes
     if (a.type === 'spitter') { L(a.x, a.y, 70, '255,170,40', 0.35); E(a.x - Math.cos(a.ang) * a.r * 0.8, a.y - Math.sin(a.ang) * a.r * 0.8, 26, '255,178,30', 0.55); }
     if (a.stun > 0) L(a.x, a.y, 50, '120,200,255', 0.5);
     if (a.d.rear) E(a.x - Math.cos(a.ang) * a.r * 0.9, a.y - Math.sin(a.ang) * a.r * 0.9, 14, '255,150,50', 0.5 + 0.3 * Math.sin(G.t * 6 + a.leg)); // the weak spot glows

@@ -92,6 +92,16 @@ function autoQuality(rawDt, dt, work) {
 }
 
 /* ---------- loop ---------- */
+/* what the music should feel right now: stealth tension, a boss nearby, the final seconds of extraction */
+function musicMood() {
+  const p = G.player; let ten = 0, boss = false;
+  for (let i = 0; i < G.aliens.length; i++) {
+    const a = G.aliens[i];
+    if (!a.aggro && a.sus > ten) ten = a.sus;
+    if (!boss && (a.alpha || a.type === 'titan') && a.hp > 0 && d2(a.x, a.y, p.x, p.y) < 1000 * 1000) boss = true;
+  }
+  return { tension: (G.aggroN || 0) > 3 ? 0 : Math.min(1, ten), boss, final: G.extractT >= 0 && G.extractT <= 10, left: G.extractT };
+}
 let lastT = performance.now();
 function frame(now) {
   requestAnimationFrame(frame); const fT0 = performance.now();
@@ -124,7 +134,7 @@ function frame(now) {
   }
   G.shake = Math.max(0, G.shake - dt * 30);
   G.barkCD = Math.max(0, (G.barkCD || 0) - dt); if (G.bark) G.bark.t -= dt;
-  { const play = G.state === 'play', p = G.player; AU.update(dt, play && (G.aggroN || 0) > 6, play && (G.extractT >= 0 || (G.shuttle && G.shuttle.state !== 'leave')), G.extractT >= 0 ? 1 - G.extractT / 60 : 1, play && p && !p.dead && p.hp < 35); }
+  { const play = G.state === 'play', p = G.player; AU.update(dt, play && (G.aggroN || 0) > 6, play && (G.extractT >= 0 || (G.shuttle && G.shuttle.state !== 'leave')), G.extractT >= 0 ? 1 - G.extractT / 60 : 1, play && p && !p.dead && p.hp < 35, play ? musicMood() : null); }
   if (G.state === 'play' || (G.menuDrawT = (G.menuDrawT || 0) - rawDt) <= 0) { draw(dt); if (G.state !== 'play') G.menuDrawT = 0.1; } // behind the near-opaque menus ~10 fps is plenty
   autoQuality(rawDt, dt, performance.now() - fT0);
 }

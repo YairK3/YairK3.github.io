@@ -121,6 +121,36 @@ try {
     check(r.pay, 'prestige and high-rank perks add up in the sample bonus');
   }
 
+  console.log('Bug variants and music');
+  {
+    const r = await page.evaluate(() => {
+      const o = {};
+      startMission(2); G.maxAliens = 2000; G.aliens.length = 0;
+      for (let i = 0; i < 300; i++) { spawnAlien('hunter', 100, 100, false, true); spawnAlien('skitter', 100, 100, false, true); }
+      o.earlyVariants = G.aliens.filter(a => a.stalk || a.shield).length;
+      startMission(10); G.maxAliens = 2000; G.aliens.length = 0;
+      for (let i = 0; i < 300; i++) { spawnAlien('hunter', 100, 100, false, true); spawnAlien('skitter', 100, 100, false, true); }
+      o.stalkers = G.aliens.filter(a => a.stalk).length; o.shields = G.aliens.filter(a => a.shield).length; o.badType = G.aliens.some(a => (a.stalk && a.type !== 'hunter') || (a.shield && a.type !== 'skitter'));
+      const sh = G.aliens.find(a => a.shield); sh.hp = sh.max = 1e6; sh.ang = Math.PI;
+      o.front = damageAlien(sh, 10, 1, 0, true, 1); o.back = damageAlien(sh, 10, -1, 0, true, 1); o.blast = damageAlien(sh, 10, 1, 0, true, 5);
+      const st = G.aliens.find(a => a.stalk), p = G.player; st.x = p.x + 500; st.y = p.y; st.reveal = 0; st.burn = 0; st.slow = 0; st.stun = 0;
+      o.hidden = !stalkerSeen(st); st.burn = 2; o.burning = stalkerSeen(st); st.burn = 0; st.x = p.x + 50; o.close = stalkerSeen(st); st.x = p.x + 500;
+      damageAlien(st, 1, 1, 0, false, 5); o.hurt = stalkerSeen(st);
+      return o;
+    });
+    check(r.earlyVariants === 0, 'no variants before mission 4');
+    check(r.stalkers > 0 && r.shields > 0 && !r.badType, 'later missions mix in Stalkers (hunters) and Shield Skitters (' + r.stalkers + ' and ' + r.shields + ' of 300 each)');
+    check(r.front === 'bounce' && r.back === 'hit' && r.blast !== 'bounce', 'a Shield Skitter bounces rifle fire from the front, not from behind, and not a blast');
+    check(r.hidden && r.burning && r.close && r.hurt, 'a Stalker is hidden until it burns, comes close or is hurt');
+    await page.mouse.click(300, 300);
+    const au = await page.evaluate(async () => {
+      AU.init(); await new Promise(r => setTimeout(r, 300)); let ok = !!AU.ctx;
+      try { for (const m of [{}, { tension: 0.8 }, { boss: true }, { final: true, left: 4 }, null]) for (let i = 0; i < 20; i++) AU.update(0.05, false, false, 1, false, m); AU.play('victory'); AU.play('killtick', 5); AU.play('crit'); } catch (e) { return 'threw ' + e.message; }
+      return ok ? 'ok' : 'no audio context';
+    });
+    check(au === 'ok', 'every music mood runs without errors (' + au + ')');
+  }
+
   console.log('Carry-over between missions');
   {
     const r = await page.evaluate(() => {
