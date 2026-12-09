@@ -424,7 +424,7 @@ function showStart() {
   showScreen(
     '<div class="br-head">' +
       '<div class="br-logo">' + EMBLEM + '<div><div class="ship">' + SHIP_NAME.toUpperCase() + ' · LIBERTY COMMAND</div><h1>LIBERTY <span>SOLDIER</span></h1></div></div>' +
-      '<div class="br-bank"><span class="lo-samples" id="bankSamples" data-tip="Sample bank: common and rare samples to spend on unlocks and ship modules."></span><span class="br-stats"><span data-tip="Missions won">🏆 ' + SAVE.wins + '</span><span data-tip="Bugs killed">' + SKULL + ' ' + SAVE.kills + '</span></span></div>' +
+      '<div class="br-bank"><span class="lo-samples" id="bankSamples" data-tip="Sample bank: common and rare samples to spend on unlocks and ship modules."></span><span class="br-stats"><span class="vet" data-tip="Veteran rank. Details on the Settings tab.">★ ' + (SAVE.prestige ? 'P' + SAVE.prestige + ' · ' : '') + 'R' + vetRank() + '</span><span data-tip="Missions won">🏆 ' + SAVE.wins + '</span><span data-tip="Bugs killed">' + SKULL + ' ' + SAVE.kills + '</span></span></div>' +
     '</div>' +
     '<div class="war">' +
       '<div class="war-l">' +
@@ -698,12 +698,25 @@ function bindAccess() {
 function settingsHtml() {
   return '<div class="setcols"><div><h3 class="br-h">Accessibility</h3>' + accessHtml() + '<p class="note">Players whose system asks for reduced motion start with half shake and flashes and no hitstop.</p>' +
     '<h3 class="br-h">Sound</h3>' + volHtml() + '</div>' +
-    '<div><h3 class="br-h">Save data</h3><p class="note">Your progress lives in this browser. Export it to keep a copy or move it to another computer.</p>' +
+    '<div>' + vetHtml() + '<h3 class="br-h">Save data</h3><p class="note">Your progress lives in this browser. Export it to keep a copy or move it to another computer.</p>' +
     '<div class="savebtns"><button class="big alt" id="svExport">Export save</button><button class="big alt" id="svImport">Import save</button><input type="file" id="svFile" accept=".json,application/json" hidden></div>' +
     '<button class="restart" id="svReset">Reset all progress</button><p class="note" id="svMsg"></p></div></div>';
 }
+/* veteran rank panel (Settings tab) */
+function vetHtml() {
+  const r = rankOf(SAVE.xp), max = r.rank >= VET_MAX;
+  return '<h3 class="br-h">Veteran rank</h3><div class="vetbox"><div class="vet-top"><b>' + (SAVE.prestige ? 'PRESTIGE ' + SAVE.prestige + ' · ' : '') + 'RANK ' + r.rank + '</b><span>' + (max ? 'MAX' : r.into + ' / ' + r.need + ' XP') + '</span></div>' +
+    '<div class="lib-bar"><i style="width:' + (max ? 100 : Math.round(r.into / r.need * 100)) + '%"></i></div>' +
+    '<ul class="perks">' + VET_PERKS.map(p => '<li class="' + (r.rank >= p.r ? 'on' : '') + '"><em>R' + p.r + '</em>' + p.text + '</li>').join('') + (SAVE.prestige ? '<li class="on"><em>★</em>+' + SAVE.prestige * 5 + '% samples from prestige</li>' : '') + '</ul>' +
+    '<button class="restart' + (max ? '' : ' off') + '" id="vetPrestige"' + (max ? '' : ' disabled') + '>' + (max ? 'Prestige: back to rank 1, +5% samples for good' : 'Prestige unlocks at rank ' + VET_MAX) + '</button></div>';
+}
 function bindSettings() {
   bindAccess(); bindVol();
+  { let pa = 0; const pb = $('vetPrestige'); pb.onclick = () => {
+    if (vetRank() < VET_MAX) return;
+    if (!pa) { pa = setTimeout(() => { pa = 0; pb.textContent = 'Prestige: back to rank 1, +5% samples for good'; pb.classList.remove('armed'); }, 4000); pb.textContent = 'Click again: rank and XP reset'; pb.classList.add('armed'); AU.init(); AU.play('err'); return; }
+    clearTimeout(pa); SAVE.xp = 0; SAVE.prestige = Math.min(99, SAVE.prestige + 1); saveGame(); AU.play('done'); G.briefTab = 'settings'; showStart();
+  }; }
   const msg = (t, bad) => { const m = $('svMsg'); m.textContent = t; m.className = 'note' + (bad ? ' err' : ''); };
   if (saveFailed) msg('This browser would not store the save (private mode or no space). Export it to keep your progress.', true);
   $('svExport').onclick = () => {
@@ -860,6 +873,7 @@ function showResult(win) {
       '<div class="rrows">' + rows.map((r, i) => '<div class="rrow" id="rr' + i + '"><span>' + r[0] + '</span><b>–</b></div>').join('') + '</div>' +
       '<div class="res-side">' +
         '<div id="medal">' + (win ? '' : '<div class="res-x">✕</div>') + '</div>' + why +
+        '<p class="lib-res up">+' + (G.xpGain || 0) + ' XP · rank ' + vetRank() + (G.rankUp ? ' · <b>RANK UP!</b>' + (VET_PERKS.find(p => p.r === G.rankUp) ? ' ' + VET_PERKS.find(p => p.r === G.rankUp).text : '') : '') + '</p>' +
         '<div class="res-bar"><div><span>Sector ' + (G.libDone ? (SAVE.sector || 2) - 1 : (SAVE.sector || 1)) + ' liberation</span><b class="' + (G.libGain > 0 ? 'up' : G.libGain < 0 ? 'down' : '') + '">' + (G.libGain >= 0 ? '+' : '') + (G.libGain || 0) + '%</b></div><div class="lib-bar"><i id="libFill" style="width:' + libFrom + '%"></i></div>' + (G.libDone ? '<small class="up">SECTOR LIBERATED!</small>' : '<small>' + libTo + '%</small>') + '</div>' +
         (G.orderDone ? '<div class="res-bar mo"><div><span>Major order complete</span><b class="up">✔</b></div><small class="up">' + G.orderDone.text + ' · +' + G.orderDone.reward.c + ' samples, +' + G.orderDone.reward.r + ' rare</small></div>'
           : o && G.ord ? '<div class="res-bar mo"><div><span>Major order</span><b class="up">+' + G.ord + '</b></div><div class="lib-bar"><i style="width:' + Math.round(o.prog / o.goal * 100) + '%"></i></div><small>' + orderText(o) + ' · ' + o.prog + '/' + o.goal + '</small></div>' : '') +

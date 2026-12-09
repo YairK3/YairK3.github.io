@@ -17,7 +17,7 @@ function mulberry32(a) {
 /* ---------- save ---------- */
 const SAVE_KEY = 'hive_drop_v1'; // kept from the game's first name (Hive Drop) so existing saves still load
 const SAVE_VER = 2;
-const SAVE_DEFAULTS = () => ({ ver: SAVE_VER, level: 1, best: 1, wins: 0, kills: 0, deaths: 0, sound: true, vol: 1, sfxVol: 1, musVol: 0.8, loadout: null, gfx: 'high', difficulty: 1, melee: 'knife', tutDone: false, samples: { c: 0, r: 0 }, unlocked: null, primary: 'rifle', booster: 'vitals', lib: 0, sector: 1, ship: {}, order: null, medals: {}, acc: { shake: 1, flash: 1, stop: true, kick: 1 }, mods: [], daily: {} });
+const SAVE_DEFAULTS = () => ({ ver: SAVE_VER, level: 1, best: 1, wins: 0, kills: 0, deaths: 0, sound: true, vol: 1, sfxVol: 1, musVol: 0.8, loadout: null, gfx: 'high', difficulty: 1, melee: 'knife', tutDone: false, samples: { c: 0, r: 0 }, unlocked: null, primary: 'rifle', booster: 'vitals', lib: 0, sector: 1, ship: {}, order: null, medals: {}, acc: { shake: 1, flash: 1, stop: true, kick: 1 }, mods: [], daily: {}, xp: 0, prestige: 0 });
 /* Turns anything (a damaged, hand-edited, imported or old save) into a save the game can run on: every field the code
    relies on gets the right type and range, unknown fields are dropped. Never throws. */
 function sanitizeSave(s) {
@@ -29,6 +29,7 @@ function sanitizeSave(s) {
   def.level = int(s.level, 1, 1, 9999);
   def.best = Math.max(def.level, int(s.best, 1, 1, 9999)); // the mission picker allows 1..best
   def.wins = int(s.wins, 0, 0, 1e9); def.kills = int(s.kills, 0, 0, 1e12); def.deaths = int(s.deaths, 0, 0, 1e9);
+  def.xp = int(s.xp, 0, 0, 1e9); def.prestige = int(s.prestige, 0, 0, 99);
   def.sound = s.sound !== false;
   def.vol = num(s.vol, 1, 0, 1); def.sfxVol = num(s.sfxVol, 1, 0, 1); def.musVol = num(s.musVol, 0.8, 0, 1);
   def.gfx = s.gfx === 'low' ? 'low' : 'high';

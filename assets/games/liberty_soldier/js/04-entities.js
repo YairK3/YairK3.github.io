@@ -77,8 +77,8 @@ function hasBooster(id) { return SAVE.booster === id; }
 function moduleLvl(id) { return (SAVE.ship && SAVE.ship[id]) | 0; }
 function hasModule(id, tier) { return moduleLvl(id) >= (tier || 1); }
 function cdFactor() { return [1, 0.9, 0.82, 0.75][moduleLvl('cannons')]; }
-function maxNades() { return 4 + Math.min(2, moduleLvl('armory')); }
-function maxStims() { return 4 + Math.min(2, moduleLvl('armory')) + (hasModule('medical', 3) ? 1 : 0); }
+function maxNades() { return 4 + Math.min(2, moduleLvl('armory')) + (hasPerk('nade') ? 1 : 0); }
+function maxStims() { return 4 + Math.min(2, moduleLvl('armory')) + (hasModule('medical', 3) ? 1 : 0) + (hasPerk('stim') ? 1 : 0); }
 function makePack(id) {
   const d = PACKS[id], eng = hasModule('engineering', 2);
   return { id, def: d, cd: 0, charges: d.charges ? d.charges + (eng ? 1 : 0) : 0, ammo: d.ammo ? d.ammo + (eng ? 100 : 0) : 0, maxAmmo: d.ammo ? d.ammo + (eng ? 100 : 0) : 0,

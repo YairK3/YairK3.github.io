@@ -207,7 +207,7 @@ function updateMission(dt) {
 }
 
 /* the reinforcement budget recharges one at a time while you're below the maximum (not after the destroyer leaves) */
-function reinforceTime() { return [150, 120, 90, 60][moduleLvl('bridge')]; }
+function reinforceTime() { return [150, 120, 90, 60][moduleLvl('bridge')] * (hasPerk('reinf') ? 0.9 : 1); }
 function updateReinforce(dt) {
   if (G.departed || G.lives >= G.maxLives) { G.reinfT = 0; return; }
   if (G.player.dead) return; // paused while you wait for the pod
@@ -308,7 +308,7 @@ function endMission() {
   let lostC = G.carried.c, lostR = G.carried.r;
   if (!win) for (const sd of G.sampleDrops) { lostC += sd.c; lostR += sd.r; }
   G.samples = win ? G.carried.c + G.carried.r : lostC + lostR;
-  const di0 = G.diffIdx, mult = Math.round(([1, 1, 1.4, 1.8][di0] || 1) * (1 + (G.modPay || 0)) * 100) / 100; // harder difficulty and modifiers pay more
+  const di0 = G.diffIdx, mult = Math.round(([1, 1, 1.4, 1.8][di0] || 1) * (1 + (G.modPay || 0) + vetPay()) * 100) / 100; // harder difficulty and modifiers pay more
   G.earn = win ? { c: Math.round(G.carried.c * mult), r: Math.round(G.carried.r * mult), mult } : null; // harder difficulty pays more
   G.salvage = win ? 0 : Math.floor(lostC / 2);
   if (win) { SAVE.samples.c += G.earn.c; SAVE.samples.r += G.earn.r; } // extracted samples count in full
@@ -321,6 +321,11 @@ function endMission() {
     const rank = { bronze: 1, silver: 2, gold: 3 }, old = SAVE.medals[G.level];
     G.medalNew = !old || rank[G.medal] > rank[old]; if (G.medalNew) SAVE.medals[G.level] = G.medal;
   } else G.medal = '';
+  { // veteran XP: a win pays most, but a loss still counts; harder difficulty pays more
+    const before = vetRank();
+    G.xpGain = Math.round(((win ? 150 : 40) + G.kills * 1.5 + (win && G.medal === 'gold' ? 50 : 0)) * (1 + 0.25 * G.diffIdx));
+    SAVE.xp += G.xpGain; G.rankUp = vetRank() > before ? vetRank() : 0;
+  }
   G.dayScore = null;
   if (G.daily) { // Daily Op: a local best-score board, and no campaign progress
     const k = dayKey(), sc = dailyScore(win, G.kills, win ? G.earn.c + G.earn.r : 0, G.deaths, G.clock || 0, G.modPay || 0), old = SAVE.daily[k];

@@ -690,3 +690,10 @@ button[data-tip], .lo-card[data-tip], input[data-tip] { cursor: pointer; }
 #hud.noMap #mini, #hud.noMap #miniFrame { display: none; }
 .foldin .pz-opt { font-size: 14px; gap: 6px; } .foldin .seg { white-space: nowrap; } .foldin .seg button { padding: 3px 8px; margin-left: 3px; font-size: 13px; }
 .mod, .daily { color: #e8ecf1; } .set-col { align-self: start; }
+.vet { color: #ffd23c; }
+.vetbox { padding: 10px 12px; background: rgba(255,255,255,.03); border: 1px solid #2c333d; margin-bottom: 8px; }
+.vet-top { display: flex; justify-content: space-between; font-size: 15px; letter-spacing: 1px; margin-bottom: 6px; } .vet-top b { color: #ffd23c; } .vet-top span { color: #9aa4b2; }
+.perks { list-style: none; margin: 8px 0 4px; padding: 0; font-size: 13px; color: #6f7a88; columns: 2; }
+.perks li.on { color: #cfe3c8; } .perks em { font-style: normal; display: inline-block; min-width: 26px; color: #8a96a4; } .perks li.on em { color: #ffd23c; }
+.restart.off { opacity: .45; cursor: default; }
+.setcols .vetbox .restart { margin: 8px 0 0; width: 100%; font-size: 13px; }

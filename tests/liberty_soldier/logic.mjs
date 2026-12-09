@@ -102,6 +102,25 @@ try {
     check(r.kinds.fireIgnores !== 'bounce', 'fire ignores armour (' + r.kinds.fireIgnores + ')');
   }
 
+  console.log('Veteran rank');
+  {
+    const r = await page.evaluate(() => {
+      const o = {};
+      o.r1 = rankOf(0).rank; o.r2 = rankOf(xpForRank(1)).rank; o.justUnder = rankOf(xpForRank(1) - 1).rank; o.max = rankOf(1e9).rank;
+      SAVE.xp = 0; SAVE.prestige = 0; o.noPerk = !hasPerk('nade') && vetPay() === 0;
+      SAVE.xp = [1, 2, 3].reduce((n, r) => n + xpForRank(r), 0); o.perk = hasPerk('nade') && !hasPerk('pay1') && maxNades() === 4 + Math.min(2, moduleLvl('armory')) + 1;
+      SAVE.xp = 0; startMission(2); G.kills = 20; G.result = 'win'; G.carried = { c: 1, r: 0 }; endMission();
+      o.gain = G.xpGain; o.after = SAVE.xp;
+      SAVE.xp = 1e9; SAVE.prestige = 2; o.pay = Math.abs(vetPay() - (0.05 + 0.1 + 0.1)) < 1e-9;
+      SAVE.xp = 0; SAVE.prestige = 0;
+      return o;
+    });
+    check(r.r1 === 1 && r.r2 === 2 && r.justUnder === 1 && r.max === 20, 'ranks climb at the XP thresholds and stop at 20');
+    check(r.noPerk && r.perk, 'perks unlock at their rank (grenade at rank 3, not before)');
+    check(r.gain > 0 && r.after === r.gain, 'a mission pays XP, a win with 20 kills pays ' + r.gain);
+    check(r.pay, 'prestige and high-rank perks add up in the sample bonus');
+  }
+
   console.log('Carry-over between missions');
   {
     const r = await page.evaluate(() => {
