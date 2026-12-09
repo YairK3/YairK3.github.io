@@ -2,7 +2,7 @@
 const cv = $('cv');
 let ctx = cv.getContext('2d'); // swapped briefly by withCtx() so the game's art can draw into menu canvases
 function withCtx(g, fn) { const o = ctx; ctx = g; try { fn(); } finally { ctx = o; } }
-let VW = 1, VH = 1, DPR = 1, SCALE = 1, BASE_SCALE = 1, QUALITY = 1, vignette = null, hurtVig = null;
+let VW = 1, VH = 1, DPR = 1, SCALE = 1, BASE_SCALE = 1, QUALITY = 1, vignette = null, hurtVig = null, statVig = null;
 function resize() {
   VW = Math.max(1, innerWidth); VH = Math.max(1, innerHeight);
   DPR = Math.min(window.devicePixelRatio || 1, 2) * QUALITY;
@@ -15,6 +15,11 @@ function resize() {
   // red only at the screen edges, so the fight stays readable when hurt
   hurtVig = ctx.createRadialGradient(VW / 2, VH / 2, Math.hypot(VW, VH) * 0.5 * 0.55, VW / 2, VH / 2, Math.hypot(VW, VH) * 0.5);
   hurtVig.addColorStop(0, 'rgba(200,0,0,0)'); hurtVig.addColorStop(1, 'rgba(200,0,0,1)');
+  statVig = {}; // status edge washes: burning, gas, bile, stim
+  for (const [k, c] of [['fire', '255,110,20'], ['gas', '130,210,60'], ['bile', '235,165,20'], ['stim', '90,240,120']]) {
+    const g = ctx.createRadialGradient(VW / 2, VH / 2, Math.hypot(VW, VH) * 0.5 * 0.5, VW / 2, VH / 2, Math.hypot(VW, VH) * 0.5);
+    g.addColorStop(0, 'rgba(' + c + ',0)'); g.addColorStop(1, 'rgba(' + c + ',1)'); statVig[k] = g;
+  }
   fxResize();
   hudDpr();
 }
@@ -307,6 +312,10 @@ function draw(dt) {
 
   // screen space overlays
   if (G.oob) { ctx.globalAlpha = 0.25 + 0.2 * Math.sin(G.t * 8); ctx.fillStyle = hurtVig; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; } // leaving the mission area
+  for (const k in G.stat) { // standing in fire, gas or bile, or just stimmed: a coloured wash on the screen edge
+    const v = G.stat[k]; if (v <= 0) continue; G.stat[k] = Math.max(0, v - dt);
+    ctx.globalAlpha = Math.min(k === 'stim' ? 0.35 : k === 'fire' ? 0.6 : 0.45, v * (k === 'fire' ? 1.1 : 0.9)) * (k === 'fire' ? 0.8 + 0.2 * Math.sin(G.t * 20) : 1); ctx.fillStyle = statVig[k]; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1;
+  }
   if (p.hurtT > 0) { ctx.globalAlpha = Math.min(0.55, p.hurtT * 1.6); ctx.fillStyle = hurtVig; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; }
   if (hi) postProcess(dt); // includes the biome-tinted vignette
   else { ctx.fillStyle = vignette; ctx.fillRect(0, 0, VW, VH); }
@@ -649,6 +658,7 @@ function drawTelegraphs() {
     if (a.type === 'charger') { len = 380 * 1.4; w = a.r * 2; ang = Math.atan2(a.chy || 0, a.chx || 1); }
     else if (a.type === 'brute') { len = 340 * 0.9; w = a.r * 2; ang = Math.atan2(a.chy || 0, a.chx || 1); }
     else if (a.type === 'titan') { len = 380 + a.r; w = 56; ang = a.beamA; }
+    else if (a.type === 'hunter') { len = 540 * 0.35; w = a.r * 2; ang = Math.atan2(a.chy || 0, a.chx || 1); } // the leap lane: 0.4 s of warning
     else continue;
     const sx = (a.x - G.cam.x) * z + VW / 2, sy = (a.y - G.cam.y) * z + VH / 2;
     if (sx < -700 || sy < -700 || sx > VW + 700 || sy > VH + 700) continue;

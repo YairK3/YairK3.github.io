@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-09 (3)
+- Warnings: a hunter now growls and shows a short red leap lane while it crouches (0.4 s), and a breach opens with a deep rumble where the ground cracks.
+- Screen feedback: standing in your own fire (orange, flickering), gas (green, with a cough), bile (yellow) or taking a stim (green pulse) washes the screen edge in that colour.
+- Sound: a quiet ambient bed per biome (wet hiss and clicks on hive worlds, low wind on ash, gusting wind on frost), a nest throb that gets louder as you get close to a living nest, and footsteps (sprinting is louder). The bed and throb stop on pause and result screens.
+- Pause screen: a Restart mission button (click twice), and a Stratagem menu option (Hold or Toggle: in Toggle mode Space opens and closes the menu instead of being held).
+- Performance and robustness: rocks near the screen are gathered once per frame for all light shadows instead of once per light; fire patches (80), gas clouds (40) and explosions (80) are capped; sound samples carry the version tag so updates reach players and retry once if the network hiccups; Safari's 'interrupted' audio state resumes.
+
 ## 2026-12-09 (2)
 - New: **veteran ranks**. Every mission pays XP (a win most, a loss still counts; more on harder difficulties). Ranks 1-20 unlock small perks: +1 grenade (R3), +5% samples (R5), +1 stim (R8), stratagem cooldowns -5% (R10), reinforcements recharge 10% faster (R14), +10% samples (R18). At rank 20 you can **prestige** on the Settings tab: rank and XP reset, and each prestige adds +5% samples for good. The rank shows in the briefing header and on the results screen.
 - New bugs from mission 4-5: the **Shield Skitter** (a skitter with a plate across its front, 2.5x health; rifle-class fire bounces off the front, so flank it or use a blast, rocket or railgun) and the **Stalker** (a cloaked hunter that is nearly invisible until it burns, is gassed or stunned, gets hurt, or comes within 110 of you; only faint eyes give it away).

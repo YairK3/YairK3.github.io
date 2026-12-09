@@ -17,7 +17,7 @@ function mulberry32(a) {
 /* ---------- save ---------- */
 const SAVE_KEY = 'hive_drop_v1'; // kept from the game's first name (Hive Drop) so existing saves still load
 const SAVE_VER = 2;
-const SAVE_DEFAULTS = () => ({ ver: SAVE_VER, level: 1, best: 1, wins: 0, kills: 0, deaths: 0, sound: true, vol: 1, sfxVol: 1, musVol: 0.8, loadout: null, gfx: 'high', difficulty: 1, melee: 'knife', tutDone: false, samples: { c: 0, r: 0 }, unlocked: null, primary: 'rifle', booster: 'vitals', lib: 0, sector: 1, ship: {}, order: null, medals: {}, acc: { shake: 1, flash: 1, stop: true, kick: 1 }, mods: [], daily: {}, xp: 0, prestige: 0 });
+const SAVE_DEFAULTS = () => ({ ver: SAVE_VER, level: 1, best: 1, wins: 0, kills: 0, deaths: 0, sound: true, vol: 1, sfxVol: 1, musVol: 0.8, loadout: null, gfx: 'high', difficulty: 1, melee: 'knife', tutDone: false, samples: { c: 0, r: 0 }, unlocked: null, primary: 'rifle', booster: 'vitals', lib: 0, sector: 1, ship: {}, order: null, medals: {}, acc: { shake: 1, flash: 1, stop: true, kick: 1, sticky: false }, mods: [], daily: {}, xp: 0, prestige: 0 });
 /* Turns anything (a damaged, hand-edited, imported or old save) into a save the game can run on: every field the code
    relies on gets the right type and range, unknown fields are dropped. Never throws. */
 function sanitizeSave(s) {
@@ -51,12 +51,12 @@ function sanitizeSave(s) {
     for (const k in o) if (!(k in def.order) && (typeof o[k] === 'string' || typeof o[k] === 'number' || typeof o[k] === 'boolean') && String(o[k]).length < 60) def.order[k] = o[k]; // keep extra order details
   }
   const ac = s.acc && typeof s.acc === 'object' ? s.acc : {};
-  def.acc = { shake: [0, 0.5, 1].includes(+ac.shake) ? +ac.shake : 1, flash: [0, 0.5, 1].includes(+ac.flash) ? +ac.flash : 1, stop: ac.stop !== false, kick: [0, 0.5, 1].includes(+ac.kick) ? +ac.kick : 1 };
+  def.acc = { shake: [0, 0.5, 1].includes(+ac.shake) ? +ac.shake : 1, flash: [0, 0.5, 1].includes(+ac.flash) ? +ac.flash : 1, stop: ac.stop !== false, kick: [0, 0.5, 1].includes(+ac.kick) ? +ac.kick : 1, sticky: ac.sticky === true };
   def.mods = Array.isArray(s.mods) ? s.mods.filter(x => typeof x === 'string').slice(0, 8) : [];
   const dl = s.daily && typeof s.daily === 'object' ? s.daily : {};
   for (const k of Object.keys(dl).slice(-60)) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && dl[k] && typeof dl[k] === 'object') def.daily[k] = { score: int(dl[k].score, 0, 0, 1e9), win: !!dl[k].win, kills: int(dl[k].kills, 0, 0, 1e9), time: int(dl[k].time, 0, 0, 1e6) };
   // reduced motion is the default for players who ask their system for it (until they pick something themselves)
-  if (!s.acc && typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) def.acc = { shake: 0.5, flash: 0.5, stop: false, kick: 0.5 };
+  if (!s.acc && typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) def.acc = { shake: 0.5, flash: 0.5, stop: false, kick: 0.5, sticky: false };
   return def;
 }
 let saveFailed = false; // shown on the settings tab when the browser refuses to store the save (private mode, full disk)
