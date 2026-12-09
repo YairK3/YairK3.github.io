@@ -6,6 +6,7 @@ function startMission(level) {
   G.aliens.length = 0; G.beacons.length = 0; G.pods.length = 0; G.turrets.length = 0; G.strikes.length = 0; G.zones = [];
   G.booms.length = 0; G.nades.length = 0; G.jets.length = 0; G.breaches.length = 0;
   G.lobs.length = 0; G.puddles.length = 0; G.patrols.length = 0; G.breachEv.length = 0; G.sampleDrops.length = 0;
+  G.noise = 0; G.blastSrc = null; G.boomSnd = null; G.flash = 0; if (G.hitMark) G.hitMark.t = 0; for (const h of HITDIR) h.t = 0; G.orderDone = null; // nothing from the last mission may leak into this one
   G.carried = { c: 0, r: 0 }; G.optDone = false; G.kick.x = G.kick.y = 0; G.bloom = 0;
   falconReset();
   G.fires.length = 0; G.gas.length = 0; G.arcs.length = 0; G.beams.length = 0; G.lasers.length = 0; G.mines.length = 0; G.shields.length = 0;
