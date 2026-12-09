@@ -16,24 +16,58 @@ function mulberry32(a) {
 
 /* ---------- save ---------- */
 const SAVE_KEY = 'hive_drop_v1'; // kept from the game's first name (Hive Drop) so existing saves still load
-const SAVE = (() => {
-  const def = { level: 1, best: 1, wins: 0, kills: 0, deaths: 0, sound: true, vol: 1, sfxVol: 1, musVol: 0.8, loadout: null, gfx: 'high', difficulty: 1, melee: 'knife', tutDone: false, samples: { c: 0, r: 0 }, unlocked: null, primary: 'rifle', booster: 'vitals', lib: 0, sector: 1, ship: {}, order: null, medals: {} };
-  try {
-    const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
-    if (s && typeof s === 'object') Object.assign(def, s);
-  } catch (e) { /* ignore */ }
-  def.level = Math.max(1, def.level | 0);
-  def.best = Math.max(def.level, def.best | 0); // the mission picker allows 1..best
-  // a damaged or hand-edited save must not stop the game from booting: fix the shapes the code relies on
-  if (!def.samples || typeof def.samples !== 'object') def.samples = { c: 0, r: 0 };
-  def.samples.c = Math.max(0, +def.samples.c || 0); def.samples.r = Math.max(0, +def.samples.r || 0);
-  if (!def.medals || typeof def.medals !== 'object') def.medals = {};
-  if (def.loadout != null && !Array.isArray(def.loadout)) def.loadout = null;
-  if (Array.isArray(def.ship)) { const o = {}; for (const id of def.ship) o[id] = id === 'bridge' ? 2 : 1; def.ship = o; } // old saves: one-off modules become tier 1 (the old bridge already gave 90 s, tier 2)
-  if (!def.ship || typeof def.ship !== 'object') def.ship = {};
+const SAVE_VER = 2;
+const SAVE_DEFAULTS = () => ({ ver: SAVE_VER, level: 1, best: 1, wins: 0, kills: 0, deaths: 0, sound: true, vol: 1, sfxVol: 1, musVol: 0.8, loadout: null, gfx: 'high', difficulty: 1, melee: 'knife', tutDone: false, samples: { c: 0, r: 0 }, unlocked: null, primary: 'rifle', booster: 'vitals', lib: 0, sector: 1, ship: {}, order: null, medals: {}, acc: { shake: 1, flash: 1, stop: true, kick: 1 }, mods: [], daily: {} });
+/* Turns anything (a damaged, hand-edited, imported or old save) into a save the game can run on: every field the code
+   relies on gets the right type and range, unknown fields are dropped. Never throws. */
+function sanitizeSave(s) {
+  const def = SAVE_DEFAULTS();
+  if (!s || typeof s !== 'object' || Array.isArray(s)) return def;
+  const num = (v, d, lo, hi) => { v = +v; return Number.isFinite(v) ? clamp(v, lo, hi) : d; };
+  const int = (v, d, lo, hi) => Math.floor(num(v, d, lo, hi));
+  const str = (v, d) => (typeof v === 'string' && v.length < 40 ? v : d);
+  def.level = int(s.level, 1, 1, 9999);
+  def.best = Math.max(def.level, int(s.best, 1, 1, 9999)); // the mission picker allows 1..best
+  def.wins = int(s.wins, 0, 0, 1e9); def.kills = int(s.kills, 0, 0, 1e12); def.deaths = int(s.deaths, 0, 0, 1e9);
+  def.sound = s.sound !== false;
+  def.vol = num(s.vol, 1, 0, 1); def.sfxVol = num(s.sfxVol, 1, 0, 1); def.musVol = num(s.musVol, 0.8, 0, 1);
+  def.gfx = s.gfx === 'low' ? 'low' : 'high';
+  def.difficulty = int(s.difficulty, 1, 0, 3);
+  def.melee = str(s.melee, 'knife'); def.primary = str(s.primary, 'rifle'); def.booster = str(s.booster, 'vitals');
+  def.tutDone = !!s.tutDone;
+  def.lib = int(s.lib, 0, 0, 99); def.sector = int(s.sector, 1, 1, 9999);
+  const sm = s.samples && typeof s.samples === 'object' ? s.samples : {};
+  def.samples = { c: int(sm.c, 0, 0, 1e9), r: int(sm.r, 0, 0, 1e9) };
+  def.loadout = Array.isArray(s.loadout) ? s.loadout.filter(x => typeof x === 'string').slice(0, 12) : null;
+  def.unlocked = Array.isArray(s.unlocked) ? s.unlocked.filter(x => typeof x === 'string').slice(0, 200) : null;
+  if (Array.isArray(s.ship)) { const o = {}; for (const id of s.ship) if (typeof id === 'string') o[id] = id === 'bridge' ? 2 : 1; def.ship = o; } // old saves: one-off modules become tier 1 (the old bridge already gave 90 s, tier 2)
+  else if (s.ship && typeof s.ship === 'object') for (const id in s.ship) { const t = int(s.ship[id], 0, 0, 3); if (t) def.ship[id] = t; }
+  const medals = s.medals && typeof s.medals === 'object' ? s.medals : {};
+  for (const k in medals) if (/^\d{1,4}$/.test(k) && ['bronze', 'silver', 'gold'].includes(medals[k])) def.medals[k] = medals[k];
+  const o = s.order;
+  if (o && typeof o === 'object' && typeof o.k === 'string' && o.reward && typeof o.reward === 'object') {
+    def.order = { k: o.k, goal: Math.max(1, int(o.goal, 1, 1, 1e6)), prog: int(o.prog, 0, 0, 1e6), n: Math.max(1, int(o.n, 1, 1, 1e6)), reward: { c: int(o.reward.c, 0, 0, 1e6), r: int(o.reward.r, 0, 0, 1e6) } };
+    for (const k in o) if (!(k in def.order) && (typeof o[k] === 'string' || typeof o[k] === 'number' || typeof o[k] === 'boolean') && String(o[k]).length < 60) def.order[k] = o[k]; // keep extra order details
+  }
+  const ac = s.acc && typeof s.acc === 'object' ? s.acc : {};
+  def.acc = { shake: [0, 0.5, 1].includes(+ac.shake) ? +ac.shake : 1, flash: [0, 0.5, 1].includes(+ac.flash) ? +ac.flash : 1, stop: ac.stop !== false, kick: [0, 0.5, 1].includes(+ac.kick) ? +ac.kick : 1 };
+  def.mods = Array.isArray(s.mods) ? s.mods.filter(x => typeof x === 'string').slice(0, 8) : [];
+  const dl = s.daily && typeof s.daily === 'object' ? s.daily : {};
+  for (const k of Object.keys(dl).slice(-60)) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && dl[k] && typeof dl[k] === 'object') def.daily[k] = { score: int(dl[k].score, 0, 0, 1e9), win: !!dl[k].win, kills: int(dl[k].kills, 0, 0, 1e9), time: int(dl[k].time, 0, 0, 1e6) };
+  // reduced motion is the default for players who ask their system for it (until they pick something themselves)
+  if (!s.acc && typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) def.acc = { shake: 0.5, flash: 0.5, stop: false, kick: 0.5 };
   return def;
+}
+let saveFailed = false; // shown on the settings tab when the browser refuses to store the save (private mode, full disk)
+const SAVE = (() => {
+  let raw = null;
+  try { raw = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { /* ignore: a broken save starts fresh */ }
+  return sanitizeSave(raw);
 })();
-function saveGame() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch (e) { /* ignore */ } }
+function saveGame() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); saveFailed = false; } catch (e) { saveFailed = true; } }
+/* replace the whole save in place (import, reset): the SAVE object itself must stay the same one */
+function replaceSave(s) { const n = sanitizeSave(s); for (const k of Object.keys(SAVE)) delete SAVE[k]; Object.assign(SAVE, n); saveGame(); }
+function exportSave() { return JSON.stringify(Object.assign({ game: 'liberty-soldier' }, SAVE), null, 1); }
 
 /* ---------- input ---------- */
 const keys = Object.create(null);

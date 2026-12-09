@@ -127,6 +127,23 @@ const DIFFS = [
   { name: 'Extreme', desc: 'Even bigger swarms and harder hits. 3 reinforcements.', dmg: 1.3, hp: 1.2, group: 1.3, wave: 0.85, cap: 1.2, nest: 0.8, lives: 3, cd: 1.1 },
 ];
 
+/* Mission modifiers: optional risk for extra sample pay. They edit a per-mission copy of the difficulty (startMission), so
+   they need no code of their own except Blackout (hides the minimap). `pay` adds to the sample multiplier. */
+const MODIFIERS = [
+  { id: 'frenzy', name: 'Frenzied', desc: 'Bugs run 25% faster.', pay: 0.25, apply: d => { d.speed *= 1.25; } },
+  { id: 'glass', name: 'Glass Cannon', desc: 'You take 60% more damage, bugs have 30% less health.', pay: 0.2, apply: d => { d.dmg *= 1.6; d.hp *= 0.7; } },
+  { id: 'swarm', name: 'Swarming', desc: 'Bigger groups, and waves come 20% sooner.', pay: 0.3, apply: d => { d.group *= 1.3; d.wave *= 0.8; } },
+  { id: 'slow', name: 'Long cooldowns', desc: 'Stratagem cooldowns are 40% longer.', pay: 0.15, apply: d => { d.cd *= 1.4; } },
+  { id: 'blackout', name: 'Blackout', desc: 'No minimap.', pay: 0.2, apply: () => {} },
+];
+const modById = id => MODIFIERS.find(m => m.id === id);
+/* Daily Op: the (UTC) date picks the planet, two modifiers and Hard difficulty, the same for everyone that day */
+function dayKey() { return new Date().toISOString().slice(0, 10); }
+function daySeed(k) { let h = 7; for (let i = 0; i < k.length; i++) h = (Math.imul(h, 31) + k.charCodeAt(i)) >>> 0; return h; }
+function dailyLevel(k) { return 3 + ((mulberry32(daySeed(k))() * 14) | 0); }
+function dailyMods(k) { const r = mulberry32(daySeed(k) ^ 0xda11), pool = MODIFIERS.map(m => m.id), out = []; while (out.length < 2) out.push(pool.splice((r() * pool.length) | 0, 1)[0]); return out; }
+function dailyScore(win, kills, samples, deaths, clock, pay) { return Math.max(0, Math.round((kills * 10 + samples * 25 + (win ? 2000 + Math.max(0, 1500 - clock) : 0) - deaths * 150) * (1 + pay))); }
+
 /* Melee (V or middle mouse). Picked on the briefing screen. */
 const MELEE = {
   knife: { name: 'Combat Knife', short: 'KNIFE', dmg: 75, range: 36, arc: 1.7, cd: 0.45, knock: 160, stun: 0, pen: 1, desc: 'Fast, deadly slash.' },

@@ -22,7 +22,11 @@ function startMission(level) {
   for (const pr of POD_PROPS) pr.on = false;
   G.player = newPlayer(w.start.x, w.start.y);
   G.cam.x = w.start.x; G.cam.y = w.start.y;
-  G.diff = DIFFS[clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1)];
+  G.diffIdx = G.daily ? 2 : clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1); // a Daily Op is always Hard
+  G.diff = Object.assign({ speed: 1 }, DIFFS[G.diffIdx]); // a copy: modifiers edit it
+  G.mods = (G.daily ? dailyMods(dayKey()) : SAVE.mods).filter(id => modById(id)); G.modPay = 0;
+  for (const id of G.mods) { const m = modById(id); m.apply(G.diff); G.modPay += m.pay; }
+  { const h = document.getElementById('hud'); if (h) h.classList.toggle('noMap', G.mods.includes('blackout')); }
   G.shots = 0; G.hits = 0; G.stratUsed = 0;
   G.kills = 0; G.deaths = 0; G.ffDeaths = 0; G.lastHit = G.lastCause = G.failWhy = null; G.medal = ''; G.breachName = null; G.stop = 0; G.lives = G.maxLives = G.diff.lives + (hasBooster('budget') ? 2 : 0); G.time = 0;
   G.clock = 0; G.departed = false; G.warned = 0; G.reinfT = 0; G.ord = 0; ensureOrder(); // mission timer: the destroyer leaves orbit at MISSION_LIMIT
@@ -303,12 +307,12 @@ function endMission() {
   let lostC = G.carried.c, lostR = G.carried.r;
   if (!win) for (const sd of G.sampleDrops) { lostC += sd.c; lostR += sd.r; }
   G.samples = win ? G.carried.c + G.carried.r : lostC + lostR;
-  const di0 = clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1), mult = [1, 1, 1.4, 1.8][di0] || 1;
+  const di0 = G.diffIdx, mult = Math.round(([1, 1, 1.4, 1.8][di0] || 1) * (1 + (G.modPay || 0)) * 100) / 100; // harder difficulty and modifiers pay more
   G.earn = win ? { c: Math.round(G.carried.c * mult), r: Math.round(G.carried.r * mult), mult } : null; // harder difficulty pays more
   G.salvage = win ? 0 : Math.floor(lostC / 2);
   if (win) { SAVE.samples.c += G.earn.c; SAVE.samples.r += G.earn.r; } // extracted samples count in full
   else SAVE.samples.c += G.salvage; // a failed mission still salvages half the common samples
-  if (win) { // medals: gold = no deaths and quick for the map size; the best one per mission is kept
+  if (win && !G.daily) { // medals: gold = no deaths and quick for the map size; the best one per mission is kept
     const nests = (G.world.nests || []).length, gold = (8 + nests) * 60, silver = (12 + nests) * 60;
     const mt = G.clock || 0; // mission clock: leaves out the tutorial and the intro, which used to count against the medal
     G.medal = G.deaths === 0 && mt < gold ? 'gold' : G.deaths <= 2 && mt < silver ? 'silver' : 'bronze';
@@ -316,13 +320,20 @@ function endMission() {
     const rank = { bronze: 1, silver: 2, gold: 3 }, old = SAVE.medals[G.level];
     G.medalNew = !old || rank[G.medal] > rank[old]; if (G.medalNew) SAVE.medals[G.level] = G.medal;
   } else G.medal = '';
+  G.dayScore = null;
+  if (G.daily) { // Daily Op: a local best-score board, and no campaign progress
+    const k = dayKey(), sc = dailyScore(win, G.kills, win ? G.earn.c + G.earn.r : 0, G.deaths, G.clock || 0, G.modPay || 0), old = SAVE.daily[k];
+    G.dayScore = { score: sc, best: !old || sc > old.score };
+    if (G.dayScore.best) SAVE.daily[k] = { score: sc, win, kills: G.kills, time: Math.round(G.clock || 0) };
+    for (const d of Object.keys(SAVE.daily).sort().slice(0, -30)) delete SAVE.daily[d];
+  }
   SAVE.kills += G.kills; SAVE.deaths += G.deaths;
   if (win) { orderTick('extract', 1); orderTick('samples', G.carried.c + G.carried.r); }
   bankOrder();
-  if (win) { SAVE.wins++; SAVE.level = G.level + 1; SAVE.best = Math.max(SAVE.best, SAVE.level); }
+  if (win) { SAVE.wins++; if (!G.daily) { SAVE.level = G.level + 1; SAVE.best = Math.max(SAVE.best, SAVE.level); } }
   // sector liberation: wins push it up (more on higher difficulty), losses push it back a little
-  const di = clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1);
-  G.libGain = win ? 6 + di * 3 + (G.optDone ? 2 : 0) : -Math.min(3, SAVE.lib || 0);
+  const di = G.diffIdx;
+  G.libGain = G.daily ? 0 : win ? 6 + di * 3 + (G.optDone ? 2 : 0) : -Math.min(3, SAVE.lib || 0);
   SAVE.lib = (SAVE.lib || 0) + G.libGain; G.libDone = false;
   if (SAVE.lib >= 100) { SAVE.lib = 0; SAVE.sector = (SAVE.sector || 1) + 1; G.libDone = true; }
   saveGame();

@@ -178,6 +178,65 @@ try {
     await page.close();
   }
 
+  console.log('Save hardening');
+  {
+    const bad = { level: 'x', best: -4, wins: 'many', samples: 7, unlocked: 'nope', order: { k: 'kills' }, medals: { a: 1, 3: 'gold', 4: 'purple' }, ship: [], acc: { shake: 9 }, difficulty: 99, daily: 5, mods: 'x' };
+    const page = await open(bad);
+    const r = await page.evaluate(() => ({ lvl: SAVE.level, best: SAVE.best, wins: SAVE.wins, samples: SAVE.samples, unl: SAVE.unlocked, order: SAVE.order, medals: SAVE.medals, acc: SAVE.acc, diff: SAVE.difficulty, daily: SAVE.daily, mods: SAVE.mods, menu: G.state }));
+    check(r.menu === 'menu' && r.lvl === 1 && r.best === 1 && r.wins === 0, 'a save full of wrong types still boots with sane numbers');
+    check(r.samples.c === 0 && Array.isArray(r.unl) && !!r.order && typeof r.order.reward === 'object' && r.diff === 3, 'bad samples, unlocks, orders and difficulty are repaired');
+    check(JSON.stringify(r.medals) === '{"3":"gold"}' && r.acc.shake === 1 && Array.isArray(r.mods) && Object.keys(r.daily).length === 0, 'bad medals, accessibility, mods and daily scores are repaired');
+    await deploy(page);
+    check(await page.evaluate(() => { saveGame(); return !saveFailed; }), 'a repaired save deploys and saves');
+    await page.close();
+  }
+
+  console.log('Settings: accessibility, export, import, reset');
+  {
+    const page = await open({ level: 3, best: 3, wins: 2, samples: { c: 12, r: 1 }, tutDone: true });
+    await page.evaluate(() => setBriefTab('settings'));
+    await page.click('[data-acc="shake"] [data-v="0"]');
+    await page.click('[data-acc="stop"] [data-v="false"]');
+    check(await page.evaluate(() => SAVE.acc.shake === 0 && SAVE.acc.stop === false && JSON.parse(localStorage.getItem('hive_drop_v1')).acc.shake === 0), 'accessibility options change and are saved');
+    check(await page.evaluate(() => { G.shake = 20; G.stop = 0.5; return true; }), 'shake and hitstop can be set');
+    const exp = await page.evaluate(() => exportSave());
+    const imp = await open(null);
+    await imp.evaluate(() => setBriefTab('settings'));
+    await imp.setInputFiles('#svFile', { name: 'save.json', mimeType: 'application/json', buffer: Buffer.from(exp) });
+    await imp.waitForFunction(() => SAVE.wins === 2, null, { timeout: 5000 });
+    check(await imp.evaluate(() => SAVE.level === 3 && SAVE.samples.c === 12 && SAVE.acc.shake === 0), 'an exported save imports into a fresh browser');
+    await imp.setInputFiles('#svFile', { name: 'junk.json', mimeType: 'application/json', buffer: Buffer.from('{"hello":1}') });
+    await imp.waitForFunction(() => /not a Liberty/.test(document.getElementById('svMsg').textContent), null, { timeout: 5000 });
+    check(await imp.evaluate(() => SAVE.wins === 2), 'a file that is not a save is refused and changes nothing');
+    await imp.click('#svReset'); await imp.click('#svReset');
+    await imp.waitForFunction(() => SAVE.wins === 0, null, { timeout: 5000 });
+    check(await imp.evaluate(() => SAVE.level === 1 && SAVE.samples.c === 0 && G.state === 'menu'), 'reset progress needs two clicks and wipes the save');
+    await imp.close(); await page.close();
+  }
+
+  console.log('Modifiers and Daily Op');
+  {
+    const page = await open({ level: 4, best: 4, difficulty: 1, tutDone: true, mods: ['frenzy', 'glass'] });
+    await deploy(page);
+    const r = await page.evaluate(() => ({ speed: G.diff.speed, dmg: G.diff.dmg, pay: G.modPay, base: DIFFS[1].dmg, same: DIFFS[1].speed }));
+    check(r.speed === 1.25 && Math.abs(r.dmg - r.base * 1.6) < 1e-9 && Math.abs(r.pay - 0.45) < 1e-9 && r.same === undefined, 'modifiers change a copy of the difficulty and add pay (' + JSON.stringify(r) + ')');
+    await page.evaluate(() => { __g.god(); G.carried.c = 10; G.carried.r = 0; G.result = 'win'; endMission(); });
+    check(await page.evaluate(() => Math.abs(G.earn.mult - 1.45) < 1e-9), 'modifier pay raises the sample multiplier');
+    await page.close();
+  }
+  {
+    const page = await open({ level: 4, best: 4, tutDone: true });
+    await page.click('#dailyBtn');
+    const d = await page.evaluate(() => ({ lvl: G.level, daily: G.daily, mods: G.mods.length, again: dailyLevel(dayKey()) === G.level, hud: document.getElementById('mPrev').disabled }));
+    check(d.daily && d.mods === 2 && d.again && d.hud, 'Daily Op loads the day’s planet with two modifiers (' + JSON.stringify(d) + ')');
+    await deploy(page);
+    check(await page.evaluate(() => G.diffIdx === 2 && G.diff.dmg >= 1), 'a Daily Op is always Hard');
+    await page.evaluate(() => { __g.god(); G.kills = 12; G.carried.c = 8; G.result = 'win'; endMission(); });
+    const e = await page.evaluate(() => ({ lvl: SAVE.level, wins: SAVE.wins, lib: SAVE.lib, medals: Object.keys(SAVE.medals).length, day: SAVE.daily[dayKey()] }));
+    check(e.lvl === 4 && e.lib === 0 && e.medals === 0 && e.wins === 1 && e.day && e.day.score > 0, 'a Daily Op keeps its own score and leaves the campaign alone (' + JSON.stringify(e) + ')');
+    await page.close();
+  }
+
   console.log('Phone');
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });

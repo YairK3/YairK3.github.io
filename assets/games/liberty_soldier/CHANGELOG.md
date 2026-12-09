@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-09
+- New: **mission modifiers** on the briefing (Frenzied, Glass Cannon, Swarming, Long cooldowns, Blackout). Each one makes the mission harder and adds a sample bonus (+15 to +30%, shown next to the heading). They edit a per-mission copy of the difficulty, so the base difficulty table is untouched.
+- New: **Daily Op** (button under the mission picker). The UTC date picks the planet, two fixed modifiers and Hard difficulty, the same for everyone. Your best score per day is kept locally (score = kills, samples and a clear bonus, times the modifier pay). It does not change campaign progress, medals or sector liberation.
+- New: **Settings tab** on the briefing: accessibility (screen shake, flashes, camera kick: off, half or full; hitstop on or off; players whose system asks for reduced motion start on half and no hitstop), volume, and save tools (export, import, reset). The pause screen has the same accessibility options in a fold.
+- Save hardening: `sanitizeSave()` repairs every field of a damaged, old, hand-edited or imported save (types, ranges, Major Order shape, unlock list, medals) and never throws; the save has a version number, and a failed write (private mode, full disk) is shown on the Settings tab instead of being swallowed.
+- Kill confirm: every kill near you now has a tick that climbs a step with each chained kill, a 2-frame hitstop, and weak-spot hits have their own crisp sound.
+
 ## 2026-12-08
 - Fixed: the lower objective cards (Major Order, hazard, Samples) no longer flash or look see-through while a timer runs, for example while holding the pad. The cards now sit on a darker plate that stays readable over lava and bright ground.
 - New logo: a gold star and LIBERTY spray-stencilled on an armour plate, on the loading screen, the briefing title, pause, results, the browser tab icon and the Mac app icon. The loading screen has a progress bar.
