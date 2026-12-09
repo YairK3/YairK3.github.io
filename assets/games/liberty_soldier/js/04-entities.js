@@ -340,7 +340,8 @@ function updatePlayer(dt) {
   const len = Math.hypot(mx, my);
   if (len > 1) { mx /= len; my /= len; }
   const wantSprint = (keys.ShiftLeft || keys.ShiftRight) && len > 0.1;
-  p.sprint = wantSprint && p.stam > 0.02;
+  const wantFire = mouse.down && !mouse.consumed && !G.menu.ready && !G.menu.open && p.reloadT <= 0 && !(carrying() && !curWeapon().def.oneHand); // pulling the trigger ends a sprint
+  p.sprint = wantSprint && p.stam > 0.02 && !wantFire;
   const lungs = hasBooster('lungs'), heat = G.hz && G.hz.k === 'heat' ? 0.5 : 1;
   if (p.sprint) p.stam = Math.max(0, p.stam - dt * (lungs ? 0.18 : 0.28)); else p.stam = Math.min(1, p.stam + dt * (len > 0.1 ? 0.12 : 0.22) * (lungs ? 1.4 : 1) * heat);
   const wcur = curWeapon(), held = carrying();
@@ -629,10 +630,11 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
   if (a.hp <= 0) {
     G.kills++; if (!a.tut) orderTick(a.type, 1);
     if (a.type === 'titan') { G.booms.push({ x: a.x, y: a.y, r: 160, t: 0, max: 1 }); burst(a.x, a.y, 60, '#ffb21e', 260, 1.2, 5); G.shake = Math.max(G.shake, 18); AU.play('bigboom', 0, a.x, a.y); msg('Bile Titan down!', '#ffb21e'); }
-    G.streak = G.t - (G.lastKillT || 0) < 3 ? (G.streak || 0) + 1 : 1; G.lastKillT = G.t;
+    const pk = G.player, mine = !G.ally && d2(a.x, a.y, pk.x, pk.y) < 900 * 900; // sentries, the dog, the Heron gunner and far-off kills don't tick or count toward the streak
+    if (mine) { G.streak = G.t - (G.lastKillT || 0) < 3 ? (G.streak || 0) + 1 : 1; G.lastKillT = G.t; }
     const chain = G.streak; // kill confirm: a tick that climbs with the chain, and a 2-frame hitstop for kills near you
-    if (!quiet && !a.tut) { AU.play('killtick', chain); if (kind === 'crit') AU.play('crit'); const pp = G.player; if (SAVE.acc.stop && G.stop < 0.02 && d2(a.x, a.y, pp.x, pp.y) < 450 * 450) G.stop = 0.02; }
-    if (G.streak >= 5) { bark('kills'); G.streak = 0; }
+    if (!quiet && !a.tut && mine) { AU.play('killtick', chain); if (kind === 'crit') AU.play('crit'); const pp = G.player; if (SAVE.acc.stop && G.stop < 0.02 && d2(a.x, a.y, pp.x, pp.y) < 450 * 450) G.stop = 0.02; }
+    if (mine && G.streak >= 5) { bark('kills'); G.streak = 0; }
     burst(a.x, a.y, a.type === 'brute' ? 26 : 12, a.d.color, 140, 0.6, 3.5);
     burst(a.x, a.y, 6, a.d.dark, 80, 0.8, 4);
     ichor(a.x, a.y, kx || 1, ky, a.r > 16 ? 16 : 9, '#e09a24', 260); ichor(a.x, a.y, -(kx || 1), -ky, 5, '#9a5a10', 140); // gush of ichor
@@ -664,7 +666,8 @@ function updateAliens(dt) {
       continue;
     }
     a.atkT -= dt; a.leg += dt; a.gait = (a.gait || 0) + dt * (0.4 + Math.hypot(a.vx, a.vy) / (a.r * 0.9));
-    let tx = p.x, ty = p.y;
+    const away = (p.dead || p.dropT > 0) && p.deadX != null; // while you're down, hunting bugs gather where you fell (not on the steerable pod)
+    let tx = away ? p.deadX : p.x, ty = away ? p.deadY : p.y;
     const dx = tx - a.x, dy = ty - a.y, dist = Math.hypot(dx, dy) || 1;
     let wantX = 0, wantY = 0, spd = a.d.speed * G.diff.speed;
     a.losT = (a.losT || 0) - dt; a.alertT = Math.max(0, (a.alertT || 0) - dt);
@@ -681,7 +684,7 @@ function updateAliens(dt) {
       a.unseen = a.los ? 0 : (a.unseen || 0) + dt;
       if (a.unseen > 6 && dist > 320 && !a.calling) { a.aggro = false; a.spotted = false; a.sus = 0.3; a.wx = p.x; a.wy = p.y; a.wanderT = 6; } // goes to look where it last saw you
     }
-    if (a.aggro && (!pAlive || dist > 1600)) a.aggro = false;
+    if (a.aggro && dist > 1600) a.aggro = false; // a death doesn't make the swarm forget you: it waits where you fell and meets the reinforcement pod
     if (a.aggro) aggroN++;
     if (dist < 400) nearN2++;
     if (a.calling > 0) { // calling for help: stands still in an orange spore plume
@@ -848,6 +851,7 @@ function updateBullets(dt) {
   for (let i = 0; i < BULLETS.length; i++) {
     const b = BULLETS[i];
     if (!b.on) continue;
+    G.ally = b.from === 2; // sentry, guard dog or Heron gunner: their kills aren't yours
     const steps = Math.max(1, Math.ceil(Math.hypot(b.vx, b.vy) * dt / 10));
     const sdt = dt / steps;
     let hitA = null, hitN = null, dead = false;
@@ -883,6 +887,7 @@ function updateBullets(dt) {
       else if (b.from === 1) burst(b.x, b.y, 5, '#c8ff3a', 50, 0.3, 2.5);
     }
   }
+  G.ally = false;
 }
 
 /* ---------- nests ---------- */
@@ -1011,7 +1016,7 @@ function updateEffects(dt) {
   }
   for (let i = G.puddles.length - 1; i >= 0; i--) {
     const pu = G.puddles[i]; pu.life -= dt;
-    if (!pl.dead && pl.dropT <= 0 && d2(pl.x, pl.y, pu.x, pu.y) < pu.r * pu.r) hurtPlayer(14 * dt, true);
+    if (!pl.dead && pl.dropT <= 0 && pl.jumpT <= 0 && d2(pl.x, pl.y, pu.x, pu.y) < pu.r * pu.r) { G.stat.bile = Math.max(G.stat.bile, 0.5); hurtPlayer(14 * dt, true); } // a jump clears it, like bites
     if (pu.life <= 0) G.puddles.splice(i, 1);
   }
   // breaches (dirt bursts where aliens dig out)

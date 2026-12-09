@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-09 (4)
+- Fixed: objective waves (uplinks, the relay and its cores, extraction, tremors) could spawn nothing on later missions, because the bugs placed at the start filled the bug limit (mission 10 Hard: an uplink wave got 0 of 18). The starting bugs now fill at most 60% of the limit, and objective waves may pass it.
+- Fixed: extraction was nearly empty (about 9% strength, since every nest is dead by then). It now runs at 80%, and two breaches open near the pad at 40 s and 20 s.
+- Fixed: dying made every bug forget you. Hunting bugs now wait where you fell and come for you after the drop.
+- Balance: at most 5 nests per map (it was up to 8, with 36 bug holes on mission 8).
+- Fixed: holding the trigger while sprinting did nothing. Firing now ends the sprint.
+- Fixed: sentries and the Guard Dog no longer waste rounds on a Shield Skitter's plate; they fire once its side shows.
+- Fixed: standing in a bile puddle now shows the yellow wash, and a jump clears the puddle like it clears bites.
+- Fixed: story lines that came due while paused were lost; they now wait for the game clock.
+- Fixed: the kill tick and the "Bugs down!" bark no longer go off for sentry, dog, Heron or far-off kills.
+- Fixed: a brand-new player no longer sees the Major Order card in the HUD (the briefing already hid it).
+- Restarting or abandoning a mission after 2 minutes now counts as a loss for sector liberation (−3%); the button says so.
+- HUD: compass distance labels no longer sit on the heading letters, and only the nearest off-screen nest gets a text label at the screen edge (the others keep their arrow).
+
 ## 2026-12-09 (3)
 - Warnings: a hunter now growls and shows a short red leap lane while it crouches (0.4 s), and a breach opens with a deep rumble where the ground cracks.
 - Screen feedback: standing in your own fire (orange, flickering), gas (green, with a cough), bile (yellow) or taking a stim (green pulse) washes the screen edge in that colour.
