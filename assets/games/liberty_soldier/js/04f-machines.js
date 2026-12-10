@@ -200,6 +200,7 @@ function machFace(a, dt, dx, dy) {
 }
 /* a machine rocket or blast: hurts the player (shield domes stop it, a dive halves it), not other machines */
 function machBlast(x, y, r, dmg, src) {
+  empBlast(x, y, r, dmg); // walls and emplacements (05c)
   blastFx(x, y, r); decal(x, y, r * 0.8, '', 4);
   const p = G.player, pd = Math.hypot(p.x - x, p.y - y);
   G.shake = Math.max(G.shake, r / 9 * clamp(1.2 - pd / 800, 0.15, 1.2));

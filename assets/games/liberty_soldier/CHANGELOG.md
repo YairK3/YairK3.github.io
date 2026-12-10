@@ -1,6 +1,8 @@
 # Changelog
 
 ## 2026-12-10
+- Emplacements: three new defense stratagems. HMG Nest (↓→↑↓←) and Anchor Cannon (↓→↑↑←) land as guns you man with E: aim with the mouse within a fixed arc; the HMG overheats, the cannon has 14 shells. The gun shield stops hits from the front, but your back is open. Breakwater Wall (↓↓←→←) drops armoured panels across your throw that block bugs, machines and enemy fire until they break; you can shoot over it.
+- Ping: press Z to mark the ground (a waypoint on the compass, minimap and screen edge, with distance) or tag a bug (outlined through fog and night for 10 s). Press Z on it again to clear it.
 - New enemy: the Tithe. War machines hold about a third of missions from mission 3: Bailiff riflemen, Shear blade runners, armoured Assessors with a weak rear core, Levy rocket carriers and Lien drones. Fabricators replace nests (a grenade in a vent or a big blast), and reinforcements arrive by dropship.
 - New support weapons: Charge Cannon (hold to charge, never runs dry, cools after each shot), Gavel Tubes (two one-shot anti-tank tubes; drop the spent one and grab the next from the pod), Autocannon (flak shells, clip-by-clip reloads), Heat Beam (burns hotter the longer it stays on one bug; swap heat sinks when it overheats).
 - Sector war map: a new War tab with a star map of planets and lanes. Pick where to fight, liberate planets to open their neighbours, and defend planets under attack before time runs out.

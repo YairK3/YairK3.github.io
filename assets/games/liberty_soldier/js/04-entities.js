@@ -220,6 +220,7 @@ function hurtPlayer(dmg, quiet, sx, sy) {
   if (hasBooster('vitals')) dmg *= 0.8;
   dmg *= G.diff.dmg;
   if (p.mech) { walkerHurt(p.mech, dmg, quiet, sx, sy); return; } // the walker takes the hit
+  if (p.emp && (dmg = empShield(p, dmg, quiet, sx, sy)) <= 0) return; // the gun shield takes frontal hits (05c-emplace)
   dmg *= armourWt().dmg; // armour weight class (the walker's own armour ignores it)
   const k = p.pack;
   if (k && k.id === 'shieldpack' && k.sh > 0) { // the shield bubble soaks damage first
@@ -237,6 +238,7 @@ function hurtPlayer(dmg, quiet, sx, sy) {
 function killPlayer() {
   const p = G.player;
   if (p.mech) exitWalker(p, true);
+  if (p.emp) leaveEmplace(p);
   if (p.jumpT > 0) { pushOut(p, p.r, 380); p.jumpT = 0; } // killed mid-jump: drop onto free ground so the gear can be picked up
   p.deadX = p.x; p.deadY = p.y; p.deadAng = p.ragT > 0 ? p.ragAng : p.ang; p.deadT = G.t;
   p.dead = true; p.hp = 0; G.deaths++;
@@ -316,6 +318,7 @@ function updatePlayer(dt) {
   p.inv = Math.max(0, p.inv - dt);
   w2Tick(p, dt); // charge cool-downs, beam heat, spent tubes (04e-weapons2)
   if (p.mech && pilotWalker(p, dt)) return; // piloting the walker: its own movement and weapons
+  if (p.emp && manEmplace(p, dt)) return; // manning an emplacement (05c-emplace)
   if (p.pack) updatePack(p, dt);
   p.hurtT = Math.max(0, p.hurtT - dt);
   p.meleeT = Math.max(0, p.meleeT - dt); p.swing = Math.max(0, p.swing - dt); p.climbT = Math.max(0, (p.climbT || 0) - dt);
@@ -971,6 +974,7 @@ function updateAliens(dt) {
       const sh = G.shields[k], sx = a.x - sh.x, sy = a.y - sh.y, rr = sh.r + a.r, dd = sx * sx + sy * sy;
       if (dd < rr * rr) { const dl = Math.sqrt(dd) || 1; a.x = sh.x + sx / dl * rr; a.y = sh.y + sy / dl * rr; }
     }
+    empPush(a); // walls and emplacements are solid; hunting bugs attack them (05c)
     const sp = a.vx * a.vx + a.vy * a.vy;
     if (a.aggro && (a.type === 'brute' || a.type === 'charger')) { if (a.state === 2) a.ang = Math.atan2(a.chy, a.chx); }
     else if (a.aggro && a.d.mach) machFace(a, dt, dx, dy);
@@ -1027,6 +1031,8 @@ function updateBullets(dt) {
         if (w.tower && !w.tower.dead && d2(b.x, b.y, w.tower.x, w.tower.y) < w.tower.r * w.tower.r) { damageTower(b.dmg * (b.pen >= 2 ? 1 : 0.25)); dead = true; break; }
         if (w.roost && !w.roost.dead && bulletRoost(b)) { dead = true; break; }
         if (b.flame) for (const nst of w.nests) if (!nst.dead) for (const h of nst.holes) if (!h.dead && d2(b.x, b.y, h.x, h.y) < h.r * h.r) damageHole(nst, h, b.dmg * 0.1, true); // bug holes only fear explosives
+      } else if (EMP.list.length && empBullet(b)) { // a wall or emplacement stops enemy shots (05c)
+        dead = true; break;
       } else if (shieldBlocks(b.x, b.y)) {
         dead = true; burst(b.x, b.y, 6, '#9fe8ff', 80, 0.3, 2.5); break;
       } else if (!p.dead && p.dropT <= 0 && d2(b.x, b.y, p.x, p.y) < (p.r + 5) * (p.r + 5)) {
@@ -1114,6 +1120,7 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
   if (G.world.clutch) damageEggs(x, y, r, dmg);
   if (G.world.evac) m2Blast(x, y, r, dmg); // colonists, 06c
   walkerBlast(x, y, r, dmg);
+  empBlast(x, y, r, dmg); // walls and emplacements (05c)
   const tw = G.world.tower;
   if (tw && !tw.dead) { const d = Math.sqrt(d2(x, y, tw.x, tw.y)); if (d < r + tw.r) damageTower(dmg * (1 - 0.5 * d / (r + tw.r))); }
   if (G.world.roost) roostBlast(x, y, r, dmg);

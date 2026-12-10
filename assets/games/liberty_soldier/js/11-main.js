@@ -14,6 +14,7 @@ input.onDown = (code, e) => {
   if (code === 'Space') { if (SAVE.acc.sticky && CM.open) closeMenu(); else openMenu(); return; } // Toggle mode: Space opens and closes the menu
   if (CM.open && ARROW_OF[code]) { menuArrow(ARROW_OF[code], code); if (!(CM.via === 'arrows' && !code.startsWith('Arrow'))) return; }
   if (walkerKey(code)) return; // piloting: E climbs out, kit keys do nothing
+  if (empKey(code)) return; // manning a gun: E leaves, kit keys do nothing (05c)
   if (code === 'KeyR') startReload();
   else if (code === 'KeyG') throwGrenade();
   else if (code === 'KeyF') useStim();
@@ -25,6 +26,7 @@ input.onDown = (code, e) => {
   else if (code === 'Digit3') swapWeapon(2); // sidearm
   else if (code === 'KeyQ') swapWeapon();
   else if (code === 'KeyX') usePack();
+  else if (code === 'KeyZ') ping(); // mark the ground or tag a bug (05c)
   else if (code === 'Tab') { /* held: tactical map (drawn while keys.Tab) */ }
   else if (code === 'KeyM') { SAVE.sound = !SAVE.sound; saveGame(); msg('Sound ' + (SAVE.sound ? 'on' : 'off')); }
   if (p.dead) return;
@@ -40,7 +42,7 @@ cv.addEventListener('mousedown', e => {
   mouse.sx = e.clientX; mouse.sy = e.clientY;
   if (G.state !== 'play') return;
   if (e.button === 2) { if (!CM.ready && G.player.mech) mouse.rdown = true; cancelReady(); return; } // RMB: walker rockets
-  if (e.button === 1) { e.preventDefault(); if (!G.player.mech) meleeAttack(); return; }
+  if (e.button === 1) { e.preventDefault(); if (!G.player.mech && !G.player.emp) meleeAttack(); return; }
   if (e.button !== 0) return;
   if (CM.ready) { throwBeacon(); mouse.down = true; mouse.consumed = true; return; }
   mouse.down = true; mouse.consumed = false;

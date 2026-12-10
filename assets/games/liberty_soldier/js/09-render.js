@@ -32,7 +32,7 @@ function updateZoom(dt) {
     if (G.intro) target = p.dropT > 0 ? 0.7 : 1;
     else if (G.menu.ready) target = throwRange(G.menu.ready) > 400 ? 0.65 : 0.8;
     else if (p.sprint || G.extractT >= 0 || G.shuttle) target = 0.88;
-    else if (p.mech) target = 0.85; // see more around the walker
+    else if (p.mech || p.emp) target = 0.85; // see more around the walker or a manned gun
   }
   G.zoom = lerp(G.zoom || 1, target, 1 - Math.exp(-dt * 3));
   SCALE = BASE_SCALE * G.zoom;
@@ -175,7 +175,7 @@ function draw(dt) {
   // pods
   for (const pod of G.pods) {
     if (!vis(pod.x, pod.y, 40) && pod.landed) continue;
-    if (!pod.landed) { drawPod(pod.x, pod.y, pod.fall / 1.0, pod.kind === 'supply' ? '255,210,80' : pod.kind === 'sentry' || pod.kind === 'mortar' || pod.kind === 'rsentry' || pod.kind === 'shield' ? '120,255,110' : '90,190,255'); continue; }
+    if (!pod.landed) { drawPod(pod.x, pod.y, pod.fall / 1.0, pod.kind === 'supply' ? '255,210,80' : pod.kind === 'sentry' || pod.kind === 'mortar' || pod.kind === 'rsentry' || pod.kind === 'shield' || EMP_DEF[pod.kind] ? '120,255,110' : '90,190,255'); continue; }
     if (pod.kind === 'weapon') {
       ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(pod.x - 14, pod.y - 4, 32, 14);
       ctx.save(); ctx.translate(pod.x, pod.y); ctx.rotate(-0.3);
@@ -204,6 +204,7 @@ function draw(dt) {
   for (const t of G.turrets) if (vis(t.x, t.y, 30)) drawTurret(t);
   drawWalkers(vis); // parked walkers (the piloted one draws in drawPlayer)
   drawW2Ground(vis); // spent Gavel tubes
+  drawEmplace(vis, false); // walls and unmanned guns (05c)
   // beacons
   for (const b of G.beacons) drawBeacon(b);
   for (const z of G.zones) drawFootprint(z.c, z.x, z.y, z.ang, Math.min(1, z.life / z.max * 2));
@@ -223,6 +224,7 @@ function draw(dt) {
   // player
   if (!p.dead && !(G.shuttle && G.shuttle.state === 'leave')) drawPlayer(p);
   else if (p.dead && p.deadX != null) drawDeadSoldier(p);
+  drawEmplace(vis, true); // the manned gun, over the gunner (05c)
   for (const a of G.aliens) if (a.type === 'flyer' && vis(a.x, a.y, a.r * 3)) drawFlyer(a); // flyers sit above the ground layer
   drawW2Fx(); // charge ring, charge bolts, heat beam
   drawMachAir(vis); // Tithe aim lasers, rockets, dropships
@@ -334,7 +336,7 @@ function draw(dt) {
   drawHitMarkers(dt); // after the grade so the red stays red at low health
   drawIntro(dt);
   G.hitMark.t = Math.max(0, G.hitMark.t - dt);
-  if (G.state === 'play') { drawTelegraphs(); drawBugAlerts(); drawMarkers(); drawCrosshair(); if (keys.Tab) drawTacticalMap(); }
+  if (G.state === 'play') { drawTelegraphs(); drawBugAlerts(); drawPings(); drawMarkers(); drawCrosshair(); if (keys.Tab) drawTacticalMap(); }
 }
 
 function jetShape() { // the strike jet; the lit pass (fillStyle #c8d0d8) also gets shading, canopy, panel lines, nav lights and engine glow
