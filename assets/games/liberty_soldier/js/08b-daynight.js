@@ -17,7 +17,7 @@ const TOD_KEYS = ['dawn', 'day', 'dusk', 'night'];
 const TOD_START = { dawn: 5.2, day: 9.5, dusk: 17.2, night: 21.5 }; // first hour of each start (plus up to 1.4 h)
 const TOD_SPAN = 8; // game hours that pass over the 25-minute mission clock
 const WEATHER = { // sight: bug sight multiplier at full density; clear: radius (units) you can see well; veil: fog alpha past it
-  fog: { name: 'Fog Banks', icon: '≋', desc: 'Thick rolling fog. You see little past a short range, and so do the bugs.', col: '#b8c6cc', rgb: [176, 186, 192], sight: 0.6, clear: 200, veil: 0.95 },
+  fog: { name: 'Fog Banks', icon: '≋', desc: 'Thick rolling fog. You see little past a short range, and so do the bugs.', col: '#b8c6cc', rgb: [176, 186, 192], sight: 0.6, clear: 170, veil: 0.97 },
   blizzard: { name: 'Blizzard', icon: '❄', desc: 'Driving snow. Short sight both ways, the wind pushes you and stamina recovers slower.', col: '#cfe6ff', rgb: [214, 226, 240], sight: 0.65, clear: 235, veil: 0.92 },
   ashstorm: { name: 'Ash Storms', icon: '≋', desc: 'Ash gusts come and go, with a warning. In a gust you and the bugs are half blind.', col: '#e0915a', rgb: [150, 104, 78], sight: 0.5, clear: 190, veil: 0.9 },
   duststorm: { name: 'Dust Storms', icon: '≋', desc: 'Dust gusts come and go, with a warning. In a gust you and the bugs are half blind.', col: '#e0b46e', rgb: [196, 156, 104], sight: 0.5, clear: 190, veil: 0.9 },
@@ -39,7 +39,7 @@ function todAt(h) { return h >= 20.5 || h < 5 ? 'night' : h < 7.5 ? 'dawn' : h <
 function fmtHour(h) { const m = Math.floor(((h % 24) * 60) / 5) * 5; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
 
 /* light over the day: hour, brightness (× the biome ambient), tint rgb, tint share */
-const DN_NIGHT = [0.17, 48, 66, 124, 0.26];
+const DN_NIGHT = [0.12, 38, 52, 104, 0.24];
 const DN_KEYS = [[0, DN_NIGHT], [4.7, DN_NIGHT], [6.3, [0.9, 255, 165, 140, 0.28]], [8.2, [1.32, 255, 248, 235, 0.18]], [16.3, [1.32, 255, 248, 235, 0.18]], [18.7, [0.95, 255, 130, 80, 0.16]], [20.6, DN_NIGHT], [24, DN_NIGHT]];
 const DN = { h: 12, k: 1, r: 0, g: 0, b: 0, m: 0, dark: 0, day: 0 };
 function dnLevel(h, out) {
@@ -47,7 +47,7 @@ function dnLevel(h, out) {
   let i = 0; while (i < DN_KEYS.length - 2 && DN_KEYS[i + 1][0] <= h) i++;
   const [h0, a] = DN_KEYS[i], [h1, b] = DN_KEYS[i + 1], f = h1 > h0 ? clamp((h - h0) / (h1 - h0), 0, 1) : 0;
   out.h = h; out.k = lerp(a[0], b[0], f); out.r = lerp(a[1], b[1], f); out.g = lerp(a[2], b[2], f); out.b = lerp(a[3], b[3], f); out.m = lerp(a[4], b[4], f);
-  out.dark = clamp((1 - out.k) / 0.83, 0, 1); // 1 at night, ~0.1 at dawn and dusk, 0 by day
+  out.dark = clamp((1 - out.k) / 0.88, 0, 1); // 1 at night, ~0.1 at dawn and dusk, 0 by day
   out.day = clamp((out.k - 1) / 0.32, 0, 1);
   return out;
 }
@@ -179,7 +179,7 @@ function drawEnvOverlay(dt, hi) {
   const d = dnState(), k = G.tut ? null : w.weather, dens = WX.dens;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   const psx = VW / 2 + (p.x - G.cam.x) * SCALE, psy = VH / 2 + (p.y - G.cam.y) * SCALE, ca = Math.cos(p.ang), sa = Math.sin(p.ang);
-  const fl = flareLit(G.cam.x, G.cam.y), air = Math.max(clamp(0.18 + 0.82 * (d.k - 0.17) / 1.15, 0.18, 1), fl * 0.75); // how lit the air is
+  const fl = flareLit(G.cam.x, G.cam.y), air = Math.max(clamp(0.18 + 0.82 * (d.k - 0.12) / 1.2, 0.18, 1), fl * 0.75); // how lit the air is
   if (!hi && d.dark > 0.02) { // low graphics: no light map, so one gradient darkens the night and leaves a pool pushed along the aim
     const a = 0.8 * d.dark * (1 - 0.7 * fl), cx = psx + ca * 110 * SCALE, cy = psy + sa * 110 * SCALE;
     const g = ctx.createRadialGradient(cx, cy, 80 * SCALE, cx, cy, 430 * SCALE);
@@ -188,9 +188,9 @@ function drawEnvOverlay(dt, hi) {
   }
   if (k && dens > 0.03) {
     const W = WEATHER[k], c = W.rgb, cr = (c[0] * air) | 0, cg = (c[1] * air) | 0, cb = (c[2] * air) | 0;
-    const A = W.veil * dens, R0 = W.clear * (1.25 - 0.25 * dens) * SCALE, R1 = R0 + 130 * SCALE, cx = psx + ca * 50 * SCALE, cy = psy + sa * 50 * SCALE;
+    const A = W.veil * dens, R0 = W.clear * (1.25 - 0.25 * dens) * SCALE, R1 = R0 + (k === 'fog' ? 95 : 130) * SCALE, cx = psx + ca * 50 * SCALE, cy = psy + sa * 50 * SCALE;
     const g = ctx.createRadialGradient(cx, cy, R0 * 0.5, cx, cy, R1), col = 'rgba(' + cr + ',' + cg + ',' + cb + ',';
-    g.addColorStop(0, col + (A * 0.08).toFixed(3) + ')'); g.addColorStop(0.5, col + (A * 0.55).toFixed(3) + ')'); g.addColorStop(1, col + A.toFixed(3) + ')');
+    g.addColorStop(0, col + (A * 0.06).toFixed(3) + ')'); g.addColorStop(0.55, col + (A * 0.62).toFixed(3) + ')'); g.addColorStop(1, col + A.toFixed(3) + ')');
     ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
     if (hi && FX.cloud && k !== 'blizzard') { // rolling banks drift through, anchored to the ground
       const spr = fogSprite(cr, cg, cb), span = VW * 1.8;
