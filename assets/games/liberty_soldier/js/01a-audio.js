@@ -322,6 +322,12 @@ const AU = (() => {
     meteorfall() { const o = tone(70, 1.3, 'sine', 0.22, 0.6, 0, null, 1.0); hiss(1.3, 0.3, 160, 0.7, 3.5, 0, 'lowpass', null, 1.05); tone(140, 1.2, 'triangle', 0.04, 0.55, 0.1, null, 0.9); },
     meteorhit() { tone(58, 0.9, 'sine', 0.75, 0.45); tone(36, 1.1, 'sine', 0.55, 0.7, 0.02); hiss(0.9, 0.6, 700, 0.7, 0.1); hiss(0.2, 0.25, 1400, 0.7, 0.3); for (let i = 0; i < 4; i++) tone(rand(90, 160), 0.18, 'sine', 0.12, 0.5, 0.12 + i * 0.09); }, // thump, earth crunch, falling rubble
     siren() { for (let i = 0; i < 2; i++) tone(330, 0.9, 'sawtooth', 0.12, 2.2, i * 0.95, null, 0.3); },
+    /* colonist evacuation and the Sunder Charge (06c) */
+    doors() { tone(60, 1.4, 'sawtooth', 0.05, 1.3, 0, null, 0.2); hiss(1.4, 0.18, 500, 2, 1.6, 0, 'bandpass', null, 0.2); clank(260, 0.1, 1.35); thump(70, 0.3, 0.4, 1.35); }, // blast doors grind open
+    rescue() { [523, 659, 784].forEach((f, i) => tone(f, 0.16, 'triangle', 0.08, 1, i * 0.07)); }, // a colonist made it to the pad
+    yelp() { tone(rand(650, 900), 0.16, 'sawtooth', 0.04, 0.6, 0, null, 0.02); hiss(0.1, 0.05, 1800, 3, 0.7, 0, 'bandpass'); },
+    armed() { tone(220, 0.22, 'square', 0.11); tone(440, 0.22, 'square', 0.1, 1, 0.24); tone(880, 0.4, 'square', 0.1, 1, 0.48); thump(50, 0.4, 0.5, 0.48); }, // three rising chirps and a thud
+    chargetick(hot) { tone(hot ? 1500 : 1000, 0.07, 'square', 0.12); tone(hot ? 750 : 500, 0.05, 'square', 0.06); },
     /* the walker */
     mechstep() { thump(55, 0.35, 0.7); tone(38, 0.3, 'sine', 0.35, 0.6); clank(320, 0.06, 0.03); hiss(0.18, 0.12, 900, 1, 0.4, 0.02); }, // heavy foot down, servo clank
     mechgun() { gun(0.7, 1900, 1200, 55, 1.6, 0.6, 3.5); tone(70, 0.18, 'sine', 0.3, 0.5); }, // autocannon: deeper and fatter than the MG

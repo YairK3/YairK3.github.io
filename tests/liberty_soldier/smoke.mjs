@@ -151,7 +151,7 @@ try {
     let page = await open(null);
     const pick = await page.evaluate(() => { const r = {}; for (let L = 2; L <= 30; L++) { const m = mainFor(L); if (!r[m]) r[m] = L; const o = genWorld(L).optional; if (!r[o]) r[o] = L; } return r; });
     await page.close();
-    check(pick.cells && pick.alpha && pick.eggs && pick.post, 'missions 2-30 include every new objective (' + JSON.stringify(pick) + ')');
+    check(pick.cells && pick.alpha && pick.evac && pick.demo && pick.eggs && pick.post, 'missions 2-30 include every new objective (' + JSON.stringify(pick) + ')');
     const lvl = async L => { page = await open({ level: L, best: L, difficulty: 1, tutDone: true }); await deploy(page); await page.evaluate(() => __g.god()); };
     await lvl(pick.cells);
     for (let i = 0; i < 3; i++) {
@@ -178,6 +178,12 @@ try {
     await page.evaluate(() => { interact(); window.__hold = setInterval(() => { const po = G.world.post; G.aliens.length = 0; __g.tp(po.x, po.y); }, 100); });
     await page.waitForFunction(() => G.world.post.done, null, { timeout: 12000 }).catch(() => {});
     check(await page.evaluate(() => G.world.post.done && G.intel), 'planting the listening post unseen completes it');
+    await page.close();
+    // evacuation (06c): the console opens the shelter and colonists come out
+    await lvl(pick.evac);
+    await page.evaluate(() => { const E = G.world.evac; G.aliens.length = 0; __g.tp(E.con.x, E.con.y + 12); interact(); const P = G.termPanel; if (P) for (const ch of P.t.code) termArrow(ch); });
+    await page.waitForFunction(() => G.world.evac.cols.length > 0, null, { timeout: 15000 }).catch(() => {});
+    check(await page.evaluate(() => G.world.evac.open && G.world.evac.cols.length > 0 && /EVACUATE/.test(document.getElementById('objectives').textContent)), 'typing the shelter code opens it and colonists run out');
     await page.close();
   }
 

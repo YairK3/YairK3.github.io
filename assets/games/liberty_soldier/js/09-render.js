@@ -693,6 +693,7 @@ function drawTacticalMap() {
 function drawTelegraphs() {
   const z = SCALE;
   drawFlyerMarks();
+  m2Marks(); // 06c: Sunder Charge blast zone and countdown
   for (const a of G.aliens) {
     if (a.hp <= 0 || a.state !== 1) continue;
     let len, w, ang;
