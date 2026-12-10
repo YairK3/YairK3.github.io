@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-10
+- New enemy: the Coda, glass-shelled psions that hold about a fifth of missions from mission 4. Murmur swarms, Lyres that lob slow glowing orbs (sidestep them), Vigils with a regenerating energy shield and a sweeping halberd, Flickers that blink in behind you (a shimmer shows where), and Requiem tripods that sweep a beam and then vent with their heart open. Shields shrug off small arms but break fast to explosives, arc and lasers. Crystal spires replace nests (explosives break the prongs), and reinforcements warp in through rifts. Flicker, Vigil, Lyre and Requiem kills count for the hunter, brute, spitter and charger Major Orders.
 - New enemy: the Tithe. War machines hold about a third of missions from mission 3: Bailiff riflemen, Shear blade runners, armoured Assessors with a weak rear core, Levy rocket carriers and Lien drones. Fabricators replace nests (a grenade in a vent or a big blast), and reinforcements arrive by dropship.
 - New support weapons: Charge Cannon (hold to charge, never runs dry, cools after each shot), Gavel Tubes (two one-shot anti-tank tubes; drop the spent one and grab the next from the pod), Autocannon (flak shells, clip-by-clip reloads), Heat Beam (burns hotter the longer it stays on one bug; swap heat sinks when it overheats).
 - Sector war map: a new War tab with a star map of planets and lanes. Pick where to fight, liberate planets to open their neighbours, and defend planets under attack before time runs out.

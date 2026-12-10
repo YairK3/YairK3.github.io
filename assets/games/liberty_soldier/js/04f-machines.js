@@ -8,13 +8,16 @@ const FACTIONS = {
   bugs: { name: 'The Brood', short: 'BROOD', col: '#ff9a3a', tip: 'Bugs. Swarms, armoured heavies and hive nests.' },
   tithe: { name: 'The Tithe', short: 'TITHE', col: '#ff5a48', tip: 'War machines. Riflemen that keep their distance, blade runners, armoured Assessors (weak rear core), Levy rocket carriers and Lien drones. Fabricators replace nests.' },
 };
-/* which enemy holds a mission: 1-2 always bugs, then a seeded ~35% are machines. window.__faction ('bugs' / 'tithe') overrides it. */
+/* which enemy holds a mission: 1-2 always bugs, then a seeded ~35% are machines and, from mission 4, ~32% of the rest are the Coda.
+   window.__faction ('bugs' / 'tithe' / 'coda') overrides it. */
 function factionFor(level) {
   const o = typeof window !== 'undefined' ? window.__faction : null;
   if (o === 'bugs') return 'bugs';
   if (o === MACH_ID || o === 'machines') return MACH_ID;
+  if (o === 'coda') return 'coda';
   if (!(level > 2)) return 'bugs';
-  return mulberry32(((level | 0) * 15013) ^ 0x7e7b0)() < 0.35 ? MACH_ID : 'bugs';
+  if (mulberry32(((level | 0) * 15013) ^ 0x7e7b0)() < 0.35) return MACH_ID;
+  return level >= 4 && mulberry32(((level | 0) * 26759) ^ 0x0c0da)() < 0.32 ? 'coda' : 'bugs'; // the Coda (04h-coda): ~21% of missions from 4
 }
 const isMach = () => G.faction === MACH_ID;
 const facInfo = f => FACTIONS[f] || FACTIONS.bugs;
@@ -581,8 +584,8 @@ function machLights(L, E, vis) {
   for (const r of G.machRockets) { L(r.x, r.y - r.h, 80, '255,140,60', 0.5); E(r.x, r.y - r.h, 14, '255,180,90', 1); L(r.tx, r.ty, 70, '255,40,20', 0.3); }
 }
 /* briefing / HUD words */
-const nestWord = (w, n) => w && w.faction === MACH_ID ? (n === 1 ? 'Fabricator' : 'Fabricators') : (n === 1 ? 'Nest' : 'Nests');
-const nestTag = () => G.world && G.world.faction === MACH_ID ? 'FAB' : 'NEST';
+const nestWord = (w, n) => w && w.faction === MACH_ID ? (n === 1 ? 'Fabricator' : 'Fabricators') : w && w.faction === 'coda' ? (n === 1 ? 'Spire' : 'Spires') : (n === 1 ? 'Nest' : 'Nests');
+const nestTag = () => G.world && G.world.faction === MACH_ID ? 'FAB' : G.world && G.world.faction === 'coda' ? 'SPIRE' : 'NEST';
 function enemyChip(w) { const f = facInfo(w && w.faction); return '<span class="chip fac" style="--hz:' + f.col + '" data-tip="' + f.tip + '">◆ ENEMY: ' + f.name.toUpperCase() + '</span>'; }
 /* a Tithe bolt: a hot red slug with a short streak (09-render bullet pass) */
 function drawBolt(b) {

@@ -51,3 +51,12 @@ const TITHE_INTEL = [
   'Oath Actual: "The Tollmen stopped paying them. The Tithe kept the invoices, and the guns."',
 ];
 function titheIntel(level) { return storyPick(TITHE_INTEL, level - 1); }
+/* the Coda (third faction, 04h-coda): the Chorus was a distress call, and they are what answered it. Glass-shelled minds from deeper
+   space that think in light. They came to end the song, and everyone who heard it. Shown instead of the Chorus intel on Coda missions. */
+const CODA_INTEL = [
+  'Oath Actual: "The Chorus had an answer. It arrived in glass, and it is not friendly."',
+  'Varga: "They call themselves nothing. We call them the Coda, because they mean to end the song."',
+  'Oath Actual: "Their shields shrug off rifle fire. Explosives and arc do not get shrugged off."',
+  'Varga: "Spires tune the rifts they walk out of. Break the prongs and the spire goes quiet."',
+  'Oath Actual: "A Requiem\'s heart opens after it fires. I suggest being behind it when it does."',
+];
