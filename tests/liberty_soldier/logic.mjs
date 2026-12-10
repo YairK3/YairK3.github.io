@@ -278,6 +278,117 @@ try {
     check(r.clean, 'walkers and uses do not carry over to the next mission');
   }
 
+  console.log('Dustjack rover (05c-rover)');
+  {
+    const r = await page.evaluate(() => {
+      const o = {};
+      startMission(3); G.state = 'play'; G.aliens.length = 0; G.tut = null; const p = G.player; p.dropT = 0; G.cd = {}; p.inv = 0;
+      const c = CALLIN_BY_ID.rover; o.icon = !!ICON[c.icon] && !!WSIL.rover; o.uses = usesLeft(c) === 3 && callinReady(c) && !!UNLOCK_COST.rover && CALLINS.indexOf(c) === CALLINS.indexOf(CALLIN_BY_ID.walker) + 1;
+      // physics (pure step): accelerates along the nose up to top speed, can't turn on the spot, brakes then reverses, drifts with the handbrake
+      const t = { x: 0, y: 0, a: 0, vx: 0, vy: 0, steer: 0 };
+      roverStep(t, 1, 0, false, 0.5, 1); const v1 = t.vx; for (let i = 0; i < 200; i++) roverStep(t, 1, 0, false, 0.05, 1);
+      o.accel = v1 > 50 && v1 < ROVER.maxSpd && Math.abs(t.vx - ROVER.maxSpd) < 1 && Math.abs(t.vy) < 1e-6;
+      const s0 = { x: 0, y: 0, a: 0, vx: 0, vy: 0, steer: 0 }; roverStep(s0, 0, 1, false, 0.1, 1); o.noSpin = Math.abs(s0.a) < ROVER.turn * 0.1 * 0.2 + 1e-9;
+      roverStep(t, 0, 1, false, 0.1, 1); o.turn = t.a > 0.2; // fast: turns quickly toward the stick
+      const b = { x: 0, y: 0, a: 0, vx: 300, vy: 0, steer: 0 }; o.brake = roverStep(b, -1, 0, false, 0.1, 1) === 'brake' && b.vx < 300 - ROVER.brake * 0.1 + 1;
+      for (let i = 0; i < 40; i++) roverStep(b, -1, 0, false, 0.05, 1); o.rev = b.vx < -50 && b.vx >= -ROVER.rev - 1e-6;
+      const g1 = { x: 0, y: 0, a: 0, vx: 0, vy: 300, steer: 0 }, g2 = { x: 0, y: 0, a: 0, vx: 0, vy: 300, steer: 0 };
+      roverStep(g1, 0, 0, false, 0.1, 1); roverStep(g2, 0, 0, true, 0.1, 1); o.drift = Math.abs(g2.vy) > Math.abs(g1.vy) * 1.5;
+      // board, soak, ram, crash, exit
+      const rv = spawnRover(p.x + 30, p.y); rv.deploy = 0;
+      o.board = roverInteract(p) && p.car === rv && rv.driver && p.r === ROVER.r;
+      const hp0 = p.hp, rh0 = rv.hp; hurtPlayer(50, false, p.x + 30, p.y); o.soak = rv.hp < rh0 && p.hp < hp0 && hp0 - p.hp <= (rh0 - rv.hp) * 0.5;
+      rv.a = 0; rv.x = p.x; rv.y = p.y;
+      const sk = spawnAlien('skitter', rv.x + 30, rv.y, true, true); sk.emerge = 0; sk.d = ALIENS.skitter;
+      rv.vx = 60; rv.vy = 0; buildAlienGrid(); roverRam(rv, 0.016); o.slow = sk.hp > 0;
+      sk.ramT = 0; sk.x = rv.x + 30; sk.y = rv.y; rv.vx = 350; buildAlienGrid(); roverRam(rv, 0.016); o.runOver = sk.hp <= 0;
+      G.aliens.length = 0;
+      const br = spawnAlien('brute', rv.x + 40, rv.y, true, true); br.emerge = 0; br.x = rv.x + 40; br.y = rv.y; const bh = br.hp, ch = rv.hp;
+      rv.vx = 350; buildAlienGrid(); roverRam(rv, 0.016); o.heavy = br.hp < bh && rv.hp < ch && rv.vx < 100;
+      G.aliens.length = 0;
+      const rk = { x: rv.x + 60, y: rv.y, r: 30 }; const keep = rocksAt; rocksAt = () => [rk]; rv.vx = 380; rv.vy = 0; const ch2 = rv.hp;
+      rv.x += 30; roverCollide(rv); rocksAt = keep; o.crash = rv.vx < 0 && rv.hp < ch2 && Math.hypot(rv.x - rk.x, rv.y - rk.y) >= 30 * 0.95 + ROVER.r - 0.01;
+      rv.vx = rv.vy = 0; roverKey('KeyE'); o.exit = !p.car && p.r === 13 && !rv.driver;
+      // destroyed with the driver inside: ejected (alive), the rover is gone and blew up
+      roverInteract(p); p.hp = 100; p.inv = 0; G.booms.length = 0; hurtPlayer(1e4 / G.diff.dmg, false); buildAlienGrid(); updateRovers(0.016);
+      o.eject = !p.car && !G.rovers.includes(rv) && rv.dead && G.booms.length > 0;
+      // empty rovers take blast damage; uses and rovers reset per mission
+      const r2 = spawnRover(p.x + 300, p.y); r2.deploy = 0; buildAlienGrid(); explode(r2.x, r2.y, 60, 200, true, true); o.blast = r2.hp < r2.maxHp;
+      G.uses.rover = 3; o.limit = !callinReady(c) && notReadyReason(c) === 'no uses left';
+      startMission(4); o.clean = G.rovers.length === 0 && !G.player.car && !(G.uses.rover);
+      return o;
+    });
+    check(r.icon && r.uses, 'the rover stratagem has an icon, 3 uses, an unlock cost and sits after the walker');
+    check(r.accel && r.noSpin && r.turn, 'it accelerates to top speed along its nose and only turns while moving');
+    check(r.brake && r.rev, 'pushing back brakes first, then reverses (slower)');
+    check(r.drift, 'the handbrake keeps sideways speed: it drifts');
+    check(r.board && r.soak, 'E boards it; hits land on the rover and only a share reaches the driver');
+    check(r.slow && r.runOver, 'slow bumps shove a skitter, a fast hit runs it over');
+    check(r.heavy, 'ramming a brute hurts both and stops the rover');
+    check(r.crash, 'a fast rock hit bounces it off and dents it');
+    check(r.exit && r.eject, 'E gets out; a wrecked rover ejects the driver alive and explodes');
+    check(r.blast, 'an empty rover takes blast damage');
+    check(r.limit && r.clean, 'three per mission, nothing carries over');
+  }
+
+  console.log('Emplacements, barrier wall and pings (05c-emplace)');
+  {
+    const r = await page.evaluate(() => {
+      const o = {};
+      startMission(3); G.state = 'play'; G.aliens.length = 0; G.tut = null; const p = G.player; p.dropT = 0; p.inv = 0; G.cd = {};
+      o.defs = ['hmgnest', 'atnest', 'barrier'].every(id => CALLIN_BY_ID[id] && ICON[CALLIN_BY_ID[id].icon] && UNLOCK_COST[id] && CALLIN_BY_ID[id].cat === 'defense');
+      // HMG: man, aim limits, heat, shield, leave
+      const e = spawnEmplace('hmgnest', p.x + 40, p.y); e.deploy = 0; e.base = e.gun = 0;
+      o.man = empInteract(p) && p.emp === e && e.man && Math.hypot(p.x - (e.x - e.d.seat), p.y - e.y) < 1;
+      for (let i = 0; i < 200; i++) empAim(e, e.d, Math.PI, 0.05); o.arc = Math.abs(e.gun) <= e.d.arc + 1e-6 && Math.abs(e.gun) > e.d.arc - 0.01;
+      e.gun = 0;
+      const h = { heat: 0, over: false, fireT: 0, coolT: 0 }; let shots = 0, t = 0;
+      while (!h.over && t < 20) { if (heatStep(h, e.d, 0.016, true)) shots++; t += 0.016; }
+      o.over = h.over && shots > 40 && shots < 70;
+      let fired = false; for (let i = 0; i < 60; i++) fired = heatStep(h, e.d, 0.016, true) || fired; o.locked = !fired;
+      for (let i = 0; i < 400; i++) heatStep(h, e.d, 0.016, false); o.cooled = !h.over && h.heat === 0;
+      const hp0 = p.hp, ehp = e.hp; hurtPlayer(20, false, e.x + 200, e.y); o.shield = p.hp === hp0 && e.hp < ehp;
+      hurtPlayer(20, false, e.x - 200, e.y); o.back = p.hp < hp0;
+      o.swallow = empKey('KeyG') && p.emp === e; empKey('KeyE'); o.leave = !p.emp && !e.man;
+      // cannon shells
+      const c = { ammo: 14, load: 0 }; let n = 0; for (let i = 0; i < 2000; i++) if (shellStep(c, EMP_DEF.atnest, 0.05, true)) n++; o.shells = n === 14 && c.ammo === 0;
+      // wall: blocks a hunting bug and gets chewed, stops enemy shots, takes blasts, breaks
+      p.x -= 400;
+      const w = spawnEmplace('barrier', p.x + 300, p.y); w.deploy = 0;
+      const a = spawnAlien('skitter', w.x + 2, w.y, true, true); a.emerge = 0; a.atkT = 0; a.aggro = true;
+      const whp = w.hp; empPush(a); o.block = Math.sqrt(empDist2(w, a.x, a.y)) >= w.d.th + a.r - 0.01 && w.hp < whp;
+      const ca = Math.cos(w.base), sa = Math.sin(w.base);
+      const b = fireBullet(w.x + ca * 80, w.y + sa * 80, w.base + Math.PI, 400, 10, 1, 2, null, '#c8ff3a'); const w1 = w.hp;
+      for (let i = 0; i < 30 && b.on; i++) updateBullets(0.016); o.shot = !b.on && w.hp < w1;
+      const w2 = w.hp; empBlast(w.x, w.y, 80, 300); o.blast = w.hp < w2;
+      w.hp = 0; updateEmplace(0.016); o.broke = !EMP.list.includes(w);
+      // pings
+      o.mark = pingAt(p.x + 500, p.y, null) === 'mark' && objPoints().some(q => q[5] === 'wp');
+      o.clear = pingAt(p.x + 520, p.y, null) === 'clear' && !PING.wp;
+      G.aliens.length = 0; const t2 = spawnAlien('brute', p.x + 300, p.y + 300, false, true); t2.emerge = 0;
+      o.pick = pingTarget(t2.x + t2.r + 5, t2.y) === t2;
+      o.tag = pingAt(t2.x, t2.y, t2) === 'tag' && objPoints().some(q => q[5] === 'tag');
+      o.untag = pingAt(t2.x, t2.y, t2) === 'untag' && PING.tags.length === 0;
+      pingAt(t2.x, t2.y, t2); pingAt(p.x + 900, p.y, null); pingStep(PING_TAG + 0.1); o.expire = PING.tags.length === 0 && !!PING.wp;
+      pingStep(PING_WP); o.expireWp = !PING.wp;
+      spawnEmplace('atnest', p.x + 60, p.y); pingAt(p.x + 100, p.y, null);
+      startMission(4); o.clean = EMP.list.length === 0 && !PING.wp && !G.player.emp;
+      return o;
+    });
+    check(r.defs, 'HMG nest, Anchor cannon and Breakwater wall are defense stratagems with icons and unlock costs');
+    check(r.man && r.arc, 'E mans a landed gun from its seat; the barrel stops at its traverse limit');
+    check(r.over && r.locked && r.cooled, 'the HMG overheats after about 55 rounds, locks until it has cooled right down');
+    check(r.shield && r.back, 'frontal hits land on the gun shield, hits from behind reach the gunner');
+    check(r.swallow && r.leave, 'kit keys do nothing while manning; E leaves');
+    check(r.shells, 'the cannon fires exactly its 14 shells');
+    check(r.block && r.shot && r.blast, 'the wall blocks and is chewed by hunting bugs, stops enemy shots and takes blast damage');
+    check(r.broke, 'a wall at 0 HP is removed');
+    check(r.mark && r.clear, 'a ground ping sets a waypoint marker; pinging near it clears it');
+    check(r.pick && r.tag && r.untag, 'pinging a bug tags it (on the markers), pinging it again untags it');
+    check(r.expire && r.expireWp, 'tags and waypoints expire on their own');
+    check(r.clean, 'emplacements and pings do not carry over to the next mission');
+  }
+
   console.log('Descants, Belfry and Undertones');
   {
     const r = await page.evaluate(() => {
@@ -489,7 +600,7 @@ try {
     const r = await page.evaluate(() => {
       const o = {}; window.__faction = null;
       o.early = factionFor(1) === 'bugs' && factionFor(2) === 'bugs';
-      let m = 0; for (let L = 3; L < 403; L++) { const f = factionFor(L); if (f !== factionFor(L)) o.notDet = true; if (f === MACH_ID) m++; else if (f !== 'bugs') o.badId = true; }
+      let m = 0; for (let L = 3; L < 403; L++) { const f = factionFor(L); if (f !== factionFor(L)) o.notDet = true; if (f === MACH_ID) m++; else if (f !== 'bugs' && f !== CODA_ID) o.badId = true; }
       o.share = m / 400;
       window.__faction = 'tithe'; o.ovr = factionFor(1) === MACH_ID; window.__faction = 'bugs'; o.ovrB = false;
       window.__faction = null; for (let L = 3; L < 60; L++) if (factionFor(L) === MACH_ID) { window.__faction = null; o.ovrB = factionFor(L) === MACH_ID; window.__faction = 'bugs'; o.ovrB = o.ovrB && factionFor(L) === 'bugs'; break; }
@@ -562,6 +673,92 @@ try {
     check(r.fac === 'tithe' && /TITHE/.test(r.hud), 'the HUD names the Tithe on a machine mission');
     check(r.bad === 0 && r.n > 0, 'a Tithe firefight, drop and extraction stay finite (' + JSON.stringify(r) + ')');
     check(r.nests === 0 && r.phase !== 'obj', 'clearing the fabricators and objectives moves on to extraction (' + r.phase + ')');
+  }
+
+  console.log('Third faction: the Coda (04h-coda)');
+  {
+    const r = await page.evaluate(() => {
+      const o = {}; window.__faction = null;
+      const n = { bugs: 0, tithe: 0, coda: 0 }; o.early = true;
+      for (let L = 1; L < 401; L++) { const f = factionFor(L); n[f] = (n[f] || 0) + 1; if (L < 4 && f === CODA_ID) o.early = false; }
+      o.shares = { bugs: n.bugs / 400, tithe: n.tithe / 400, coda: n.coda / 400 };
+      window.__faction = 'coda'; o.ovr = factionFor(1) === CODA_ID;
+      o.worlds = true;
+      for (let L = 4; L <= 16; L++) { const w = genWorld(L); if (w.faction !== CODA_ID || ['alpha', 'demo', 'evac'].includes(w.main) || w.roost || w.optional === 'eggs' || w.optional === 'tower' || !w.nests.length || w.nests.some(n => !n.spire || n.fab || n.holes.length < 3 || n.holes.length > 4 || n.eggs.length)) o.worlds = false; }
+      o.labels = nestWord(genWorld(6), 2) === 'Spires' && enemyChip(genWorld(6)).includes('CODA');
+      startMission(6); G.state = 'play'; G.tut = null; G.diff = Object.assign({ speed: 1 }, DIFFS[2]); G.maxAliens = 2000; G.aliens.length = 0;
+      o.gFac = G.faction === CODA_ID;
+      const p = G.player; p.dropT = 0; p.dead = false;
+      const sw = {}; for (const t of ['skitter', 'hunter', 'spitter', 'brute', 'charger', 'spewer', 'flyer', 'burrower']) { const a = spawnAlien(t, p.x + 600, p.y, false, true); sw[t] = a && a.type; }
+      o.swapped = Object.values(sw).every(t => ALIENS[t] && ALIENS[t].coda) && sw.skitter === 'murmur' && sw.brute === 'vigil' && sw.hunter === 'flicker' && sw.spitter === 'lyre';
+      const ti = spawnAlien('titan', p.x + 700, p.y, true, true); o.great = ti.type === 'requiem' && ti.big && ti.shp > 0;
+      const mix = {}; G.level = 9; for (let i = 0; i < 4000; i++) mix[alienType()] = 1; o.mix = CODA_TYPES.every(t => mix[t]) && Object.keys(mix).every(t => ALIENS[t].coda);
+      // shields: small arms do half to the shield and nothing to the body until it breaks; blasts break it fast; it regenerates
+      G.aliens.length = 0; const v = spawnAlien('brute', p.x + 400, p.y, true, true); v.emerge = 0; const sh0 = v.shp, hp0 = v.hp;
+      const k1 = damageAlien(v, 40, -1, 0, false, 1); o.small = k1 === 'half' && Math.abs(v.shp - (sh0 - 20)) < 0.01 && v.hp === hp0;
+      const s1 = v.shp; damageAlien(v, 40, -1, 0, false, 3); o.strong = Math.abs(v.shp - (s1 - 60)) < 0.01;
+      damageAlien(v, 5000, -1, 0, false, 3); o.broke = v.shp === 0 && v.hp === hp0;
+      damageAlien(v, 30, -1, 0, true, 2); o.body = v.hp < hp0;
+      for (let i = 0; i < 60 * 7; i++) updateCodas(1 / 60); o.regen = v.shp > 0;
+      // Requiem: armour 3 bounces medium rounds, the open heart takes crits
+      G.aliens.length = 0; const rq = spawnAlien('requiem', p.x + 400, p.y, true, true); rq.shp = 0; rq.hp = rq.max = 9000;
+      o.armour = damageAlien(rq, 50, -1, 0, true, 2) === 'bounce'; rq.open = true; o.heart = damageAlien(rq, 50, -1, 0, true, 2) === 'crit' && rq.hp === 8900; rq.open = false;
+      // a breach becomes a rift
+      G.aliens.length = 0; p.hp = 1e9; startBreach(p.x + 500, p.y, 12); o.rift = G.codaRifts.length === 1 && G.breachEv.length === 0 && G.machDrops.length === 0;
+      for (let i = 0; i < 360; i++) { buildAlienGrid(); updateCodas(1 / 60); updateAliens(1 / 60); }
+      o.warped = G.aliens.length >= 4 && G.aliens.every(a => a.d.coda && a.warp);
+      // AI: every unit acts, Lyres fire orbs, Flickers blink, Requiems fire the beam, no NaN
+      G.aliens.length = 0; p.hp = 1e9; p.dead = false; p.dropT = 0;
+      for (let i = 0; i < 15; i++) { const a = spawnAlien(CODA_TYPES[i % 5], p.x + Math.cos(i) * 330, p.y + Math.sin(i) * 330, true, true); a.emerge = 0; }
+      let bad = 0, orbs = 0, blinks = 0, beams = 0;
+      for (let i = 0; i < 600; i++) { buildAlienGrid(); updateAliens(1 / 60); updateBullets(1 / 60); updateCodas(1 / 60); orbs = Math.max(orbs, BULLETS.filter(b => b.on && b.from === 1 && isOrb(b)).length);
+        for (const a of G.aliens) { if (a.type === 'flicker' && a.state === 2) blinks++; if (a.type === 'requiem' && a.state === 2) beams++; if (![a.x, a.y, a.hp, a.vx, a.vy, a.ang].every(Number.isFinite)) bad++; } if (![p.x, p.y].every(Number.isFinite)) bad++; }
+      o.ai = bad === 0 && orbs > 0 && blinks > 0 && beams > 0; o.aiInfo = { bad, orbs, blinks, beams };
+      // spires: explosives at the prongs bring one down; it counts as a nest; kills still count
+      const ns = G.world.nests[0], n0 = nestsLeft(), k0 = G.kills;
+      for (const h of ns.holes) explode(h.x, h.y, 60, 2000, false);
+      o.spire = ns.dead && nestsLeft() === n0 - 1;
+      G.aliens.length = 0; const m = spawnAlien('murmur', p.x + 300, p.y, true, true); damageAlien(m, 999, 1, 0, true, 1); o.kills = G.kills === k0 + 1;
+      const ord0 = SAVE.order; SAVE.order = { k: 'hunter', goal: 60, prog: 0, n: 0, reward: 1 }; G.ord = 0; const fl = spawnAlien('flicker', p.x + 300, p.y, true, true); damageAlien(fl, 999, 1, 0, true, 1); o.order = G.ord === 1; SAVE.order = ord0; G.ord = 0;
+      window.__faction = null;
+      startMission(1); o.bugsBack = G.faction === 'bugs' && G.world.nests.every(n => !n.spire);
+      return o;
+    });
+    check(r.early && r.shares.bugs > r.shares.tithe && r.shares.coda > 0.12 && r.shares.coda < 0.3 && r.shares.tithe > 0.25, 'factionFor: the Coda hold ~20% of missions from 4, bugs stay the most common, the Tithe keep their share (' + JSON.stringify(r.shares) + ')');
+    check(r.ovr, 'window.__faction = "coda" overrides the pick');
+    check(r.worlds && r.labels, 'Coda maps: spires with 3-4 prongs, no Cantor, brood heart, evacuation, Belfry, brood farm or spore tower');
+    check(r.gFac && r.swapped && r.great && r.mix, 'bug spawns become Coda units (the extraction titan a Great Requiem), the mix uses all 5 types');
+    check(r.small && r.strong && r.broke && r.body && r.regen, 'shields: half from small arms, 1.5x from blasts, guard the body until broken, then regenerate');
+    check(r.armour && r.heart, 'Requiem: armour bounces medium rounds, the open heart takes double damage');
+    check(r.rift && r.warped, 'a breach becomes a warp rift that brings Coda units');
+    check(r.ai, 'every Coda type acts: orbs, blinks and beams with no NaN (' + JSON.stringify(r.aiInfo) + ')');
+    check(r.spire && r.kills && r.order, 'explosives at the prongs shatter a spire, which counts as a nest; kills count, a Flicker kill counts for a hunter Major Order');
+    check(r.bugsBack, 'the next bug mission is back to normal after a Coda one');
+  }
+
+  console.log('Full Coda mission in the real loop');
+  {
+    const r = await page.evaluate(async () => {
+      window.__faction = 'coda'; SAVE.level = 6; SAVE.best = Math.max(SAVE.best, 6);
+      deploy(); __g.god();
+      await new Promise(res => { const t0 = performance.now(), iv = setInterval(() => { if ((G.state === 'play' && G.player.dropT <= 0 && !G.intro) || performance.now() - t0 > 15000) { clearInterval(iv); res(); } }, 100); });
+      const p = G.player, o = { fac: G.faction, hud: (document.getElementById('mission') || {}).textContent || '' };
+      for (let i = 0; i < 20; i++) { const t = Math.random() * 6.28; spawnAlien(CODA_TYPES[i % 5], p.x + Math.cos(t) * 360, p.y + Math.sin(t) * 360, true, true); }
+      startBreach(p.x + 300, p.y + 200, 10);
+      let bad = 0;
+      const tick = async n => { for (let f = 0; f < n; f++) { await new Promise(r => setTimeout(r, 16)); if (![p.x, p.y, p.hp].every(Number.isFinite)) bad++; for (const a of G.aliens) if (![a.x, a.y, a.hp, a.vx, a.vy].every(Number.isFinite)) bad++; } };
+      await tick(200);
+      for (const n of G.world.nests) for (const h of n.holes) killHole(n, h);
+      __g.win(); await tick(60);
+      o.phase = G.phase; o.nests = nestsLeft();
+      startExtraction(); await tick(120);
+      o.bad = bad; o.n = G.aliens.length; o.great = G.aliens.some(a => a.big && a.type === 'requiem');
+      window.__faction = null;
+      return o;
+    });
+    check(r.fac === 'coda' && /CODA/.test(r.hud), 'the HUD names the Coda on a Coda mission');
+    check(r.bad === 0 && r.n > 0 && r.great, 'a Coda firefight, rift and extraction (with a Great Requiem) stay finite (' + JSON.stringify(r) + ')');
+    check(r.nests === 0 && r.phase !== 'obj', 'shattering the spires and the objectives moves on to extraction (' + r.phase + ')');
   }
 
   // ---- Day/night cycle and visibility weather (08b-daynight) ----
@@ -659,6 +856,62 @@ try {
     check(r.code && r.hit && r.killsInside, 'a charge in reach breaks the heart, completes the objective and kills the soldier inside the blast');
   }
 
+  // ===== Points of interest (06d-poi.js) =====
+  console.log('Points of interest');
+  {
+    const r = await page.evaluate(() => {
+      const o = { gen: [], free: true };
+      for (let L = 1; L <= 40; L++) {
+        const w = genWorld(L), w2 = genWorld(L), ks = w.pois.map(q => q.k); G.world = w;
+        if (!['battery', 'mast', 'vault'].every(k => ks.includes(k)) || JSON.stringify(w.pois) !== JSON.stringify(w2.pois)) o.gen.push(L);
+        for (const q of w.pois) { if (!freeSpot(q.x, q.y, 40)) o.free = false; if (q.shells && (q.shells.length !== SHELLS || q.shells.some(s => !freeSpot(s.x, s.y, 12)))) o.free = false; }
+      }
+      const sc = SALVO.code; o.code = CALLINS.every(c => c.id === 'salvo' || (!c.code.startsWith(sc) && !sc.startsWith(c.code)));
+      startMission(4); G.state = 'play'; G.result = null;
+      const p = G.player, w = G.world, P = w.pois, bat = P.find(q => q.k === 'battery'), mast = P.find(q => q.k === 'mast'), vault = P.find(q => q.k === 'vault');
+      p.dropT = 0; p.dead = false; p.inv = 999; p.diveT = 0; p.ragT = 0;
+      o.hidden = P.every(q => !q.found && !q.done) && !G.poiScan && G.poiDone === 0;
+      const at = (x, y) => { p.x = x; p.y = y; buildAlienGrid(); updatePoi(0.016, true); };
+      at(bat.x + 300, bat.y); o.found = bat.found && !vault.found;
+      // battery: carry shells one at a time to the gun
+      const s0 = bat.shells[0]; at(s0.x, s0.y); o.carry = carrying() === s0;
+      at(bat.shells[1].x, bat.shells[1].y); o.oneAtATime = !bat.shells[1].carried;
+      at(bat.x + 60, bat.y); o.load1 = bat.loaded === 1 && !carrying();
+      for (const s of bat.shells.slice(1)) { at(s.x, s.y); at(bat.x + 60, bat.y); }
+      o.armed = bat.done && G.bonus.salvo === 2 && G.active.some(c => c.id === 'salvo');
+      const n0 = G.strikes.length; triggerCallin({ c: SALVO, x: bat.x + 900, y: bat.y, ang: 0 });
+      o.salvo = G.strikes.length - n0 === SALVO_N && bat.salvo.length === SALVO_N && Math.abs(bat.aimTo) < 0.01 && !!strikeShape(SALVO);
+      // strongbox: sealed without a mast, a grenade-sized blast breaks it and spills samples
+      at(vault.x + 70, vault.y); G.termPanel = null; poiInteract(p); o.sealed = !G.termPanel && !vault.open;
+      const ns = w.samples.length; p.x = vault.x + 3000; buildAlienGrid(); explode(vault.x + 40, vault.y, 110, 260, true);
+      o.blast = vault.open && w.samples.length === ns + 3 && w.samples.slice(-3).some(sm => sm.rare);
+      // mast: E starts it, holding near it finishes the scan and reveals every site
+      at(mast.x + 50, mast.y); poiInteract(p); o.mastOn = mast.on;
+      for (let i = 0; i < 1000 && !mast.done; i++) updatePoi(0.05, true);
+      o.scan = mast.done && G.poiScan && P.every(q => q.found);
+      o.rows = poiRows()[0][1] === G.poiDone && G.poiDone === 3;
+      // with a mast online the strongbox takes its code
+      startMission(4); G.state = 'play'; G.result = null; G.poiScan = true;
+      const p2 = G.player, v2 = G.world.pois.find(q => q.k === 'vault'); p2.dropT = 0; p2.x = v2.x + 70; p2.y = v2.y; poiInteract(p2);
+      o.code6 = G.termPanel && G.termPanel.t === v2 && v2.code.length === 6;
+      for (const d of v2.code) termArrow(d); updatePoi(0.016, true); o.codeOpen = v2.open;
+      // Tithe maps get sites too
+      window.__faction = 'tithe'; startMission(5); o.tithe = G.faction === MACH_ID && G.world.pois.length >= 3; delete window.__faction;
+      G.result = null; startMission(1); G.state = 'menu';
+      return o;
+    });
+    check(r.gen.length === 0 && r.free, 'every map has a gun battery, a sounding mast and a strongbox on free ground, the same each time' + (r.gen.length ? ' ' + r.gen : ''));
+    check(r.code, 'the Battery Salvo code is unique and no other code is a prefix of it, or it of them');
+    check(r.hidden && r.found, 'sites start hidden and are found by walking near them');
+    check(r.carry && r.oneAtATime && r.load1, 'shells are carried one at a time and load into the gun');
+    check(r.armed && r.salvo, 'a fully loaded battery grants two Battery Salvos and the gun fires at the beacon');
+    check(r.sealed && r.blast, 'the strongbox stays sealed without a code and a blast breaks it open for samples');
+    check(r.mastOn && r.scan, 'powering the sounding mast reveals every site');
+    check(r.rows, 'cleared sites are counted for the results screen');
+    check(r.code6 && r.codeOpen, 'with a mast online the strongbox opens with its code');
+    check(r.tithe, 'Tithe maps get points of interest too');
+  }
+
   // ===== Sector war map (10b-warmap.js) =====
   console.log('Sector war map');
   {
@@ -736,6 +989,60 @@ try {
     check(r.defend && r.fall, 'winning there defends it, running out drops it to contested');
     check(r.freed, 'liberating every planet frees the sector and starts the next one');
     check(r.quit, 'an abandoned mission never starts a defence event');
+  }
+  // ===== Weapon attachments (04g-attachments.js) =====
+  console.log('Weapon attachments');
+  {
+    const r = await page.evaluate(() => {
+      const o = {}, keep = JSON.stringify(SAVE);
+      // save repair and migration
+      const bad = sanitizeSave({ kills: 10, wpn: { rifle: { k: -4, a: { optic: 'scope', muzzle: 7, bogus: 'x' } }, smg: 'x' } });
+      o.repair = bad.wpn.rifle.k === 0 && bad.wpn.rifle.a.optic === 'scope' && !('muzzle' in bad.wpn.rifle.a) && !('bogus' in bad.wpn.rifle.a) && !bad.wpn.smg;
+      o.migrate = sanitizeSave({ kills: 300, primary: 'dmr' }).wpn.dmr.k === 150 && JSON.stringify(sanitizeSave(null).wpn) === '{}' && JSON.stringify(sanitizeSave({ kills: 0 }).wpn) === '{}';
+      o.round = JSON.stringify(sanitizeSave(JSON.parse(JSON.stringify(sanitizeSave({ wpn: { rifle: { k: 99, a: { mag: 'drum' } } } })))).wpn) === '{"rifle":{"k":99,"a":{"mag":"drum"}}}';
+      // levels and unlocks
+      o.levels = [0, 19, 20, 59, 60, 140, 260, 450, 1e6].map(wpnLevelOf).join() === '1,1,2,2,3,4,5,6,6';
+      replaceSave({ wpn: { rifle: { k: 0, a: { optic: 'scope', muzzle: 'brake', mag: 'grip' } } } });
+      o.locked = attEquipped('rifle').join() === 'brake' && attDef('rifle') !== WEAPONS.rifle && attDef('shotgun') === WEAPONS.shotgun && attDef('pistol') === WEAPONS.pistol;
+      o.noSet = !attSet('rifle', 'optic', 'scope') && !attSet('rifle', 'muzzle', 'drum');
+      // numbers: every attachment changes something and keeps its trade-off
+      const R = WEAPONS.rifle, A = id => attApply(R, [id]);
+      o.drum = A('drum').mag === 45 && A('drum').reload > R.reload && A('drum').mags === R.mags - 1;
+      o.quick = A('quick').mag === 21 && A('quick').reload < R.reload;
+      o.hush = A('hush').noise < baseNoise(R) && A('hush').dmg < R.dmg;
+      o.brake = A('brake').recoil < R.recoil && A('brake').noise > baseNoise(R);
+      o.scope = A('scope').spread < R.spread && A('scope').rate > R.rate;
+      o.grip = A('grip').recoil < R.recoil && A('grip').reload > R.reload;
+      o.pure = R.mag === 30 && R.noise === undefined && attApply(R, []) === R;
+      o.all = Object.keys(ATTACH).every(id => ATT_SLOTS.some(s => s[0] === ATTACH[id].slot) && ATT_ICON[id] && ATTACH[id].lvl >= 1 && ATTACH[id].lvl <= ATT_XP.length);
+      // in a mission: fitted weapon, laser/light/sight hooks, kills level the weapon
+      replaceSave({ tutDone: true, primary: 'rifle', wpn: { rifle: { k: 140, a: { optic: 'scope', mag: 'drum', under: 'lantern', muzzle: 'hider' } } } });
+      startMission(2); const p = G.player;
+      o.fitted = p.weapons[0].def.mag === 45 && p.weapons[0].ammo === 45 && p.weapons[0].def.att.length === 3 && attLaser() === 700 * 1.5 && attLight() === 1.45;
+      DN.dark = 1; o.night = Math.abs(attSight() - 1.15) < 1e-9; DN.dark = 0; o.day = attSight() === 1;
+      p.cur = 2; o.side = attLight() === 1 && attLaser() === 700; p.cur = 0;
+      const k0 = SAVE.wpn.rifle.k, a = spawnAlien('skitter', p.x + 300, p.y, false); G.attB = true; damageAlien(a, 1e6, 1, 0, true); G.attB = false;
+      const b = spawnAlien('skitter', p.x + 300, p.y, false); damageAlien(b, 1e6, 1, 0, true);
+      o.kill = SAVE.wpn.rifle.k === k0 + 1;
+      const nb = fireBullet(0, 0, 0, 1, 1, 2, 1); o.poolReset = nb.att === false; nb.on = false;
+      o.hud = /att-tag/.test(attHudTag());
+      // briefing panel
+      G.state = 'menu'; showStart(); setBriefTab('loadout');
+      const box = document.getElementById('attPanel');
+      o.panel = !!box && box.querySelectorAll('.att-b').length === 4 + Object.keys(ATTACH).length && box.querySelectorAll('.att-stats div').length === 6;
+      box.querySelector('[data-att="quick"]').click(); o.click = SAVE.wpn.rifle.a.mag === 'quick';
+      box.querySelector('[data-slot="mag"][data-att="none"]').click(); o.clear = !SAVE.wpn.rifle.a.mag;
+      box.querySelector('[data-att="hider"]').click(); o.lockClick = SAVE.wpn.rifle.a.muzzle === 'hider'; // level 4: hider (lv 5) stays as saved but is not fitted
+      o.lockFit = !attEquipped('rifle').includes('hider');
+      replaceSave(JSON.parse(keep)); startMission(1); G.state = 'menu';
+      return o;
+    });
+    check(r.repair && r.migrate && r.round, 'weapon save data is repaired, old saves seed the primary with half their kills, and it survives a round trip');
+    check(r.levels && r.locked && r.noSet, 'weapon levels follow kills; locked or misplaced attachments are never fitted');
+    check(r.drum && r.quick && r.hush && r.brake && r.scope && r.grip && r.pure && r.all, 'every attachment changes the numbers with a trade-off and the base weapon is untouched');
+    check(r.fitted && r.night && r.day && r.side, 'a mission fits the attachments: magazine, laser, flashlight and night sight (primary only)');
+    check(r.kill && r.poolReset && r.hud, 'only primary bullet kills level the weapon; pooled bullets reset the flag; the HUD shows the glyphs');
+    check(r.panel && r.click && r.clear && r.lockClick && r.lockFit, 'the customise panel lists every slot and stat and fits, clears and refuses attachments');
   }
 } catch (e) {
   failures.push('crashed: ' + (e && e.message || e));

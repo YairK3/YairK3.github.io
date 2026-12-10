@@ -79,7 +79,7 @@ function warInfo(level) {
   return WAR_INFO.get(level);
 }
 function warFaction(level) { return typeof factionFor === 'function' ? factionFor(level) : 'bugs'; }
-function warFactionName(f) { return f === 'bugs' ? 'The Swarm' : String(f).charAt(0).toUpperCase() + String(f).slice(1); }
+function warFactionName(f) { return f === 'bugs' ? 'The Swarm' : f === 'coda' ? 'The Coda' : String(f).charAt(0).toUpperCase() + String(f).slice(1); }
 
 /* the war of the current sector, created or migrated when missing */
 function warState() {
@@ -314,7 +314,7 @@ function drawWarMap(g, dpr, v, w, P, t, stars, hi, focus) {
       g.restore();
     }
     if (i === hi && (focus || !sel)) { g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 1; g.setLineDash([2, 3]); g.beginPath(); g.arc(x, y, R + 15, 0, TAU); g.stroke(); g.setLineDash([]); }
-    if (warFaction(pl.level) !== 'bugs') warFactionIcon(g, x + R * 0.95, y - R * 0.95, Math.max(5, R * 0.42));
+    if (warFaction(pl.level) !== 'bugs') warFactionIcon(g, x + R * 0.95, y - R * 0.95, Math.max(5, R * 0.42), warFaction(pl.level));
     // labels
     const fs = Math.max(12, Math.round(15 * Math.min(1.25, s * 1.2)));
     g.font = '700 ' + fs + 'px "Barlow Condensed", sans-serif';
@@ -334,8 +334,9 @@ function warLock(g, x, y, r) {
   g.beginPath(); g.arc(x, y - r * 0.15, r * 0.48, Math.PI, 0); g.stroke();
 }
 /* small cog for a non-bug enemy faction (factionFor comes from another module, if present) */
-function warFactionIcon(g, x, y, r) {
+function warFactionIcon(g, x, y, r, f) {
   g.save(); g.translate(x, y);
+  if (f === 'coda') { g.fillStyle = '#c08cff'; g.strokeStyle = '#140a24'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, -r * 1.15); g.lineTo(r * 0.6, 0); g.lineTo(0, r * 1.15); g.lineTo(-r * 0.6, 0); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(0, 0, r * 0.22, 0, TAU); g.fill(); g.restore(); return; } // a Coda crystal
   g.fillStyle = '#ff6a3a'; g.strokeStyle = '#1a0c06'; g.lineWidth = 1.5;
   g.beginPath();
   for (let k = 0; k < 16; k++) { const a = k / 16 * TAU, rr = k % 2 ? r * 0.72 : r; g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }

@@ -270,7 +270,7 @@ function drawW2Fx() {
     ctx.strokeStyle = 'rgba(255,' + (170 + 70 * bm.ramp | 0) + ',' + (90 + 140 * bm.ramp | 0) + ',' + fl + ')'; ctx.lineWidth = 2 + 1.5 * bm.ramp; ctx.beginPath(); ctx.moveTo(bm.x0, bm.y0); ctx.lineTo(bm.x1, bm.y1); ctx.stroke();
     ctx.fillStyle = 'rgba(255,220,160,' + fl + ')'; ctx.beginPath(); ctx.arc(bm.x1, bm.y1, 4 + 4 * bm.ramp, 0, TAU); ctx.fill();
   }
-  if (p && !p.dead && p.dropT <= 0 && !p.mech) {
+  if (p && !p.dead && p.dropT <= 0 && !p.mech && !p.car) {
     const w = curWeapon();
     if (w && w.def.w2 === 'charge' && (w.charge > 0 || w.cool > 0)) { // the charge ring round the soldier, and the orb at the muzzle
       const ov = w.over > 0, col = ov ? '255,' + (90 + 80 * Math.random() | 0) + ',70' : '140,230,255';
@@ -290,7 +290,7 @@ function w2Lights(L, E) {
   for (const b of W2.bolts) { const f = b.life / b.max; for (let k = 0; k <= 4; k++) { const x = b.x0 + (b.x1 - b.x0) * k / 4, y = b.y0 + (b.y1 - b.y0) * k / 4; L(x, y, 120, '140,225,255', 0.6 * f); E(x, y, 30, '170,235,255', f); } }
   const bm = W2.beam; if (bm) for (let k = 0; k <= 3; k++) { const x = bm.x0 + (bm.x1 - bm.x0) * k / 3, y = bm.y0 + (bm.y1 - bm.y0) * k / 3; L(x, y, 70, '255,110,50', 0.5); E(x, y, 14 + 8 * bm.ramp, '255,140,70', 0.8); }
   const p = G.player;
-  if (p && !p.dead && !p.mech && p.dropT <= 0) { const w = curWeapon(); if (w && w.def.w2 === 'charge' && w.charge > 0) { const mx = p.x + Math.cos(p.ang) * 38, my = p.y + Math.sin(p.ang) * 38; L(mx, my, 60 + 90 * w.charge, '140,230,255', 0.7 * w.charge); E(mx, my, 10 + 14 * w.charge, '170,240,255', w.charge); } }
+  if (p && !p.dead && !p.mech && !p.car && p.dropT <= 0) { const w = curWeapon(); if (w && w.def.w2 === 'charge' && w.charge > 0) { const mx = p.x + Math.cos(p.ang) * 38, my = p.y + Math.sin(p.ang) * 38; L(mx, my, 60 + 90 * w.charge, '140,230,255', 0.7 * w.charge); E(mx, my, 10 + 14 * w.charge, '170,240,255', w.charge); } }
 }
 /* the gun in the soldier's hands (drawPlayer, after the generic body of the gun) */
 function drawW2Gun(p, w, bx, long, gh) {

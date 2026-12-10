@@ -9,7 +9,8 @@ function startMission(level) {
   G.lobs.length = 0; G.puddles.length = 0; G.patrols.length = 0; G.breachEv.length = 0; G.sampleDrops.length = 0;
   G.noise = 0; G.blastSrc = null; G.boomSnd = null; G.flash = 0; if (G.hitMark) G.hitMark.t = 0; for (const h of HITDIR) h.t = 0; G.orderDone = null; // nothing from the last mission may leak into this one
   G.carried = { c: 0, r: 0 }; G.optDone = false; G.kick.x = G.kick.y = 0; G.bloom = 0;
-  falconReset(); walkerReset();
+  falconReset(); walkerReset(); roverReset();
+  falconReset(); walkerReset(); empReset();
   G.fires.length = 0; G.gas.length = 0; G.arcs.length = 0; G.beams.length = 0; G.lasers.length = 0; G.mines.length = 0; G.shields.length = 0;
   if (!SAVE.loadout) SAVE.loadout = DEFAULT_LOADOUT.slice();
   G.bonus = {};
@@ -75,7 +76,7 @@ function startMission(level) {
       break;
     }
   }
-  objStart(); machStart();
+  objStart(); machStart(); codaStart();
   buildMinimapBase();
 }
 
@@ -89,12 +90,12 @@ function spawnGroup(cx, cy, n, minR, maxR, aggro) {
     const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
     if (!freeSpot(x, y, 30)) continue;
     if (d2(x, y, p.x, p.y) < 380 * 380) continue;
-    if (G.faction === MACH_ID) { decal(x, y, 30, '', 4); } else { G.breaches.push({ x, y, t: 1.2 }); decal(x, y, 34, 'rgba(50,35,20,.5)', 2); } // machines fall from above instead of digging out
+    if (G.faction === MACH_ID) { decal(x, y, 30, '', 4); } else if (G.faction === CODA_ID) { codaBlinkFx(x, y); } else { G.breaches.push({ x, y, t: 1.2 }); decal(x, y, 34, 'rgba(50,35,20,.5)', 2); } // machines fall from above instead of digging out
     const t0 = alienType(), pack = t0 === 'hunter'; // hunters come in packs of 3-5
     const k = Math.min(n - spawned, pack ? 3 + ((Math.random() * 3) | 0) : 2 + ((Math.random() * 3) | 0));
     for (let i = 0; i < k; i++) {
       const al = spawnAlien(pack ? 'hunter' : i === 0 ? t0 : alienType(), x + rand(-25, 25), y + rand(-25, 25), aggro, true); // objective waves may pass the cap (up to 2x), sleeping bugs must not starve them
-      if (al) { al.emerge = 0.4 + i * 0.25; if (al.d.mach) { al.dropIn = true; al.emerge = Math.min(0.55, 0.3 + i * 0.08); } pushOut(al, al.r); spawned++; }
+      if (al) { al.emerge = 0.4 + i * 0.25; if (al.d.mach) { al.dropIn = true; al.emerge = Math.min(0.55, 0.3 + i * 0.08); } else if (al.d.coda) al.warp = true; pushOut(al, al.r); spawned++; }
     }
   }
   return spawned;
@@ -160,7 +161,7 @@ function updateMission(dt) {
       n.spawnT = Math.max(2.5, 6 - lvlScale(G.level) * 0.4) * rand(0.8, 1.2) * G.diff.nest;
       const live = n.holes.filter(h => !h.dead), h = live[(Math.random() * live.length) | 0]; // bugs crawl out of a random living hole
       const al = h && spawnAlien(Math.random() < 0.15 + lvlScale(G.level) * 0.03 ? 'spitter' : 'skitter', h.x + rand(-4, 4), h.y + rand(-4, 4), dd < 650 * 650);
-      if (al) { al.emerge = 0.5; if (n.fab) fabSpawned(n, h, al); else burst(al.x, al.y, 6, '#5a4028', 60, 0.4, 3); }
+      if (al) { al.emerge = 0.5; if (n.fab) fabSpawned(n, h, al); else if (n.spire) spireSpawned(n, h, al); else burst(al.x, al.y, 6, '#5a4028', 60, 0.4, 3); }
     }
   }
   // roaming breaches
@@ -189,6 +190,7 @@ function updateMission(dt) {
   updateObjectives(dt);
   updateBreaches(dt);
   updateMachines(dt); // Tithe drops, rockets, fabricators (04f-machines)
+  updateCodas(dt); // Coda rifts, shields, spires (04h-coda)
   if (w.tower && !w.tower.dead && Math.random() < dt * 5) { const q = part(w.tower.x + 12 + rand(-6, 6), w.tower.y - 46, rand(-15, 15), -rand(20, 45), rand(1.5, 2.5), rand(5, 9), 'rgba(255,140,40,.35)', 0.97, 12); q.kind = 3; }
   // patrols pick a new point when they reach theirs
   for (const pt of G.patrols) {
@@ -203,7 +205,7 @@ function updateMission(dt) {
     const bb = w.blackbox; // optional: carry the black box to the landing pad
     if (bb && !bb.delivered) {
       if (bb.carried) { bb.x = p.x; bb.y = p.y; if (d2(p.x, p.y, w.extract.x, w.extract.y) < 96 * 96) { bb.carried = false; bb.delivered = true; G.optDone = true; G.carried.c += 3; G.carried.r += 1; msg('Black box delivered (+3 samples, +1 rare)', '#7dff8a'); AU.play('sting'); } }
-      else if (!p.mech && p.diveT <= 0 && p.ragT <= 0 && d2(p.x, p.y, bb.x, bb.y) < 26 * 26 && !bb.cool && !carrying()) { bb.carried = true; msg('Black box picked up: carry it to the landing pad (E to drop)', '#ffd23c'); AU.play('pickup'); }
+      else if (!p.mech && !p.car && p.diveT <= 0 && p.ragT <= 0 && d2(p.x, p.y, bb.x, bb.y) < 26 * 26 && !bb.cool && !carrying()) { bb.carried = true; msg('Black box picked up: carry it to the landing pad (E to drop)', '#ffd23c'); AU.play('pickup'); }
       if (bb.cool) bb.cool = Math.max(0, bb.cool - dt);
     }
   }

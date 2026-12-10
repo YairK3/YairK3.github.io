@@ -17,7 +17,7 @@ function mulberry32(a) {
 /* ---------- save ---------- */
 const SAVE_KEY = 'hive_drop_v1'; // kept from the game's first name (Hive Drop) so existing saves still load
 const SAVE_VER = 2;
-const SAVE_DEFAULTS = () => ({ ver: SAVE_VER, level: 1, best: 1, wins: 0, kills: 0, deaths: 0, sound: true, vol: 1, sfxVol: 1, musVol: 0.8, loadout: null, gfx: 'high', difficulty: 1, melee: 'knife', tutDone: false, samples: { c: 0, r: 0 }, unlocked: null, primary: 'rifle', booster: 'vitals', sidearm: 'pistol', nade: 'frag', lib: 0, sector: 1, ship: {}, order: null, medals: {}, acc: { shake: 1, flash: 1, stop: true, kick: 1, sticky: false }, mods: [], daily: {}, xp: 0, prestige: 0, armour: 'oathline', war: null });
+const SAVE_DEFAULTS = () => ({ ver: SAVE_VER, level: 1, best: 1, wins: 0, kills: 0, deaths: 0, sound: true, vol: 1, sfxVol: 1, musVol: 0.8, loadout: null, gfx: 'high', difficulty: 1, melee: 'knife', tutDone: false, samples: { c: 0, r: 0 }, unlocked: null, primary: 'rifle', booster: 'vitals', sidearm: 'pistol', nade: 'frag', lib: 0, sector: 1, ship: {}, order: null, medals: {}, wpn: {}, acc: { shake: 1, flash: 1, stop: true, kick: 1, sticky: false }, mods: [], daily: {}, xp: 0, prestige: 0, armour: 'oathline', war: null });
 /* Turns anything (a damaged, hand-edited, imported or old save) into a save the game can run on: every field the code
    relies on gets the right type and range, unknown fields are dropped. Never throws. */
 function sanitizeSave(s) {
@@ -38,6 +38,9 @@ function sanitizeSave(s) {
   def.armour = str(s.armour, 'oathline'); // an unknown or locked id falls back to the Oath Line in armourId()
   def.sidearm = str(s.sidearm, 'pistol'); def.nade = str(s.nade, 'frag'); // validated against SIDEARMS / THROWABLES (and unlocks) when used
   def.tutDone = !!s.tutDone;
+  def.wpn = {}; // weapon XP and attachments (04g-attachments.js): { id: { k: kills, a: { slot: attachment id } } }; ids are checked when used
+  if (s.wpn && typeof s.wpn === 'object') { for (const id of Object.keys(s.wpn).slice(0, 24)) { const r = s.wpn[id]; if (id.length < 20 && r && typeof r === 'object') { const a = {}; if (r.a && typeof r.a === 'object') for (const k of ['optic', 'muzzle', 'mag', 'under']) if (typeof r.a[k] === 'string' && r.a[k].length < 20) a[k] = r.a[k]; def.wpn[id] = { k: int(r.k, 0, 0, 1e9), a }; } } }
+  else if (def.kills) def.wpn[def.primary] = { k: Math.floor(def.kills / 2), a: {} }; // old saves: half the lifetime kills go to the primary in use
   def.lib = int(s.lib, 0, 0, 99); def.sector = int(s.sector, 1, 1, 9999);
   const wr = s.war; // sector war map (10b-warmap.js): null = old save, migrated from lib/best on first use
   if (wr && typeof wr === 'object' && Array.isArray(wr.p)) def.war = { s: int(wr.s, 1, 1, 9999), p: wr.p.slice(0, 12).map(v => int(v, 0, 0, 100)), a: (Array.isArray(wr.a) ? wr.a : []).filter(e => e && typeof e === 'object').slice(0, 4).map(e => ({ i: int(e.i, 0, 0, 11), left: int(e.left, 1, 1, 9) })), n: int(wr.n, 0, 0, 1e6) };

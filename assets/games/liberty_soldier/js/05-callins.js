@@ -67,6 +67,7 @@ function strikeShape(c) {
     case 'nuke': return { r: 330 };
     case 'laser': return { r: 60 };
     case 'mines': return { r: 150 };
+    case 'battery': return { r: SALVO_SPREAD + SALVO_R * k }; // Battery Salvo (06d)
   }
   return c.pod === 'shield' ? { r: 115 } : null;
 }
@@ -209,6 +210,8 @@ function updateCallins(dt) {
   for (let i = G.jets.length - 1; i >= 0; i--) { const j = G.jets[i]; j.t += dt; if (j.t > j.max) G.jets.splice(i, 1); }
   updatePods(dt);
   updateWalkers(dt);
+  updateRovers(dt);
+  updateEmplace(dt); // emplacements, walls, pings (05c)
   updateTurrets(dt);
   updateAreaEffects(dt);
 }
@@ -238,7 +241,7 @@ function stunArea(x, y, R, small, heavy, titan) {
     if (a.type === 'brute') a.state = 0;
     else if (a.type === 'charger') { a.state = 0; a.stT = 2; }
     else if (a.type === 'titan') { a.state = 0; a.stT = 3; }
-    else if (a.d.mach) { a.state = 0; a.burstN = 0; a.atkT = Math.max(a.atkT, 0.8); } // a stunned machine loses its aim
+    else if (a.d.mach || a.d.coda) { a.state = 0; a.open = false; a.chg = 0; a.burstN = 0; a.atkT = Math.max(a.atkT, 0.8); } // a stunned machine loses its aim
   }
 }
 function triggerCallinRaw(b) {
@@ -308,6 +311,7 @@ function triggerCallinRaw(b) {
     burst(x, y, 20, '#ccc', 160, 0.5, 3);
     AU.play('mines', 0, x, y);
   } else if (c.kind === 'flare') { launchFlare(x, y); // 08b-daynight
+  } else if (c.kind === 'battery') { poiSalvo(b); // 06d: the loaded gun battery fires
   } else if (c.kind === 'pod') {
     G.pods.push({ kind: c.pod, x, y, fall: 1.0, landed: false, used: false, life: 0 });
     AU.play('podfall', 0, x, y);
@@ -330,6 +334,10 @@ function updatePods(dt) {
           G.pods.splice(i, 1);
         } else if (pod.kind === 'walker') {
           spawnWalker(pod.x, pod.y); G.pods.splice(i, 1);
+        } else if (pod.kind === 'rover') {
+          spawnRover(pod.x, pod.y); G.pods.splice(i, 1);
+        } else if (EMP_DEF[pod.kind]) {
+          spawnEmplace(pod.kind, pod.x, pod.y); G.pods.splice(i, 1); // 05c
         } else if (pod.kind === 'shield') {
           const sl = 30 * (hasModule('robotics') ? 1.5 : 1);
           G.shields.push({ x: pod.x, y: pod.y, r: 115, life: sl, max: sl });
@@ -347,7 +355,7 @@ function updatePods(dt) {
     }
     pod.life += dt;
     if (pod.used) { if (pod.life > 20) G.pods.splice(i, 1); continue; }
-    if (p.dead || p.dropT > 0 || p.mech) continue;
+    if (p.dead || p.dropT > 0 || p.mech || p.car) continue;
     const near = d2(p.x, p.y, pod.x, pod.y) < 42 * 42;
     pod.near = near;
     if (!near) continue;
@@ -389,8 +397,10 @@ function pickUpPack(pod, i) {
 function interact() {
   const p = G.player;
   if (p.dead) return;
-  { const c = carrying(); if (c) { dropCarried(p, true); msg(c === G.world.blackbox ? 'Black box dropped' : 'Power cell dropped'); return; } }
+  { const c = carrying(); if (c) { dropCarried(p, true); msg(c === G.world.blackbox ? 'Black box dropped' : c.shell ? 'Shell dropped' : 'Power cell dropped'); return; } }
   if (walkerInteract(p)) return;
+  if (roverInteract(p)) return;
+  if (empInteract(p)) return; // man or leave an emplacement (05c)
   if (objInteract(p)) return;
   for (const c of G.world.caches) if (!c.open && d2(p.x, p.y, c.x, c.y) < 40 * 40) { openCache(c); return; }
   for (const t of G.world.terminals) if (t.inside && !t.unlocked && !t.done) { G.termPanel = { t, input: '', err: 0 }; AU.play('beep', 0); return; } // uplink code panel
@@ -608,7 +618,7 @@ function startExtraction() {
   if (G.level >= 4 && (G.level >= 6 || Math.random() < 0.6)) { // a Bile Titan comes for the pad
     const e = G.world.extract;
     for (let k = 0; k < 30; k++) { const a = Math.random() * TAU, x = e.x + Math.cos(a) * 800, y = e.y + Math.sin(a) * 800; if (!freeSpot(x, y, 64)) continue; const t = spawnAlien('titan', x, y, true, true); if (t) { t.emerge = 0; t.stT = 4; } break; }
-    if (G.faction === MACH_ID) { msg('ASSESSOR PRIME DETECTED', '#ff5a48'); AU.play('dropalarm'); } else { msg('BILE TITAN DETECTED', '#ffb21e'); AU.play('alarm'); }
+    if (G.faction === MACH_ID) { msg('ASSESSOR PRIME DETECTED', '#ff5a48'); AU.play('dropalarm'); } else if (G.faction === CODA_ID) { msg('GREAT REQUIEM DETECTED', CODA_COL); AU.play('riftopen'); } else { msg('BILE TITAN DETECTED', '#ffb21e'); AU.play('alarm'); }
   }
   msg('Heron inbound. Hold the pad!', '#ffd23c');
   AU.play('alarm');

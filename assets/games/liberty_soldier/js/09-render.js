@@ -32,7 +32,8 @@ function updateZoom(dt) {
     if (G.intro) target = p.dropT > 0 ? 0.7 : 1;
     else if (G.menu.ready) target = throwRange(G.menu.ready) > 400 ? 0.65 : 0.8;
     else if (p.sprint || G.extractT >= 0 || G.shuttle) target = 0.88;
-    else if (p.mech) target = 0.85; // see more around the walker
+    else if (p.mech || p.emp) target = 0.85; // see more around the walker or a manned gun
+    else if (p.car) target = 0.88 - Math.min(0.08, roverSpeed(p.car) / 4000); // and further at the wheel
   }
   G.zoom = lerp(G.zoom || 1, target, 1 - Math.exp(-dt * 3));
   SCALE = BASE_SCALE * G.zoom;
@@ -76,7 +77,7 @@ function drawMinimap() {
   mctx.strokeRect((G.cam.x - VW / 2 / SCALE) * k, (G.cam.y - VH / 2 / SCALE) * k, VW / SCALE * k, VH / SCALE * k);
   for (const a of G.aliens) {
     if (!(G.intel || a.aggro || d2(a.x, a.y, p.x, p.y) < 700 * 700)) continue;
-    const big = a.type === 'brute' || a.type === 'charger' || a.type === 'titan' || a.type === 'spewer';
+    const big = a.type === 'brute' || a.type === 'charger' || a.type === 'titan' || a.type === 'spewer' || a.d.hvy;
     mctx.fillStyle = a.aggro ? 'rgba(255,70,50,.95)' : 'rgba(255,150,120,.55)';
     const r = big ? 2 : 1.2; mctx.fillRect(a.x * k - r, a.y * k - r, r * 2, r * 2);
   }
@@ -95,8 +96,10 @@ function drawMinimap() {
   if (w.tower && !w.tower.dead) { mctx.fillStyle = '#ff6a3a'; mctx.beginPath(); mctx.moveTo(w.tower.x * k, w.tower.y * k - 5); mctx.lineTo(w.tower.x * k + 4, w.tower.y * k + 3); mctx.lineTo(w.tower.x * k - 4, w.tower.y * k + 3); mctx.closePath(); mctx.fill(); }
   if (w.blackbox && !w.blackbox.delivered && !w.blackbox.carried) { mctx.fillStyle = '#ffd23c'; mctx.fillRect(w.blackbox.x * k - 2.5, w.blackbox.y * k - 2.5, 5, 5); }
   objMini(mctx, k, pulse);
+  codaMini(mctx, k, pulse);
   for (const sd of G.sampleDrops) { mctx.fillStyle = '#7dff8a'; miniDiamond(mctx, sd.x * k, sd.y * k, 3); mctx.fill(); }
   for (const t of G.turrets) { mctx.fillStyle = '#7dff6a'; mctx.fillRect(t.x * k - 2, t.y * k - 2, 4, 4); }
+  roverMini(mctx, k);
   for (const s of G.shields) { mctx.strokeStyle = 'rgba(160,230,255,.8)'; mctx.lineWidth = 1; mctx.beginPath(); mctx.arc(s.x * k, s.y * k, Math.max(2.5, s.r * k), 0, TAU); mctx.stroke(); }
   for (const pod of G.pods) if (pod.landed && (pod.kind === 'weapon' || pod.kind === 'pack')) { mctx.fillStyle = '#4fc3ff'; miniDiamond(mctx, pod.x * k, pod.y * k, 3); mctx.fill(); }
   for (const b of G.beacons) { mctx.fillStyle = 'rgb(' + catRgb(b.c) + ')'; mctx.beginPath(); mctx.arc(b.x * k, b.y * k, 2 + pulse, 0, TAU); mctx.fill(); }
@@ -166,6 +169,7 @@ function draw(dt) {
   drawBile(vis);
   drawBreaches();
   drawMachWorld(vis); // Tithe drop zones and rocket target rings
+  drawCodaWorld(vis); // Coda rifts and blink marks
   drawSamples(w, vis);
   drawObjectives(vis);
   if (w.tower && vis(w.tower.x, w.tower.y, 100)) drawTower(w.tower);
@@ -175,7 +179,7 @@ function draw(dt) {
   // pods
   for (const pod of G.pods) {
     if (!vis(pod.x, pod.y, 40) && pod.landed) continue;
-    if (!pod.landed) { drawPod(pod.x, pod.y, pod.fall / 1.0, pod.kind === 'supply' ? '255,210,80' : pod.kind === 'sentry' || pod.kind === 'mortar' || pod.kind === 'rsentry' || pod.kind === 'shield' ? '120,255,110' : '90,190,255'); continue; }
+    if (!pod.landed) { drawPod(pod.x, pod.y, pod.fall / 1.0, pod.kind === 'supply' ? '255,210,80' : pod.kind === 'sentry' || pod.kind === 'mortar' || pod.kind === 'rsentry' || pod.kind === 'shield' || EMP_DEF[pod.kind] ? '120,255,110' : '90,190,255'); continue; }
     if (pod.kind === 'weapon') {
       ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(pod.x - 14, pod.y - 4, 32, 14);
       ctx.save(); ctx.translate(pod.x, pod.y); ctx.rotate(-0.3);
@@ -203,7 +207,9 @@ function draw(dt) {
   // sentries
   for (const t of G.turrets) if (vis(t.x, t.y, 30)) drawTurret(t);
   drawWalkers(vis); // parked walkers (the piloted one draws in drawPlayer)
+  drawRovers(vis); // parked rovers (05c-rover)
   drawW2Ground(vis); // spent Gavel tubes
+  drawEmplace(vis, false); // walls and unmanned guns (05c)
   // beacons
   for (const b of G.beacons) drawBeacon(b);
   for (const z of G.zones) drawFootprint(z.c, z.x, z.y, z.ang, Math.min(1, z.life / z.max * 2));
@@ -223,9 +229,11 @@ function draw(dt) {
   // player
   if (!p.dead && !(G.shuttle && G.shuttle.state === 'leave')) drawPlayer(p);
   else if (p.dead && p.deadX != null) drawDeadSoldier(p);
+  drawEmplace(vis, true); // the manned gun, over the gunner (05c)
   for (const a of G.aliens) if (a.type === 'flyer' && vis(a.x, a.y, a.r * 3)) drawFlyer(a); // flyers sit above the ground layer
   drawW2Fx(); // charge ring, charge bolts, heat beam
   drawMachAir(vis); // Tithe aim lasers, rockets, dropships
+  drawCodaAir(vis); // Requiem beams
 
   // arc thrower bolts: jagged, flickering lines
   if (G.arcs.length) {
@@ -249,6 +257,7 @@ function draw(dt) {
   for (const b of BULLETS) {
     if (!b.on || !vis(b.x, b.y, 20)) continue;
     if (b.from === 1 && isBolt(b)) { drawBolt(b); continue; } // Tithe bolts
+    if (b.from === 1 && isOrb(b)) { drawOrb(b); continue; } // Lyre orbs
     if (b.from === 1) { ctx.strokeStyle = 'rgba(200,255,58,.45)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(b.x - b.vx * 0.04, b.y - b.vy * 0.04); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.fillStyle = b.color; ctx.strokeStyle = 'rgba(20,30,0,.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(b.x, b.y, 6, 0, TAU); ctx.fill(); ctx.stroke(); continue; } // acid: green with a trail
     if (b.blast) { const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.9; ctx.drawImage(lightSprite('255,170,70'), b.x - 16, b.y - 16, 32, 32); ctx.globalAlpha = 1; ctx.globalCompositeOperation = go; ctx.fillStyle = '#fff2c0'; ctx.beginPath(); ctx.arc(b.x, b.y, 3.5, 0, TAU); ctx.fill(); continue; }
     if (b.flame) {
@@ -334,7 +343,7 @@ function draw(dt) {
   drawHitMarkers(dt); // after the grade so the red stays red at low health
   drawIntro(dt);
   G.hitMark.t = Math.max(0, G.hitMark.t - dt);
-  if (G.state === 'play') { drawTelegraphs(); drawBugAlerts(); drawMarkers(); drawCrosshair(); if (keys.Tab) drawTacticalMap(); }
+  if (G.state === 'play') { drawTelegraphs(); drawBugAlerts(); drawPings(); drawMarkers(); drawCrosshair(); if (keys.Tab) drawTacticalMap(); }
 }
 
 function jetShape() { // the strike jet; the lit pass (fillStyle #c8d0d8) also gets shading, canopy, panel lines, nav lights and engine glow
@@ -438,9 +447,10 @@ function drawPlayer(p) {
     return;
   }
   if (p.mech) { drawWalker(p.mech); return; }
+  if (p.car) { drawRover(p.car); return; }
   const w = curWeapon(); bugCheck(); // (keeps the bug sprite cache baking in the background)
   // laser sight from the muzzle to the aim point
-  { const t = aimPoint(700), mx = p.x + Math.cos(p.ang) * 30, my = p.y + Math.sin(p.ang) * 30;
+  { const t = aimPoint(attLaser()), mx = p.x + Math.cos(p.ang) * 30, my = p.y + Math.sin(p.ang) * 30;
     const gr = ctx.createLinearGradient(mx, my, t.x, t.y);
     gr.addColorStop(0, 'rgba(255,60,40,.35)'); gr.addColorStop(0.7, 'rgba(255,60,40,.35)'); gr.addColorStop(1, 'rgba(255,60,40,0)');
     ctx.strokeStyle = gr; ctx.lineWidth = 1 / SCALE * 1.2; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(t.x, t.y); ctx.stroke();
@@ -555,7 +565,7 @@ function drawPlayer(p) {
   ctx.fillStyle = '#0b0d10'; ctx.fillRect(4.2, -4.6, 2.4, 9.2); ctx.fillRect(5.5, -1.1, 3.4, 2.2);
   ctx.fillStyle = '#6ff0ff'; ctx.fillRect(5, -3.6, 0.9, 7.2);
   { const gt = (G.t * 0.45 + p.walk * 0.05) % 1.6; if (gt < 0.5) { ctx.fillStyle = 'rgba(255,255,255,' + Math.sin(gt / 0.5 * Math.PI) * 0.95 + ')'; ctx.fillRect(4.6, -4 + gt / 0.5 * 7, 1.6, 1.2); } } // visor glint
-  { const cr = carrying(); if (cr === G.world.blackbox) { ctx.fillStyle = '#16181b'; ctx.fillRect(-20, -7, 12, 14); ctx.fillStyle = '#f2c230'; ctx.fillRect(-20, -1, 12, 2); } else if (cr) drawCell(-14, 0, 0.8); } // carrying the black box or a power cell
+  { const cr = carrying(); if (cr === G.world.blackbox) { ctx.fillStyle = '#16181b'; ctx.fillRect(-20, -7, 12, 14); ctx.fillStyle = '#f2c230'; ctx.fillRect(-20, -1, 12, 2); } else if (cr && cr.shell) drawShellHeld(); else if (cr) drawCell(-14, 0, 0.8); } // carrying the black box or a power cell
   if (CM.ready) { // holding the beacon
     ctx.fillStyle = 'rgb(' + catRgb(CM.ready) + ')'; ctx.beginPath(); ctx.arc(6, -10, 3.6, 0, TAU); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(6, -10, 1.5, 0, TAU); ctx.fill();
@@ -670,6 +680,7 @@ function drawTacticalMap() {
   objTactical(ctx, ox, oy, k, label, pulse);
   for (const sd of G.sampleDrops) { const x = ox + sd.x * k, y = oy + sd.y * k; ctx.fillStyle = '#7dff8a'; ctx.beginPath(); ctx.moveTo(x, y - 5); ctx.lineTo(x + 5, y); ctx.lineTo(x, y + 5); ctx.lineTo(x - 5, y); ctx.closePath(); ctx.fill(); label('SAMPLES', x, y - 9, '#7dff8a'); }
   for (const t of G.turrets) { ctx.fillStyle = '#7dff6a'; ctx.fillRect(ox + t.x * k - 3, oy + t.y * k - 3, 6, 6); }
+  roverTactical(ctx, ox, oy, k, label);
   { const x = ox + w.extract.x * k, y = oy + w.extract.y * k; ctx.strokeStyle = '#ffd23c'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, 9, 0, TAU); ctx.stroke(); if (G.phase === 'exfil') { ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,210,60,' + (1 - pulse) + ')'; ctx.beginPath(); ctx.arc(x, y, 10 + pulse * 12, 0, TAU); ctx.stroke(); } label('EXTRACTION', x, y - 14, '#ffd23c'); }
   for (const b of G.beacons) { ctx.fillStyle = 'rgb(' + catRgb(b.c) + ')'; ctx.beginPath(); ctx.arc(ox + b.x * k, oy + b.y * k, 4, 0, TAU); ctx.fill(); }
   { const x = ox + p.x * k, y = oy + p.y * k; // you, with a 50 m range ring

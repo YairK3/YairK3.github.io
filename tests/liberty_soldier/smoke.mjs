@@ -66,6 +66,24 @@ try {
     await page.close();
   }
 
+  console.log('Weapon attachments');
+  {
+    const page = await open({ level: 2, best: 2, wins: 1, kills: 0, tutDone: true, wpn: { rifle: { k: 70, a: {} } } });
+    const r = await page.evaluate(() => {
+      setBriefTab('loadout'); const box = document.getElementById('attPanel'), o = {};
+      o.panel = !!box && box.offsetHeight > 0 && box.getBoundingClientRect().right <= innerWidth;
+      box.querySelector('[data-att="quick"]').click(); box.querySelector('[data-att="hush"]').click(); box.querySelector('[data-att="scope"]').click();
+      o.fit = SAVE.wpn.rifle.a.mag === 'quick' && SAVE.wpn.rifle.a.muzzle === 'hush' && !SAVE.wpn.rifle.a.optic; // level 3: the scope (level 4) stays locked
+      o.saved = JSON.parse(localStorage.getItem('hive_drop_v1')).wpn.rifle.a.mag === 'quick';
+      return o;
+    });
+    check(r.panel && r.fit && r.saved, 'the customise panel fits unlocked parts, refuses locked ones and saves');
+    await deploy(page);
+    await page.waitForTimeout(400);
+    check(await page.evaluate(() => G.player.weapons[0].def.mag === 21 && G.player.weapons[0].def.noise === 190 && document.querySelectorAll('#wSil .att-tag svg').length === 2), 'the mission starts with the fitted rifle and the HUD shows its parts');
+    await page.close();
+  }
+
   console.log('Fighting (mission 5, Hard, a bot shoots and throws stratagems for 20 s)');
   {
     const page = await open({ level: 5, best: 5, difficulty: 2, tutDone: true });
@@ -109,6 +127,22 @@ try {
     check(await page.evaluate(() => G.state === 'pause' && !document.getElementById('screen').classList.contains('hidden')), 'Esc pauses and shows the pause screen');
     await page.keyboard.press('Escape'); await sleep(300);
     check(await page.evaluate(() => G.state === 'play'), 'Esc again resumes');
+    await page.close();
+  }
+
+  console.log('Points of interest: carry a shell, fire the battery, map with sites');
+  {
+    const page = await open({ level: 4, best: 4, difficulty: 1, tutDone: true });
+    await deploy(page);
+    await page.evaluate(() => { __g.god(); G.aliens.length = 0; const s = G.world.pois.find(q => q.k === 'battery').shells[0]; __g.tp(s.x, s.y); }); await sleep(300);
+    check(await page.evaluate(() => !!(carrying() && carrying().shell)), 'walking over a shell picks it up');
+    await page.evaluate(() => { const b = G.world.pois.find(q => q.k === 'battery'); G.aliens.length = 0; __g.tp(b.x + 60, b.y); }); await sleep(300);
+    check(await page.evaluate(() => G.world.pois.find(q => q.k === 'battery').loaded === 1 && !carrying()), 'carrying it to the gun loads it');
+    await page.evaluate(() => { const b = G.world.pois.find(q => q.k === 'battery'); for (const s of b.shells) if (!s.loaded) { s.loaded = true; b.loaded++; } b.done = true; grantBonus('salvo', 1); G.cd.salvo = 0; G.hz = null; CM.ready = null; openMenu(); for (const k of SALVO.code) menuArrow(k); });
+    check(await page.evaluate(() => CM.ready && CM.ready.id === 'salvo'), 'the Battery Salvo code readies a beacon');
+    await page.evaluate(() => { const p = G.player; triggerCallin({ c: SALVO, x: p.x + 300, y: p.y, ang: 0 }); }); await sleep(2500);
+    await page.keyboard.down('Tab'); await sleep(400); await page.keyboard.up('Tab');
+    check(await page.evaluate(() => G.state === 'play'), 'the salvo lands and the tactical map draws the sites without errors');
     await page.close();
   }
 
@@ -298,6 +332,25 @@ try {
     check(r.card, 'the HUD shows the time-of-day card');
     check(r.ready, 'the Lantern Flare code readies a beacon');
     check(r.lit, 'a flare climbs, pops and lights the ground; low graphics draws without errors');
+    await page.close();
+  }
+  console.log('The Coda (third faction, high and low graphics)');
+  {
+    const page = await open({ level: 6, best: 6, tutDone: true });
+    const b = await page.evaluate(() => { window.__faction = 'coda'; startMission(SAVE.level); showStart(); const t = document.body.textContent; return { chip: /ENEMY: THE CODA/.test(t), spires: /Spire/.test(t) }; });
+    check(b.chip && b.spires, 'the briefing names the Coda and their spires');
+    await deploy(page);
+    const r = await page.evaluate(async () => {
+      __g.god(); G.hz = null; const p = G.player, o = {};
+      o.hud = /CODA/.test(document.getElementById('mission').textContent);
+      for (let i = 0; i < 10; i++) { const a = spawnAlien(CODA_TYPES[i % 5], p.x + Math.cos(i) * 300, p.y + Math.sin(i) * 300, true, true); if (a) a.emerge = 0; }
+      startBreach(p.x + 400, p.y + 100, 10);
+      await new Promise(res => setTimeout(res, 2500)); SAVE.gfx = 'low'; await new Promise(res => setTimeout(res, 800)); SAVE.gfx = 'high';
+      o.units = G.aliens.some(a => a.d.coda) && G.aliens.every(a => a.d.coda); o.spires = G.world.nests.every(n => n.spire);
+      return o;
+    });
+    check(r.hud && r.units && r.spires, 'a Coda firefight with a rift draws without errors on high and low graphics');
+    await page.evaluate(() => { window.__faction = null; });
     await page.close();
   }
   console.log('Phone');

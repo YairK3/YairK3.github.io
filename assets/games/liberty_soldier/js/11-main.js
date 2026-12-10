@@ -14,6 +14,8 @@ input.onDown = (code, e) => {
   if (code === 'Space') { if (SAVE.acc.sticky && CM.open) closeMenu(); else openMenu(); return; } // Toggle mode: Space opens and closes the menu
   if (CM.open && ARROW_OF[code]) { menuArrow(ARROW_OF[code], code); if (!(CM.via === 'arrows' && !code.startsWith('Arrow'))) return; }
   if (walkerKey(code)) return; // piloting: E climbs out, kit keys do nothing
+  if (roverKey(code)) return; // driving: E gets out (05c-rover)
+  if (empKey(code)) return; // manning a gun: E leaves, kit keys do nothing (05c)
   if (code === 'KeyR') startReload();
   else if (code === 'KeyG') throwGrenade();
   else if (code === 'KeyF') useStim();
@@ -25,6 +27,7 @@ input.onDown = (code, e) => {
   else if (code === 'Digit3') swapWeapon(2); // sidearm
   else if (code === 'KeyQ') swapWeapon();
   else if (code === 'KeyX') usePack();
+  else if (code === 'KeyZ') ping(); // mark the ground or tag a bug (05c)
   else if (code === 'Tab') { /* held: tactical map (drawn while keys.Tab) */ }
   else if (code === 'KeyM') { SAVE.sound = !SAVE.sound; saveGame(); msg('Sound ' + (SAVE.sound ? 'on' : 'off')); }
   if (p.dead) return;
@@ -40,7 +43,7 @@ cv.addEventListener('mousedown', e => {
   mouse.sx = e.clientX; mouse.sy = e.clientY;
   if (G.state !== 'play') return;
   if (e.button === 2) { if (!CM.ready && G.player.mech) mouse.rdown = true; cancelReady(); return; } // RMB: walker rockets
-  if (e.button === 1) { e.preventDefault(); if (!G.player.mech) meleeAttack(); return; }
+  if (e.button === 1) { e.preventDefault(); if (!G.player.mech && !G.player.car && !G.player.emp) meleeAttack(); return; }
   if (e.button !== 0) return;
   if (CM.ready) { throwBeacon(); mouse.down = true; mouse.consumed = true; return; }
   mouse.down = true; mouse.consumed = false;
@@ -109,7 +112,7 @@ function musicMood() {
 /* footfalls while you walk or sprint: one every 44 units walking, 34 sprinting; none while diving, jumping, prone or in the drop */
 let stepD = 0;
 function footsteps(dt) {
-  const p = G.player; if (!p || p.dead || p.dropT > 0 || p.diveT > 0 || p.proneT > 0 || p.jumpT > 0 || p.ragT > 0 || p.mech) return; // the walker has its own footfalls
+  const p = G.player; if (!p || p.dead || p.dropT > 0 || p.diveT > 0 || p.proneT > 0 || p.jumpT > 0 || p.ragT > 0 || p.mech || p.car) return; // the walker has its own footfalls
   const sp = Math.hypot(p.vx || 0, p.vy || 0); if (sp < 40) { stepD = 0; return; }
   stepD += sp * dt;
   if (stepD > (p.sprint ? 34 : 44)) { stepD = 0; AU.play('step', p.sprint ? 1.5 : 1); }
