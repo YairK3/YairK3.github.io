@@ -487,6 +487,7 @@ function stampScar(g, s) {
   if (s.k === 2) { g.globalAlpha = 0.85; g.drawImage(ART.hazeDark, s.x - s.r * 1.5, s.y - s.r * 1.5, s.r * 3, s.r * 3); } // soft scorch
   else if (s.k === 4) { if (!FX.craters) return; const img = FX.craters[s.r < 40 ? 0 : s.r < 90 ? 1 : 2]; g.save(); g.translate(s.x, s.y); g.rotate(s.rot); g.globalAlpha = 0.9; g.drawImage(img, -s.r, -s.r, s.r * 2, s.r * 2); g.restore(); }
   else if (s.k === 8) { g.save(); g.translate(s.x, s.y); g.rotate(s.rot); g.fillStyle = s.c; g.beginPath(); g.ellipse(-2, 0, s.r * 0.75, s.r * 0.55, 0, 0, TAU); g.fill(); for (const a of [-0.5, 0, 0.5]) { g.beginPath(); g.ellipse(s.r * 0.55 + Math.cos(a) * s.r * 0.35, Math.sin(a) * s.r * 0.7, s.r * 0.38, s.r * 0.18, a, 0, TAU); g.fill(); } g.restore(); } // walker footprint: pad + three toes
+  else if (s.k === 9) { g.save(); g.translate(s.x, s.y); g.rotate(s.rot); g.fillStyle = s.c; g.fillRect(-s.r, -s.r * 0.45, s.r * 2, s.r * 0.9); g.restore(); } // rover tyre mark
   else { g.save(); g.translate(s.x, s.y); g.rotate(s.rot); g.globalAlpha = 1; g.fillStyle = s.c; g.beginPath(); g.ellipse(1.3, 0, 3.6, 1.9, 0, 0, TAU); g.fill(); g.beginPath(); g.ellipse(-3.8, 0, 1.7, 1.6, 0, 0, TAU); g.fill(); g.restore(); } // boot print: sole + heel
   g.globalAlpha = 1;
 }

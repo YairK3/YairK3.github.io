@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-10
+- New stratagem: Dustjack Rover (← ↓ ↑ ↓ →, 3 per mission). A two-seat recon buggy drops by pod; press E to drive. WASD steers and accelerates, pushing back brakes and then reverses, Shift drifts. Small bugs and Tithe runners go under the bull bar (harder the faster you go); brutes, Assessors and other heavies stop it dead and dent it. The roof gun follows the mouse and overheats after about 4 s of fire. The rover soaks most hits for you, but rocks dent it too, and when it's wrecked it throws you out and explodes.
 - New enemy: the Tithe. War machines hold about a third of missions from mission 3: Bailiff riflemen, Shear blade runners, armoured Assessors with a weak rear core, Levy rocket carriers and Lien drones. Fabricators replace nests (a grenade in a vent or a big blast), and reinforcements arrive by dropship.
 - New support weapons: Charge Cannon (hold to charge, never runs dry, cools after each shot), Gavel Tubes (two one-shot anti-tank tubes; drop the spent one and grab the next from the pod), Autocannon (flak shells, clip-by-clip reloads), Heat Beam (burns hotter the longer it stays on one bug; swap heat sinks when it overheats).
 - Sector war map: a new War tab with a star map of planets and lanes. Pick where to fight, liberate planets to open their neighbours, and defend planets under attack before time runs out.

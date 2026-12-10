@@ -33,6 +33,7 @@ function updateZoom(dt) {
     else if (G.menu.ready) target = throwRange(G.menu.ready) > 400 ? 0.65 : 0.8;
     else if (p.sprint || G.extractT >= 0 || G.shuttle) target = 0.88;
     else if (p.mech) target = 0.85; // see more around the walker
+    else if (p.car) target = 0.88 - Math.min(0.08, roverSpeed(p.car) / 4000); // and further at the wheel
   }
   G.zoom = lerp(G.zoom || 1, target, 1 - Math.exp(-dt * 3));
   SCALE = BASE_SCALE * G.zoom;
@@ -97,6 +98,7 @@ function drawMinimap() {
   objMini(mctx, k, pulse);
   for (const sd of G.sampleDrops) { mctx.fillStyle = '#7dff8a'; miniDiamond(mctx, sd.x * k, sd.y * k, 3); mctx.fill(); }
   for (const t of G.turrets) { mctx.fillStyle = '#7dff6a'; mctx.fillRect(t.x * k - 2, t.y * k - 2, 4, 4); }
+  roverMini(mctx, k);
   for (const s of G.shields) { mctx.strokeStyle = 'rgba(160,230,255,.8)'; mctx.lineWidth = 1; mctx.beginPath(); mctx.arc(s.x * k, s.y * k, Math.max(2.5, s.r * k), 0, TAU); mctx.stroke(); }
   for (const pod of G.pods) if (pod.landed && (pod.kind === 'weapon' || pod.kind === 'pack')) { mctx.fillStyle = '#4fc3ff'; miniDiamond(mctx, pod.x * k, pod.y * k, 3); mctx.fill(); }
   for (const b of G.beacons) { mctx.fillStyle = 'rgb(' + catRgb(b.c) + ')'; mctx.beginPath(); mctx.arc(b.x * k, b.y * k, 2 + pulse, 0, TAU); mctx.fill(); }
@@ -203,6 +205,7 @@ function draw(dt) {
   // sentries
   for (const t of G.turrets) if (vis(t.x, t.y, 30)) drawTurret(t);
   drawWalkers(vis); // parked walkers (the piloted one draws in drawPlayer)
+  drawRovers(vis); // parked rovers (05c-rover)
   drawW2Ground(vis); // spent Gavel tubes
   // beacons
   for (const b of G.beacons) drawBeacon(b);
@@ -438,6 +441,7 @@ function drawPlayer(p) {
     return;
   }
   if (p.mech) { drawWalker(p.mech); return; }
+  if (p.car) { drawRover(p.car); return; }
   const w = curWeapon(); bugCheck(); // (keeps the bug sprite cache baking in the background)
   // laser sight from the muzzle to the aim point
   { const t = aimPoint(700), mx = p.x + Math.cos(p.ang) * 30, my = p.y + Math.sin(p.ang) * 30;
@@ -670,6 +674,7 @@ function drawTacticalMap() {
   objTactical(ctx, ox, oy, k, label, pulse);
   for (const sd of G.sampleDrops) { const x = ox + sd.x * k, y = oy + sd.y * k; ctx.fillStyle = '#7dff8a'; ctx.beginPath(); ctx.moveTo(x, y - 5); ctx.lineTo(x + 5, y); ctx.lineTo(x, y + 5); ctx.lineTo(x - 5, y); ctx.closePath(); ctx.fill(); label('SAMPLES', x, y - 9, '#7dff8a'); }
   for (const t of G.turrets) { ctx.fillStyle = '#7dff6a'; ctx.fillRect(ox + t.x * k - 3, oy + t.y * k - 3, 6, 6); }
+  roverTactical(ctx, ox, oy, k, label);
   { const x = ox + w.extract.x * k, y = oy + w.extract.y * k; ctx.strokeStyle = '#ffd23c'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, 9, 0, TAU); ctx.stroke(); if (G.phase === 'exfil') { ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,210,60,' + (1 - pulse) + ')'; ctx.beginPath(); ctx.arc(x, y, 10 + pulse * 12, 0, TAU); ctx.stroke(); } label('EXTRACTION', x, y - 14, '#ffd23c'); }
   for (const b of G.beacons) { ctx.fillStyle = 'rgb(' + catRgb(b.c) + ')'; ctx.beginPath(); ctx.arc(ox + b.x * k, oy + b.y * k, 4, 0, TAU); ctx.fill(); }
   { const x = ox + p.x * k, y = oy + p.y * k; // you, with a 50 m range ring

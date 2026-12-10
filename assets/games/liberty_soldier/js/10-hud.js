@@ -152,7 +152,7 @@ let callT = 0;
 function updateHUD(dt) {
   const p = G.player, w = G.world;
   // weapon panel (bottom-left): weapon, big round count, magazine pips, ammo/reload bar, health with a damage trail, stamina, kit
-  if (p.mech) walkerHud(p, dt); else { // piloting: the panel shows the walker
+  if (p.mech) walkerHud(p, dt); else if (p.car) roverHud(p, dt); else { // piloting: the panel shows the walker
   const wpn = curWeapon(), d = wpn.def;
   HUD.set('slot', 'text', 'W' + (p.cur + 1));
   HUD.set('wName', 'text', d.name.toUpperCase());

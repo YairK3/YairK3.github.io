@@ -206,6 +206,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   }
   objLights(L, E);
   walkerLights(L, E);
+  roverLights(L, E, lg);
   w2Lights(L, E);
   machLights(L, E, vis);
   dnLights(L, E, lg, gg, amb, w, vis); // night extras and flares (08b-daynight)

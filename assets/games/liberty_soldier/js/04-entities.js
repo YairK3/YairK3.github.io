@@ -220,6 +220,7 @@ function hurtPlayer(dmg, quiet, sx, sy) {
   if (hasBooster('vitals')) dmg *= 0.8;
   dmg *= G.diff.dmg;
   if (p.mech) { walkerHurt(p.mech, dmg, quiet, sx, sy); return; } // the walker takes the hit
+  if (p.car) { dmg = roverHurt(p.car, dmg, quiet, sx, sy); if (dmg <= 0) return; } // the rover soaks most of it (05c-rover)
   dmg *= armourWt().dmg; // armour weight class (the walker's own armour ignores it)
   const k = p.pack;
   if (k && k.id === 'shieldpack' && k.sh > 0) { // the shield bubble soaks damage first
@@ -237,6 +238,7 @@ function hurtPlayer(dmg, quiet, sx, sy) {
 function killPlayer() {
   const p = G.player;
   if (p.mech) exitWalker(p, true);
+  if (p.car) exitRover(p, true);
   if (p.jumpT > 0) { pushOut(p, p.r, 380); p.jumpT = 0; } // killed mid-jump: drop onto free ground so the gear can be picked up
   p.deadX = p.x; p.deadY = p.y; p.deadAng = p.ragT > 0 ? p.ragAng : p.ang; p.deadT = G.t;
   p.dead = true; p.hp = 0; G.deaths++;
@@ -316,6 +318,7 @@ function updatePlayer(dt) {
   p.inv = Math.max(0, p.inv - dt);
   w2Tick(p, dt); // charge cool-downs, beam heat, spent tubes (04e-weapons2)
   if (p.mech && pilotWalker(p, dt)) return; // piloting the walker: its own movement and weapons
+  if (p.car && driveRover(p, dt)) return; // driving the rover (05c-rover)
   if (p.pack) updatePack(p, dt);
   p.hurtT = Math.max(0, p.hurtT - dt);
   p.meleeT = Math.max(0, p.meleeT - dt); p.swing = Math.max(0, p.swing - dt); p.climbT = Math.max(0, (p.climbT || 0) - dt);
@@ -615,7 +618,7 @@ function lineOfSight(x0, y0, x1, y1) {
 const SIGHT = { still: 170, walk: 280, sprint: 380 };
 function sightRange() {
   const p = G.player;
-  if (p.mech) return SIGHT.sprint * 1.15; // a walker is hard to miss
+  if (p.mech || p.car) return SIGHT.sprint * 1.15; // a walker or a rover is hard to miss
   if (p.proneT > 0 || p.diveT > 0) return SIGHT.still * (hasModule('scramblers', 2) ? 0.85 : 1);
   const sp = Math.hypot(p.vx, p.vy);
   return (p.sprint ? SIGHT.sprint : sp > 30 ? SIGHT.walk : SIGHT.still) * (hasModule('scramblers', 2) ? 0.85 : 1);
@@ -1114,6 +1117,7 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
   if (G.world.clutch) damageEggs(x, y, r, dmg);
   if (G.world.evac) m2Blast(x, y, r, dmg); // colonists, 06c
   walkerBlast(x, y, r, dmg);
+  roverBlast(x, y, r, dmg);
   const tw = G.world.tower;
   if (tw && !tw.dead) { const d = Math.sqrt(d2(x, y, tw.x, tw.y)); if (d < r + tw.r) damageTower(dmg * (1 - 0.5 * d / (r + tw.r))); }
   if (G.world.roost) roostBlast(x, y, r, dmg);
