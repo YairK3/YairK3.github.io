@@ -8,8 +8,6 @@ header_pages:
 exclude:
   - assets/games/clean_the_city/CLAUDE.md
   - assets/games/clean_the_city/CHANGELOG.md
-  - assets/games/liberty_soldier/CLAUDE.md
-  - assets/games/liberty_soldier/CHANGELOG.md
   - assets/games/NEW_GAME.md
   - desktop
   - tests

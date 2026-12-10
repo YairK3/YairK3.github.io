@@ -19,7 +19,7 @@ These are my games:
     <img src="/assets/images/cleanthecity_thumbnail.png" alt="Clean the City">
     <span>Clean the City</span>
   </a>
-  <a class="game-card" href="/assets/games/liberty_soldier/">
+  <a class="game-card" href="/liberty-soldier/">
     <img src="/assets/images/libertysoldier_thumbnail.png" alt="Liberty Soldier">
     <span>Liberty Soldier</span>
   </a>
