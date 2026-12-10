@@ -247,6 +247,7 @@ try {
   }
   {
     const page = await open({ level: 4, best: 4, tutDone: true });
+    const lib0 = await page.evaluate(() => SAVE.lib); // the war map migrates an old save's liberation on load
     await page.click('#dailyBtn');
     const d = await page.evaluate(() => ({ lvl: G.level, daily: G.daily, mods: G.mods.length, again: dailyLevel(dayKey()) === G.level, hud: document.getElementById('mPrev').disabled }));
     check(d.daily && d.mods === 2 && d.again && d.hud, 'Daily Op loads the day’s planet with two modifiers (' + JSON.stringify(d) + ')');
@@ -254,7 +255,29 @@ try {
     check(await page.evaluate(() => G.diffIdx === 2 && G.diff.dmg >= 1), 'a Daily Op is always Hard');
     await page.evaluate(() => { __g.god(); G.kills = 12; G.carried.c = 8; G.result = 'win'; endMission(); });
     const e = await page.evaluate(() => ({ lvl: SAVE.level, wins: SAVE.wins, lib: SAVE.lib, medals: Object.keys(SAVE.medals).length, day: SAVE.daily[dayKey()] }));
-    check(e.lvl === 4 && e.lib === 0 && e.medals === 0 && e.wins === 1 && e.day && e.day.score > 0, 'a Daily Op keeps its own score and leaves the campaign alone (' + JSON.stringify(e) + ')');
+    check(e.lvl === 4 && e.lib === lib0 && e.medals === 0 && e.wins === 1 && e.day && e.day.score > 0, 'a Daily Op keeps its own score and leaves the campaign alone (' + JSON.stringify(e) + ')');
+    await page.close();
+  }
+
+  // ===== Sector war map (10b-warmap.js) =====
+  console.log('Sector war map');
+  {
+    const page = await open({ level: 3, best: 3, wins: 2, tutDone: true, lib: 0, sector: 1 });
+    const r = await page.evaluate(() => {
+      document.querySelector('.br-tabs [data-tab="war"]').click();
+      const cv = document.getElementById('warMap'), o = { tab: !!cv && cv.offsetParent !== null && cv.clientHeight > 100 };
+      const P = warPlanets(1), w = warState(), open = P.filter(pl => warStateOf(w, P, pl.i) === 'contested' && pl.level !== SAVE.level)[0];
+      o.panel = document.querySelector('.panel.brief').offsetHeight;
+      document.querySelector('.br-tabs [data-tab="mission"]').click(); o.same = document.querySelector('.panel.brief').offsetHeight === o.panel;
+      o.picked = open ? (warPick(open.level), SAVE.level === open.level) : true;
+      return o;
+    });
+    check(r.tab && r.same, 'the War map tab draws its map and keeps the briefing height');
+    check(r.picked, 'picking an open planet sets the mission');
+    await deploy(page);
+    await page.evaluate(() => { __g.god(); G.result = 'win'; endMission(); });
+    const e = await page.evaluate(() => ({ res: !!document.getElementById('warFill'), gain: G.warRes && G.warRes.gain, lib: SAVE.lib }));
+    check(e.res && e.gain > 0 && e.lib > 0, 'a win raises the planet and shows it on the results (' + JSON.stringify(e) + ')');
     await page.close();
   }
 

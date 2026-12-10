@@ -351,9 +351,13 @@ function endMission() {
   if (win) { SAVE.wins++; if (!G.daily) { SAVE.level = G.level + 1; SAVE.best = Math.max(SAVE.best, SAVE.level); } }
   // sector liberation: wins push it up (more on higher difficulty), losses push it back a little
   const di = G.diffIdx;
+  G.warRes = null;
+  if (!G.daily && typeof warEndMission === 'function') warEndMission(win); // sector war map (10b-warmap.js) drives SAVE.lib and SAVE.sector
+  else {
   G.libGain = G.daily ? 0 : win ? 6 + di * 3 + (G.optDone ? 2 : 0) : -Math.min(3, SAVE.lib || 0);
   SAVE.lib = (SAVE.lib || 0) + G.libGain; G.libDone = false;
   if (SAVE.lib >= 100) { SAVE.lib = 0; SAVE.sector = (SAVE.sector || 1) + 1; G.libDone = true; }
+  }
   saveGame();
   AU.play(win ? 'victory' : 'lose');
   showResult(win);
