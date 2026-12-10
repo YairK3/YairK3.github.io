@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-10
+- Points of interest: every map hides side sites, shown as a faint ? on the map until you get close. Load an old gun battery with 3 shells and it shells any spot you mark (Battery Salvo, 2 uses). Power a sounding mast to mark every site, cache and sample, and get the strongbox code. Blow open a Warden strongbox (or enter its code) for samples, grenades and stims. Some maps have a downed courier to search for ammo and samples. Sites cleared show on the results.
 - New enemy: the Tithe. War machines hold about a third of missions from mission 3: Bailiff riflemen, Shear blade runners, armoured Assessors with a weak rear core, Levy rocket carriers and Lien drones. Fabricators replace nests (a grenade in a vent or a big blast), and reinforcements arrive by dropship.
 - New support weapons: Charge Cannon (hold to charge, never runs dry, cools after each shot), Gavel Tubes (two one-shot anti-tank tubes; drop the spent one and grab the next from the pod), Autocannon (flak shells, clip-by-clip reloads), Heat Beam (burns hotter the longer it stays on one bug; swap heat sinks when it overheats).
 - Sector war map: a new War tab with a star map of planets and lanes. Pick where to fight, liberate planets to open their neighbours, and defend planets under attack before time runs out.

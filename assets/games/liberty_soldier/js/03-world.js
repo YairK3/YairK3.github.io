@@ -171,6 +171,7 @@ function genWorld(level) {
   genDeco(w, level);
   genEnv(w, level); // time of day and weather (08b-daynight, own RNG)
   genObjectives(w, level); // main objective rotation and extra optionals (06b), own RNG
+  genPoi(w, level); // points of interest (06d), own RNG
   return w;
 }
 

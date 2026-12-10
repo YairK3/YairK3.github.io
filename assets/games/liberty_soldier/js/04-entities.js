@@ -1113,6 +1113,7 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
   }
   if (G.world.clutch) damageEggs(x, y, r, dmg);
   if (G.world.evac) m2Blast(x, y, r, dmg); // colonists, 06c
+  if (G.world.pois) poiBlast(x, y, r, dmg); // strongbox doors, 06d
   walkerBlast(x, y, r, dmg);
   const tw = G.world.tower;
   if (tw && !tw.dead) { const d = Math.sqrt(d2(x, y, tw.x, tw.y)); if (d < r + tw.r) damageTower(dmg * (1 - 0.5 * d / (r + tw.r))); }

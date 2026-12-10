@@ -112,6 +112,22 @@ try {
     await page.close();
   }
 
+  console.log('Points of interest: carry a shell, fire the battery, map with sites');
+  {
+    const page = await open({ level: 4, best: 4, difficulty: 1, tutDone: true });
+    await deploy(page);
+    await page.evaluate(() => { __g.god(); G.aliens.length = 0; const s = G.world.pois.find(q => q.k === 'battery').shells[0]; __g.tp(s.x, s.y); }); await sleep(300);
+    check(await page.evaluate(() => !!(carrying() && carrying().shell)), 'walking over a shell picks it up');
+    await page.evaluate(() => { const b = G.world.pois.find(q => q.k === 'battery'); G.aliens.length = 0; __g.tp(b.x + 60, b.y); }); await sleep(300);
+    check(await page.evaluate(() => G.world.pois.find(q => q.k === 'battery').loaded === 1 && !carrying()), 'carrying it to the gun loads it');
+    await page.evaluate(() => { const b = G.world.pois.find(q => q.k === 'battery'); for (const s of b.shells) if (!s.loaded) { s.loaded = true; b.loaded++; } b.done = true; grantBonus('salvo', 1); G.cd.salvo = 0; G.hz = null; CM.ready = null; openMenu(); for (const k of SALVO.code) menuArrow(k); });
+    check(await page.evaluate(() => CM.ready && CM.ready.id === 'salvo'), 'the Battery Salvo code readies a beacon');
+    await page.evaluate(() => { const p = G.player; triggerCallin({ c: SALVO, x: p.x + 300, y: p.y, ang: 0 }); }); await sleep(2500);
+    await page.keyboard.down('Tab'); await sleep(400); await page.keyboard.up('Tab');
+    check(await page.evaluate(() => G.state === 'play'), 'the salvo lands and the tactical map draws the sites without errors');
+    await page.close();
+  }
+
   console.log('Point-blank shots');
   {
     const page = await open({ level: 1, best: 1, difficulty: 1, tutDone: true });

@@ -73,6 +73,7 @@ function objStart() {
   roostStart(w); // first: its flock fills the room startMission kept for it under the idle cap
   if (w.main === 'alpha') spawnAlphaPack(w);
   m2Start(w); // 06c: evac and brood heart (after the Belfry flock, whose spawns respect the idle cap)
+  poiStart(w); // 06d: points of interest
 }
 function spawnAlphaPack(w) {
   const pt = { wx: w.den.x, wy: w.den.y, members: [], alerted: false };
@@ -98,7 +99,7 @@ function carrying() {
   const w = G.world;
   if (w.blackbox && w.blackbox.carried) return w.blackbox;
   if (w.cells) for (const c of w.cells) if (c.carried) return c;
-  return null;
+  return poiCarried(); // 06d: a battery shell
 }
 function dropCarried(p, cool) {
   const c = carrying(); if (!c) return false;
@@ -108,6 +109,7 @@ function dropCarried(p, cool) {
 /* E near the listening post starts planting it */
 function objInteract(p) {
   if (m2Interact(p)) return true; // 06c: shelter console, Sunder Charge
+  if (poiInteract(p)) return true; // 06d: mast, wreck, strongbox
   const po = G.world.post;
   if (po && !po.done && !po.planting && d2(p.x, p.y, po.x, po.y) < 40 * 40) { po.planting = true; po.prog = 0; msg('Planting the listening post: stay unseen', '#9fd0ff'); AU.play('beep', 0); return true; }
   return false;
@@ -193,6 +195,7 @@ function updateObjectives(dt) {
     }
   }
   updateMissions2(dt, alive); // 06c
+  updatePoi(dt, alive); // 06d
   updateRoost(dt, alive);
 }
 function alphaDown(a) {
@@ -228,7 +231,7 @@ function mainCards(card, pips) {
   const w = G.world;
   if (w.main === 'evac' || w.main === 'demo') return m2Cards(card, pips);
   if (w.main === 'cells') {
-    const g = w.gen, c = carrying(), held = c && c !== w.blackbox;
+    const g = w.gen, c = carrying(), held = c && c !== w.blackbox && !c.shell;
     let h = card('b' + (g.done ? ' ok' : ''), 'WAKE THE RELAY', g.cells + '/3', held ? 'Carry the core to the relay' : pips(g.cells, 3));
     if (g.active && !g.done) h += card('b sub up', 'RELAY WAKING', Math.floor(g.spin * 100) + '%', 'Stay near the relay', g.spin);
     return h;
@@ -302,6 +305,7 @@ function objMini(c, k, pulse) {
   const pg = G.alphaPing;
   if (G.world.main === 'alpha' && !G.world.alphaDead && !G.alphaSeen && pg) { const f = clamp(pg.t / 15, 0, 1); c.strokeStyle = 'rgba(255,106,58,' + (0.9 - f * 0.6) + ')'; c.lineWidth = 1.2; c.beginPath(); c.arc(pg.x * k, pg.y * k, Math.max(3, pg.r * k), 0, TAU); c.stroke(); }
   m2Mini(c, k, pulse); // 06c: colonists, the evac route, the blast zone
+  poiMini(c, k, pulse); // 06d: sites (? until found), scanned caches and samples
   for (const q of objPoints()) {
     if (q[5] === 'ping') continue;
     const x = q[0] * k, y = q[1] * k; c.fillStyle = q[2];
@@ -320,6 +324,7 @@ function objTactical(c, ox, oy, k, label, pulse) {
     else if (q[5] !== 'ping') { c.beginPath(); c.arc(x, y, q[5] === 'alpha' ? 7 : 5, 0, TAU); c.fill(); }
     label(q[3] + (q[5] === 'gen' ? ' ' + G.world.gen.cells + '/3' : ''), x, y - 12, q[2]);
   }
+  poiTactical(c, ox, oy, k, label, pulse); // 06d
 }
 
 /* ---------- world drawing (under the bugs) ---------- */
@@ -364,6 +369,7 @@ function drawObjectives(vis) {
   }
   if (w.roost && vis(w.roost.x, w.roost.y - 60, 160)) drawRoost(w.roost);
   drawMissions2(vis); // 06c
+  drawPoi(vis); // 06d
 }
 function drawCell(x, y, s) {
   ctx.fillStyle = '#1c2228'; ctx.fillRect(x - 6 * s, y - 9 * s, 12 * s, 18 * s);
@@ -399,6 +405,7 @@ function objLights(L, E) {
   const po = w.post; if (po) E(po.x, po.y - (po.done ? 30 : 0), 6, '160,210,255', po.done ? (Math.sin(t * 6) > 0 ? 1 : 0.1) : 0.5);
   if (G.alpha && G.alpha.hp > 0) L(G.alpha.x, G.alpha.y, 110, '255,70,40', 0.35);
   m2Lights(L, E); // 06c
+  poiLights(L, E); // 06d
   const ro = w.roost; if (ro && !ro.dead) { const pu = 0.75 + 0.25 * Math.sin(t * 2.6 + ro.ph); L(ro.x, ro.y - 40, 190, '255,120,70', 0.5 * pu); E(ro.x + 4, ro.y - 92, 18, '255,150,90', pu); E(ro.x - 6, ro.y - 52, 9, '255,130,70', 0.6 * pu); }
 }
 

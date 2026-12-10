@@ -67,6 +67,7 @@ function strikeShape(c) {
     case 'nuke': return { r: 330 };
     case 'laser': return { r: 60 };
     case 'mines': return { r: 150 };
+    case 'battery': return { r: SALVO_SPREAD + SALVO_R * k }; // Battery Salvo (06d)
   }
   return c.pod === 'shield' ? { r: 115 } : null;
 }
@@ -308,6 +309,7 @@ function triggerCallinRaw(b) {
     burst(x, y, 20, '#ccc', 160, 0.5, 3);
     AU.play('mines', 0, x, y);
   } else if (c.kind === 'flare') { launchFlare(x, y); // 08b-daynight
+  } else if (c.kind === 'battery') { poiSalvo(b); // 06d: the loaded gun battery fires
   } else if (c.kind === 'pod') {
     G.pods.push({ kind: c.pod, x, y, fall: 1.0, landed: false, used: false, life: 0 });
     AU.play('podfall', 0, x, y);
@@ -389,7 +391,7 @@ function pickUpPack(pod, i) {
 function interact() {
   const p = G.player;
   if (p.dead) return;
-  { const c = carrying(); if (c) { dropCarried(p, true); msg(c === G.world.blackbox ? 'Black box dropped' : 'Power cell dropped'); return; } }
+  { const c = carrying(); if (c) { dropCarried(p, true); msg(c === G.world.blackbox ? 'Black box dropped' : c.shell ? 'Shell dropped' : 'Power cell dropped'); return; } }
   if (walkerInteract(p)) return;
   if (objInteract(p)) return;
   for (const c of G.world.caches) if (!c.open && d2(p.x, p.y, c.x, c.y) < 40 * 40) { openCache(c); return; }
