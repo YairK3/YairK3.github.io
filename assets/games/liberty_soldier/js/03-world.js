@@ -169,6 +169,7 @@ function genWorld(level) {
   });
   w.faction = factionFor(level); if (w.faction !== 'bugs') machWorld(w, level); // a second enemy faction (04f-machines)
   genDeco(w, level);
+  genEnv(w, level); // time of day and weather (08b-daynight, own RNG)
   genObjectives(w, level); // main objective rotation and extra optionals (06b), own RNG
   return w;
 }

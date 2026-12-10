@@ -563,6 +563,46 @@ try {
     check(r.bad === 0 && r.n > 0, 'a Tithe firefight, drop and extraction stay finite (' + JSON.stringify(r) + ')');
     check(r.nests === 0 && r.phase !== 'obj', 'clearing the fabricators and objectives moves on to extraction (' + r.phase + ')');
   }
+
+  // ---- Day/night cycle and visibility weather (08b-daynight) ----
+  console.log('Day/night and weather');
+  {
+    const r = await page.evaluate(() => {
+      const out = {};
+      const a = envFor(7, 'snow'), b = envFor(7, 'snow');
+      out.stable = JSON.stringify(a) === JSON.stringify(b) && genWorld(7).tod === a.tod && genWorld(7).hour === a.hour;
+      out.m1 = envFor(1, 'spores').tod === 'day' && !envFor(1, 'spores').weather;
+      let neverNight = true; for (let c = 0; c <= MISSION_LIMIT; c += 30) if (todAt((envFor(1, 'spores').hour + c / MISSION_LIMIT * TOD_SPAN) % 24) === 'night') neverNight = false;
+      out.m1night = neverNight;
+      const seen = new Set(), wx = new Set(); let biomeOk = true;
+      for (let l = 2; l < 80; l++) { for (const bi of ['spores', 'ash', 'snow']) { const e = envFor(l, bi); seen.add(e.tod); if (e.weather) { wx.add(e.weather); if (!WEATHER_BY_BIOME[bi].includes(e.weather)) biomeOk = false; } if (!(e.hour >= 0 && e.hour < 24)) biomeOk = false; } }
+      out.all = seen.size === 4 && wx.size === 4 && biomeOk;
+      out.dark = dnLevel(23).dark === 1 && dnLevel(2).dark === 1 && dnLevel(12).dark === 0 && dnLevel(12).k > dnLevel(18.7).k;
+      // sight multipliers: find a night mission without weather, and a day mission with fog
+      const find = f => { for (let l = 2; l < 200; l++) { const pal = PALETTES[(l - 1) % PALETTES.length]; const e = envFor(l, pal.weather); if (f(e)) return l; } return 0; };
+      const nl = find(e => e.tod === 'night' && !e.weather), fl = find(e => e.tod === 'day' && e.weather === 'fog' && e.hour < 13);
+      startMission(nl); G.tut = null; G.clock = 0;
+      out.night = envSight(G.player.x, G.player.y);
+      launchFlare(G.player.x, G.player.y); FLARES[0].t = FLARE_UP + 2;
+      out.flare = envSight(G.player.x, G.player.y);
+      out.ambDark = ambientNow(G.world.pal);
+      startMission(fl); G.tut = null; G.clock = 0; WX.dens = 1;
+      out.fog = envSight(G.player.x, G.player.y);
+      G.tut = { i: 0 }; out.tut = envSight(0, 0); G.tut = null;
+      out.flareCode = (() => { const f = CALLINS.find(c => c.id === 'flare'); if (!f || CALLIN_BY_ID.flare !== f) return false; for (const c of CALLINS) if (c !== f && (c.code.startsWith(f.code) || f.code.startsWith(c.code))) return false; return true; })();
+      out.flareIcon = !!ICON.flare && !!OBJ_ICON.moon;
+      return out;
+    });
+    check(r.stable, 'the time of day and weather are seeded by the level (stable across calls and in genWorld)');
+    check(r.m1 && r.m1night, 'mission 1 starts in daylight, has no weather and never reaches night');
+    check(r.all, 'every time of day and weather turns up, and weather fits the biome');
+    check(r.dark, 'night is dark and noon is the brightest');
+    check(r.night > 0.55 && r.night < 0.65, 'bugs see about 40% less far at night (' + r.night.toFixed(2) + ')');
+    check(r.flare > 0.95, 'standing in a flare\'s light cancels the night bonus (' + r.flare.toFixed(2) + ')');
+    check(r.fog > 0.55 && r.fog < 0.75, 'fog cuts bug sight (' + r.fog.toFixed(2) + ')');
+    check(r.tut === 1, 'the tutorial ignores time of day and weather');
+    check(r.flareCode && r.flareIcon, 'the Lantern Flare code is unique (no prefix either way) and has an icon');
+  }
 } catch (e) {
   failures.push('crashed: ' + (e && e.message || e));
   console.log('  FAIL crashed: ' + (e && e.stack || e));

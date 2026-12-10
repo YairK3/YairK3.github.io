@@ -252,6 +252,25 @@ try {
     await page.close();
   }
 
+  // ---- Day/night and weather (08b-daynight) ----
+  console.log('Night, weather and the Lantern Flare (high and low graphics)');
+  {
+    const lvl = await (async () => { const pg = await open({ level: 1, tutDone: true }); const l = await pg.evaluate(() => { for (let l = 2; l < 300; l++) { const e = envFor(l, PALETTES[(l - 1) % PALETTES.length].weather); if (e.tod === 'night' && e.weather === 'blizzard') return l; } return 0; }); await pg.close(); return l; })();
+    const page = await open({ level: lvl, best: lvl, tutDone: true, loadout: ['flare', 'strafe', 'sentry', 'mg', 'resupply'] });
+    await deploy(page);
+    const r = await page.evaluate(async () => {
+      __g.god(); G.hz = null; const p = G.player, o = {};
+      o.card = /NIGHT/.test(document.getElementById('objectives').textContent);
+      CM.ready = null; openMenu(); for (const k of CALLIN_BY_ID.flare.code) menuArrow(k); o.ready = CM.ready && CM.ready.id === 'flare'; closeMenu(); CM.ready = null;
+      launchFlare(p.x + 100, p.y); await new Promise(res => setTimeout(res, 2500)); o.lit = FLARES.length === 1 && flareLit(p.x + 100, p.y) > 0;
+      SAVE.gfx = 'low'; await new Promise(res => setTimeout(res, 800)); SAVE.gfx = 'high';
+      return o;
+    });
+    check(r.card, 'the HUD shows the time-of-day card');
+    check(r.ready, 'the Lantern Flare code readies a beacon');
+    check(r.lit, 'a flare climbs, pops and lights the ground; low graphics draws without errors');
+    await page.close();
+  }
   console.log('Phone');
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });

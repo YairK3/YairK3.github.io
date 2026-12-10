@@ -749,3 +749,6 @@ button[data-tip], .lo-card[data-tip], input[data-tip] { cursor: pointer; }
 .w-bar.w2cool i { background: #ff8a4a; transition: none; }
 .w-bar.w2heat i { background: linear-gradient(90deg, #ffd27a, #ff5a3a); transition: none; }
 .w-bar.w2ov i { background: #ff3a2a; animation: blink .2s infinite alternate; transition: none; }
+#objectives .oc.env { --oc: #a8bcd8; opacity: .9; } #objectives .oc.env.act { --oc: #ff9a3a; opacity: 1; }
+.chip.env { border-color: rgba(168,188,216,.5); color: #c8d6ea; }
+#mission { text-shadow: 0 1px 3px rgba(0,0,0,.85); } /* stays readable over fog and snow */

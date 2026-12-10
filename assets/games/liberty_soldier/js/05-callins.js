@@ -307,6 +307,7 @@ function triggerCallinRaw(b) {
     }
     burst(x, y, 20, '#ccc', 160, 0.5, 3);
     AU.play('mines', 0, x, y);
+  } else if (c.kind === 'flare') { launchFlare(x, y); // 08b-daynight
   } else if (c.kind === 'pod') {
     G.pods.push({ kind: c.pod, x, y, fall: 1.0, landed: false, used: false, life: 0 });
     AU.play('podfall', 0, x, y);
