@@ -329,6 +329,62 @@ try {
     check(r.exit && r.eject, 'E gets out; a wrecked rover ejects the driver alive and explodes');
     check(r.blast, 'an empty rover takes blast damage');
     check(r.limit && r.clean, 'three per mission, nothing carries over');
+  console.log('Emplacements, barrier wall and pings (05c-emplace)');
+  {
+    const r = await page.evaluate(() => {
+      const o = {};
+      startMission(3); G.state = 'play'; G.aliens.length = 0; G.tut = null; const p = G.player; p.dropT = 0; p.inv = 0; G.cd = {};
+      o.defs = ['hmgnest', 'atnest', 'barrier'].every(id => CALLIN_BY_ID[id] && ICON[CALLIN_BY_ID[id].icon] && UNLOCK_COST[id] && CALLIN_BY_ID[id].cat === 'defense');
+      // HMG: man, aim limits, heat, shield, leave
+      const e = spawnEmplace('hmgnest', p.x + 40, p.y); e.deploy = 0; e.base = e.gun = 0;
+      o.man = empInteract(p) && p.emp === e && e.man && Math.hypot(p.x - (e.x - e.d.seat), p.y - e.y) < 1;
+      for (let i = 0; i < 200; i++) empAim(e, e.d, Math.PI, 0.05); o.arc = Math.abs(e.gun) <= e.d.arc + 1e-6 && Math.abs(e.gun) > e.d.arc - 0.01;
+      e.gun = 0;
+      const h = { heat: 0, over: false, fireT: 0, coolT: 0 }; let shots = 0, t = 0;
+      while (!h.over && t < 20) { if (heatStep(h, e.d, 0.016, true)) shots++; t += 0.016; }
+      o.over = h.over && shots > 40 && shots < 70;
+      let fired = false; for (let i = 0; i < 60; i++) fired = heatStep(h, e.d, 0.016, true) || fired; o.locked = !fired;
+      for (let i = 0; i < 400; i++) heatStep(h, e.d, 0.016, false); o.cooled = !h.over && h.heat === 0;
+      const hp0 = p.hp, ehp = e.hp; hurtPlayer(20, false, e.x + 200, e.y); o.shield = p.hp === hp0 && e.hp < ehp;
+      hurtPlayer(20, false, e.x - 200, e.y); o.back = p.hp < hp0;
+      o.swallow = empKey('KeyG') && p.emp === e; empKey('KeyE'); o.leave = !p.emp && !e.man;
+      // cannon shells
+      const c = { ammo: 14, load: 0 }; let n = 0; for (let i = 0; i < 2000; i++) if (shellStep(c, EMP_DEF.atnest, 0.05, true)) n++; o.shells = n === 14 && c.ammo === 0;
+      // wall: blocks a hunting bug and gets chewed, stops enemy shots, takes blasts, breaks
+      p.x -= 400;
+      const w = spawnEmplace('barrier', p.x + 300, p.y); w.deploy = 0;
+      const a = spawnAlien('skitter', w.x + 2, w.y, true, true); a.emerge = 0; a.atkT = 0; a.aggro = true;
+      const whp = w.hp; empPush(a); o.block = Math.sqrt(empDist2(w, a.x, a.y)) >= w.d.th + a.r - 0.01 && w.hp < whp;
+      const ca = Math.cos(w.base), sa = Math.sin(w.base);
+      const b = fireBullet(w.x + ca * 80, w.y + sa * 80, w.base + Math.PI, 400, 10, 1, 2, null, '#c8ff3a'); const w1 = w.hp;
+      for (let i = 0; i < 30 && b.on; i++) updateBullets(0.016); o.shot = !b.on && w.hp < w1;
+      const w2 = w.hp; empBlast(w.x, w.y, 80, 300); o.blast = w.hp < w2;
+      w.hp = 0; updateEmplace(0.016); o.broke = !EMP.list.includes(w);
+      // pings
+      o.mark = pingAt(p.x + 500, p.y, null) === 'mark' && objPoints().some(q => q[5] === 'wp');
+      o.clear = pingAt(p.x + 520, p.y, null) === 'clear' && !PING.wp;
+      G.aliens.length = 0; const t2 = spawnAlien('brute', p.x + 300, p.y + 300, false, true); t2.emerge = 0;
+      o.pick = pingTarget(t2.x + t2.r + 5, t2.y) === t2;
+      o.tag = pingAt(t2.x, t2.y, t2) === 'tag' && objPoints().some(q => q[5] === 'tag');
+      o.untag = pingAt(t2.x, t2.y, t2) === 'untag' && PING.tags.length === 0;
+      pingAt(t2.x, t2.y, t2); pingAt(p.x + 900, p.y, null); pingStep(PING_TAG + 0.1); o.expire = PING.tags.length === 0 && !!PING.wp;
+      pingStep(PING_WP); o.expireWp = !PING.wp;
+      spawnEmplace('atnest', p.x + 60, p.y); pingAt(p.x + 100, p.y, null);
+      startMission(4); o.clean = EMP.list.length === 0 && !PING.wp && !G.player.emp;
+      return o;
+    });
+    check(r.defs, 'HMG nest, Anchor cannon and Breakwater wall are defense stratagems with icons and unlock costs');
+    check(r.man && r.arc, 'E mans a landed gun from its seat; the barrel stops at its traverse limit');
+    check(r.over && r.locked && r.cooled, 'the HMG overheats after about 55 rounds, locks until it has cooled right down');
+    check(r.shield && r.back, 'frontal hits land on the gun shield, hits from behind reach the gunner');
+    check(r.swallow && r.leave, 'kit keys do nothing while manning; E leaves');
+    check(r.shells, 'the cannon fires exactly its 14 shells');
+    check(r.block && r.shot && r.blast, 'the wall blocks and is chewed by hunting bugs, stops enemy shots and takes blast damage');
+    check(r.broke, 'a wall at 0 HP is removed');
+    check(r.mark && r.clear, 'a ground ping sets a waypoint marker; pinging near it clears it');
+    check(r.pick && r.tag && r.untag, 'pinging a bug tags it (on the markers), pinging it again untags it');
+    check(r.expire && r.expireWp, 'tags and waypoints expire on their own');
+    check(r.clean, 'emplacements and pings do not carry over to the next mission');
   }
 
   console.log('Descants, Belfry and Undertones');

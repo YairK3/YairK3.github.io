@@ -354,6 +354,15 @@ const AU = (() => {
     yelp() { tone(rand(650, 900), 0.16, 'sawtooth', 0.04, 0.6, 0, null, 0.02); hiss(0.1, 0.05, 1800, 3, 0.7, 0, 'bandpass'); },
     armed() { tone(220, 0.22, 'square', 0.11); tone(440, 0.22, 'square', 0.1, 1, 0.24); tone(880, 0.4, 'square', 0.1, 1, 0.48); thump(50, 0.4, 0.5, 0.48); }, // three rising chirps and a thud
     chargetick(hot) { tone(hot ? 1500 : 1000, 0.07, 'square', 0.12); tone(hot ? 750 : 500, 0.05, 'square', 0.06); },
+    /* emplacements and pings (05c) */
+    hmg() { gun(0.75, 2100, 1300, 60, 1.5, 0.6, 3.5); tone(85, 0.1, 'sine', 0.2, 0.6); }, // heavier and slower than the M-90
+    atgun() { thump(48, 0.6, 0.9); tone(70, 0.5, 'sawtooth', 0.12, 0.4); hiss(0.35, 0.4, 1400, 0.8, 0.4, 0, 'lowpass', grit(4)); clank(400, 0.08, 0.35); }, // a deep boom, then the breech
+    empmount(n) { clank(n ? 520 : 300, 0.08, 0); tone(n ? 160 : 110, 0.25, 'sawtooth', 0.05, 1.8, 0.05, null, 0.05); clank(700, 0.05, 0.22); },
+    overheat() { hiss(1.2, 0.18, 3000, 1, 0.5, 0, 'highpass'); tone(900, 0.3, 'square', 0.06, 0.5); },
+    wallup() { tone(60, 0.6, 'sawtooth', 0.08, 2.5, 0, null, 0.1); hiss(0.6, 0.15, 600, 1, 1.5); },
+    wallhit() { clank(rand(180, 260), 0.07, 0); thump(90, 0.12, 0.25); },
+    pingmark(off) { tone(off ? 1200 : 900, 0.07, 'sine', 0.12); tone(off ? 900 : 1350, 0.1, 'sine', 0.12, 1, 0.07); },
+    pingtag() { [1100, 1400, 1100].forEach((f, i) => tone(f, 0.06, 'square', 0.07, 1, i * 0.06)); },
     /* the walker */
     mechstep() { thump(55, 0.35, 0.7); tone(38, 0.3, 'sine', 0.35, 0.6); clank(320, 0.06, 0.03); hiss(0.18, 0.12, 900, 1, 0.4, 0.02); }, // heavy foot down, servo clank
     mechgun() { gun(0.7, 1900, 1200, 55, 1.6, 0.6, 3.5); tone(70, 0.18, 'sine', 0.3, 0.5); }, // autocannon: deeper and fatter than the MG

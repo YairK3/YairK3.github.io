@@ -211,6 +211,7 @@ function updateCallins(dt) {
   updatePods(dt);
   updateWalkers(dt);
   updateRovers(dt);
+  updateEmplace(dt); // emplacements, walls, pings (05c)
   updateTurrets(dt);
   updateAreaEffects(dt);
 }
@@ -335,6 +336,8 @@ function updatePods(dt) {
           spawnWalker(pod.x, pod.y); G.pods.splice(i, 1);
         } else if (pod.kind === 'rover') {
           spawnRover(pod.x, pod.y); G.pods.splice(i, 1);
+        } else if (EMP_DEF[pod.kind]) {
+          spawnEmplace(pod.kind, pod.x, pod.y); G.pods.splice(i, 1); // 05c
         } else if (pod.kind === 'shield') {
           const sl = 30 * (hasModule('robotics') ? 1.5 : 1);
           G.shields.push({ x: pod.x, y: pod.y, r: 115, life: sl, max: sl });
@@ -397,6 +400,7 @@ function interact() {
   { const c = carrying(); if (c) { dropCarried(p, true); msg(c === G.world.blackbox ? 'Black box dropped' : c.shell ? 'Shell dropped' : 'Power cell dropped'); return; } }
   if (walkerInteract(p)) return;
   if (roverInteract(p)) return;
+  if (empInteract(p)) return; // man or leave an emplacement (05c)
   if (objInteract(p)) return;
   for (const c of G.world.caches) if (!c.open && d2(p.x, p.y, c.x, c.y) < 40 * 40) { openCache(c); return; }
   for (const t of G.world.terminals) if (t.inside && !t.unlocked && !t.done) { G.termPanel = { t, input: '', err: 0 }; AU.play('beep', 0); return; } // uplink code panel
