@@ -598,7 +598,7 @@ try {
     const r = await page.evaluate(() => {
       const o = {}; window.__faction = null;
       o.early = factionFor(1) === 'bugs' && factionFor(2) === 'bugs';
-      let m = 0; for (let L = 3; L < 403; L++) { const f = factionFor(L); if (f !== factionFor(L)) o.notDet = true; if (f === MACH_ID) m++; else if (f !== 'bugs') o.badId = true; }
+      let m = 0; for (let L = 3; L < 403; L++) { const f = factionFor(L); if (f !== factionFor(L)) o.notDet = true; if (f === MACH_ID) m++; else if (f !== 'bugs' && f !== CODA_ID) o.badId = true; }
       o.share = m / 400;
       window.__faction = 'tithe'; o.ovr = factionFor(1) === MACH_ID; window.__faction = 'bugs'; o.ovrB = false;
       window.__faction = null; for (let L = 3; L < 60; L++) if (factionFor(L) === MACH_ID) { window.__faction = null; o.ovrB = factionFor(L) === MACH_ID; window.__faction = 'bugs'; o.ovrB = o.ovrB && factionFor(L) === 'bugs'; break; }
@@ -671,6 +671,92 @@ try {
     check(r.fac === 'tithe' && /TITHE/.test(r.hud), 'the HUD names the Tithe on a machine mission');
     check(r.bad === 0 && r.n > 0, 'a Tithe firefight, drop and extraction stay finite (' + JSON.stringify(r) + ')');
     check(r.nests === 0 && r.phase !== 'obj', 'clearing the fabricators and objectives moves on to extraction (' + r.phase + ')');
+  }
+
+  console.log('Third faction: the Coda (04h-coda)');
+  {
+    const r = await page.evaluate(() => {
+      const o = {}; window.__faction = null;
+      const n = { bugs: 0, tithe: 0, coda: 0 }; o.early = true;
+      for (let L = 1; L < 401; L++) { const f = factionFor(L); n[f] = (n[f] || 0) + 1; if (L < 4 && f === CODA_ID) o.early = false; }
+      o.shares = { bugs: n.bugs / 400, tithe: n.tithe / 400, coda: n.coda / 400 };
+      window.__faction = 'coda'; o.ovr = factionFor(1) === CODA_ID;
+      o.worlds = true;
+      for (let L = 4; L <= 16; L++) { const w = genWorld(L); if (w.faction !== CODA_ID || ['alpha', 'demo', 'evac'].includes(w.main) || w.roost || w.optional === 'eggs' || w.optional === 'tower' || !w.nests.length || w.nests.some(n => !n.spire || n.fab || n.holes.length < 3 || n.holes.length > 4 || n.eggs.length)) o.worlds = false; }
+      o.labels = nestWord(genWorld(6), 2) === 'Spires' && enemyChip(genWorld(6)).includes('CODA');
+      startMission(6); G.state = 'play'; G.tut = null; G.diff = Object.assign({ speed: 1 }, DIFFS[2]); G.maxAliens = 2000; G.aliens.length = 0;
+      o.gFac = G.faction === CODA_ID;
+      const p = G.player; p.dropT = 0; p.dead = false;
+      const sw = {}; for (const t of ['skitter', 'hunter', 'spitter', 'brute', 'charger', 'spewer', 'flyer', 'burrower']) { const a = spawnAlien(t, p.x + 600, p.y, false, true); sw[t] = a && a.type; }
+      o.swapped = Object.values(sw).every(t => ALIENS[t] && ALIENS[t].coda) && sw.skitter === 'murmur' && sw.brute === 'vigil' && sw.hunter === 'flicker' && sw.spitter === 'lyre';
+      const ti = spawnAlien('titan', p.x + 700, p.y, true, true); o.great = ti.type === 'requiem' && ti.big && ti.shp > 0;
+      const mix = {}; G.level = 9; for (let i = 0; i < 4000; i++) mix[alienType()] = 1; o.mix = CODA_TYPES.every(t => mix[t]) && Object.keys(mix).every(t => ALIENS[t].coda);
+      // shields: small arms do half to the shield and nothing to the body until it breaks; blasts break it fast; it regenerates
+      G.aliens.length = 0; const v = spawnAlien('brute', p.x + 400, p.y, true, true); v.emerge = 0; const sh0 = v.shp, hp0 = v.hp;
+      const k1 = damageAlien(v, 40, -1, 0, false, 1); o.small = k1 === 'half' && Math.abs(v.shp - (sh0 - 20)) < 0.01 && v.hp === hp0;
+      const s1 = v.shp; damageAlien(v, 40, -1, 0, false, 3); o.strong = Math.abs(v.shp - (s1 - 60)) < 0.01;
+      damageAlien(v, 5000, -1, 0, false, 3); o.broke = v.shp === 0 && v.hp === hp0;
+      damageAlien(v, 30, -1, 0, true, 2); o.body = v.hp < hp0;
+      for (let i = 0; i < 60 * 7; i++) updateCodas(1 / 60); o.regen = v.shp > 0;
+      // Requiem: armour 3 bounces medium rounds, the open heart takes crits
+      G.aliens.length = 0; const rq = spawnAlien('requiem', p.x + 400, p.y, true, true); rq.shp = 0; rq.hp = rq.max = 9000;
+      o.armour = damageAlien(rq, 50, -1, 0, true, 2) === 'bounce'; rq.open = true; o.heart = damageAlien(rq, 50, -1, 0, true, 2) === 'crit' && rq.hp === 8900; rq.open = false;
+      // a breach becomes a rift
+      G.aliens.length = 0; p.hp = 1e9; startBreach(p.x + 500, p.y, 12); o.rift = G.codaRifts.length === 1 && G.breachEv.length === 0 && G.machDrops.length === 0;
+      for (let i = 0; i < 360; i++) { buildAlienGrid(); updateCodas(1 / 60); updateAliens(1 / 60); }
+      o.warped = G.aliens.length >= 4 && G.aliens.every(a => a.d.coda && a.warp);
+      // AI: every unit acts, Lyres fire orbs, Flickers blink, Requiems fire the beam, no NaN
+      G.aliens.length = 0; p.hp = 1e9; p.dead = false; p.dropT = 0;
+      for (let i = 0; i < 15; i++) { const a = spawnAlien(CODA_TYPES[i % 5], p.x + Math.cos(i) * 330, p.y + Math.sin(i) * 330, true, true); a.emerge = 0; }
+      let bad = 0, orbs = 0, blinks = 0, beams = 0;
+      for (let i = 0; i < 600; i++) { buildAlienGrid(); updateAliens(1 / 60); updateBullets(1 / 60); updateCodas(1 / 60); orbs = Math.max(orbs, BULLETS.filter(b => b.on && b.from === 1 && isOrb(b)).length);
+        for (const a of G.aliens) { if (a.type === 'flicker' && a.state === 2) blinks++; if (a.type === 'requiem' && a.state === 2) beams++; if (![a.x, a.y, a.hp, a.vx, a.vy, a.ang].every(Number.isFinite)) bad++; } if (![p.x, p.y].every(Number.isFinite)) bad++; }
+      o.ai = bad === 0 && orbs > 0 && blinks > 0 && beams > 0; o.aiInfo = { bad, orbs, blinks, beams };
+      // spires: explosives at the prongs bring one down; it counts as a nest; kills still count
+      const ns = G.world.nests[0], n0 = nestsLeft(), k0 = G.kills;
+      for (const h of ns.holes) explode(h.x, h.y, 60, 2000, false);
+      o.spire = ns.dead && nestsLeft() === n0 - 1;
+      G.aliens.length = 0; const m = spawnAlien('murmur', p.x + 300, p.y, true, true); damageAlien(m, 999, 1, 0, true, 1); o.kills = G.kills === k0 + 1;
+      const ord0 = SAVE.order; SAVE.order = { k: 'hunter', goal: 60, prog: 0, n: 0, reward: 1 }; G.ord = 0; const fl = spawnAlien('flicker', p.x + 300, p.y, true, true); damageAlien(fl, 999, 1, 0, true, 1); o.order = G.ord === 1; SAVE.order = ord0; G.ord = 0;
+      window.__faction = null;
+      startMission(1); o.bugsBack = G.faction === 'bugs' && G.world.nests.every(n => !n.spire);
+      return o;
+    });
+    check(r.early && r.shares.bugs > r.shares.tithe && r.shares.coda > 0.12 && r.shares.coda < 0.3 && r.shares.tithe > 0.25, 'factionFor: the Coda hold ~20% of missions from 4, bugs stay the most common, the Tithe keep their share (' + JSON.stringify(r.shares) + ')');
+    check(r.ovr, 'window.__faction = "coda" overrides the pick');
+    check(r.worlds && r.labels, 'Coda maps: spires with 3-4 prongs, no Cantor, brood heart, evacuation, Belfry, brood farm or spore tower');
+    check(r.gFac && r.swapped && r.great && r.mix, 'bug spawns become Coda units (the extraction titan a Great Requiem), the mix uses all 5 types');
+    check(r.small && r.strong && r.broke && r.body && r.regen, 'shields: half from small arms, 1.5x from blasts, guard the body until broken, then regenerate');
+    check(r.armour && r.heart, 'Requiem: armour bounces medium rounds, the open heart takes double damage');
+    check(r.rift && r.warped, 'a breach becomes a warp rift that brings Coda units');
+    check(r.ai, 'every Coda type acts: orbs, blinks and beams with no NaN (' + JSON.stringify(r.aiInfo) + ')');
+    check(r.spire && r.kills && r.order, 'explosives at the prongs shatter a spire, which counts as a nest; kills count, a Flicker kill counts for a hunter Major Order');
+    check(r.bugsBack, 'the next bug mission is back to normal after a Coda one');
+  }
+
+  console.log('Full Coda mission in the real loop');
+  {
+    const r = await page.evaluate(async () => {
+      window.__faction = 'coda'; SAVE.level = 6; SAVE.best = Math.max(SAVE.best, 6);
+      deploy(); __g.god();
+      await new Promise(res => { const t0 = performance.now(), iv = setInterval(() => { if ((G.state === 'play' && G.player.dropT <= 0 && !G.intro) || performance.now() - t0 > 15000) { clearInterval(iv); res(); } }, 100); });
+      const p = G.player, o = { fac: G.faction, hud: (document.getElementById('mission') || {}).textContent || '' };
+      for (let i = 0; i < 20; i++) { const t = Math.random() * 6.28; spawnAlien(CODA_TYPES[i % 5], p.x + Math.cos(t) * 360, p.y + Math.sin(t) * 360, true, true); }
+      startBreach(p.x + 300, p.y + 200, 10);
+      let bad = 0;
+      const tick = async n => { for (let f = 0; f < n; f++) { await new Promise(r => setTimeout(r, 16)); if (![p.x, p.y, p.hp].every(Number.isFinite)) bad++; for (const a of G.aliens) if (![a.x, a.y, a.hp, a.vx, a.vy].every(Number.isFinite)) bad++; } };
+      await tick(200);
+      for (const n of G.world.nests) for (const h of n.holes) killHole(n, h);
+      __g.win(); await tick(60);
+      o.phase = G.phase; o.nests = nestsLeft();
+      startExtraction(); await tick(120);
+      o.bad = bad; o.n = G.aliens.length; o.great = G.aliens.some(a => a.big && a.type === 'requiem');
+      window.__faction = null;
+      return o;
+    });
+    check(r.fac === 'coda' && /CODA/.test(r.hud), 'the HUD names the Coda on a Coda mission');
+    check(r.bad === 0 && r.n > 0 && r.great, 'a Coda firefight, rift and extraction (with a Great Requiem) stay finite (' + JSON.stringify(r) + ')');
+    check(r.nests === 0 && r.phase !== 'obj', 'shattering the spires and the objectives moves on to extraction (' + r.phase + ')');
   }
 
   // ---- Day/night cycle and visibility weather (08b-daynight) ----

@@ -78,7 +78,7 @@ function drawMinimap() {
   mctx.strokeRect((G.cam.x - VW / 2 / SCALE) * k, (G.cam.y - VH / 2 / SCALE) * k, VW / SCALE * k, VH / SCALE * k);
   for (const a of G.aliens) {
     if (!(G.intel || a.aggro || d2(a.x, a.y, p.x, p.y) < 700 * 700)) continue;
-    const big = a.type === 'brute' || a.type === 'charger' || a.type === 'titan' || a.type === 'spewer';
+    const big = a.type === 'brute' || a.type === 'charger' || a.type === 'titan' || a.type === 'spewer' || a.d.hvy;
     mctx.fillStyle = a.aggro ? 'rgba(255,70,50,.95)' : 'rgba(255,150,120,.55)';
     const r = big ? 2 : 1.2; mctx.fillRect(a.x * k - r, a.y * k - r, r * 2, r * 2);
   }
@@ -97,6 +97,7 @@ function drawMinimap() {
   if (w.tower && !w.tower.dead) { mctx.fillStyle = '#ff6a3a'; mctx.beginPath(); mctx.moveTo(w.tower.x * k, w.tower.y * k - 5); mctx.lineTo(w.tower.x * k + 4, w.tower.y * k + 3); mctx.lineTo(w.tower.x * k - 4, w.tower.y * k + 3); mctx.closePath(); mctx.fill(); }
   if (w.blackbox && !w.blackbox.delivered && !w.blackbox.carried) { mctx.fillStyle = '#ffd23c'; mctx.fillRect(w.blackbox.x * k - 2.5, w.blackbox.y * k - 2.5, 5, 5); }
   objMini(mctx, k, pulse);
+  codaMini(mctx, k, pulse);
   for (const sd of G.sampleDrops) { mctx.fillStyle = '#7dff8a'; miniDiamond(mctx, sd.x * k, sd.y * k, 3); mctx.fill(); }
   for (const t of G.turrets) { mctx.fillStyle = '#7dff6a'; mctx.fillRect(t.x * k - 2, t.y * k - 2, 4, 4); }
   roverMini(mctx, k);
@@ -169,6 +170,7 @@ function draw(dt) {
   drawBile(vis);
   drawBreaches();
   drawMachWorld(vis); // Tithe drop zones and rocket target rings
+  drawCodaWorld(vis); // Coda rifts and blink marks
   drawSamples(w, vis);
   drawObjectives(vis);
   if (w.tower && vis(w.tower.x, w.tower.y, 100)) drawTower(w.tower);
@@ -232,6 +234,7 @@ function draw(dt) {
   for (const a of G.aliens) if (a.type === 'flyer' && vis(a.x, a.y, a.r * 3)) drawFlyer(a); // flyers sit above the ground layer
   drawW2Fx(); // charge ring, charge bolts, heat beam
   drawMachAir(vis); // Tithe aim lasers, rockets, dropships
+  drawCodaAir(vis); // Requiem beams
 
   // arc thrower bolts: jagged, flickering lines
   if (G.arcs.length) {
@@ -255,6 +258,7 @@ function draw(dt) {
   for (const b of BULLETS) {
     if (!b.on || !vis(b.x, b.y, 20)) continue;
     if (b.from === 1 && isBolt(b)) { drawBolt(b); continue; } // Tithe bolts
+    if (b.from === 1 && isOrb(b)) { drawOrb(b); continue; } // Lyre orbs
     if (b.from === 1) { ctx.strokeStyle = 'rgba(200,255,58,.45)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(b.x - b.vx * 0.04, b.y - b.vy * 0.04); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.fillStyle = b.color; ctx.strokeStyle = 'rgba(20,30,0,.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(b.x, b.y, 6, 0, TAU); ctx.fill(); ctx.stroke(); continue; } // acid: green with a trail
     if (b.blast) { const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.9; ctx.drawImage(lightSprite('255,170,70'), b.x - 16, b.y - 16, 32, 32); ctx.globalAlpha = 1; ctx.globalCompositeOperation = go; ctx.fillStyle = '#fff2c0'; ctx.beginPath(); ctx.arc(b.x, b.y, 3.5, 0, TAU); ctx.fill(); continue; }
     if (b.flame) {

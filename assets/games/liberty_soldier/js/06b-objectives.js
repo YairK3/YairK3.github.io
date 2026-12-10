@@ -8,7 +8,7 @@ const MAINS = ['uplink', 'cells', 'alpha', 'evac', 'demo']; // evac and demo: 06
 /* the main objective for a level: never the same as the level before */
 function mainFor(level) {
   let m = 'uplink';
-  for (let L = 2; L <= level; L++) { const opts = MAINS.filter(x => x !== m && !((x === 'alpha' || x === 'demo') && factionFor(L) !== 'bugs')); /* no Cantor or brood heart on Tithe maps */ m = opts[(mulberry32((L * 7919) ^ 0x0b1ec7)() * opts.length) | 0]; }
+  for (let L = 2; L <= level; L++) { const opts = MAINS.filter(x => x !== m && !((x === 'alpha' || x === 'demo') && factionFor(L) !== 'bugs') && !(x === 'evac' && factionFor(L) === CODA_ID)); /* no Cantor or brood heart on Tithe maps */ m = opts[(mulberry32((L * 7919) ^ 0x0b1ec7)() * opts.length) | 0]; }
   return m;
 }
 function genObjectives(w, level) {

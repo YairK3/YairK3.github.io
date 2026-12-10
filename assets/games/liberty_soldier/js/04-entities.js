@@ -230,7 +230,7 @@ function hurtPlayer(dmg, quiet, sx, sy) {
     if (dmg <= 0) { if (!quiet) AU.play('shieldhit'); return; }
   }
   const hpBefore = p.hp;
-  p.hp -= dmg; p.calmT = 0; G.lastHit = G.hitBy || (G.faction === MACH_ID ? 'the Tithe' : 'the bugs');
+  p.hp -= dmg; p.calmT = 0; G.lastHit = G.hitBy || (G.faction === MACH_ID ? 'the Tithe' : G.faction === CODA_ID ? 'the Coda' : 'the bugs');
   if (hpBefore >= 35 && p.hp < 35 && p.hp > 0) bark('lowhp'); p.hurtT = Math.max(p.hurtT, quiet ? 0.12 : 0.3);
   if (!quiet) { G.shake = Math.max(G.shake, clamp(4 + dmg * 0.25, 3, 14)); AU.play('hurt'); burst(p.x, p.y, 6, '#d33', 90, 0.4, 3); if (dmg >= 30) AU.muffle(0.4); }
   if (sx != null) { const h = HITDIR[hitIdx]; hitIdx = (hitIdx + 1) % HITDIR.length; h.ang = Math.atan2(sy - p.y, sx - p.x); h.t = 0.8; }
@@ -565,7 +565,7 @@ function queryAliens(x, y, rad) {
 
 function spawnAlien(type, x, y, aggro, force) {
   if (G.aliens.length >= (force ? G.maxAliens * 2 : G.maxAliens)) return null; // forced spawns (breaches, the titan) may pass the cap, but not without end
-  const was = type; if (G.faction === MACH_ID) type = machSwap(type); // Tithe maps: bug types become machines (04f-machines)
+  const was = type; if (G.faction === MACH_ID) type = machSwap(type); else if (G.faction === CODA_ID) type = codaSwap(type); // Tithe / Coda maps: bug types become their units (04f, 04h)
   const d = ALIENS[type];
   const hp = d.hp * (1 + (lvlScale(G.level) - 1) * 0.08) * G.diff.hp;
   const a = {
@@ -581,6 +581,7 @@ function spawnAlien(type, x, y, aggro, force) {
   if (d.fly) { a.h = 0; a.orbR = rand(150, 210); a.stT = rand(1.5, 3); }
   if (d.under) { a.under = true; a.stT = 1.5; }
   if (d.mach) machInit(a, was);
+  if (d.coda) codaInit(a, was);
   G.aliens.push(a);
   return a;
 }
@@ -589,6 +590,7 @@ function stalkerSeen(a) { const p = G.player; return a.reveal > 0 || a.burn > 0 
 /* bug mix: relative weights that are normalised, so the odds always add up to 100% and skitters stay part of the swarm */
 function alienType() {
   if (G.faction === MACH_ID) return machType();
+  if (G.faction === CODA_ID) return codaType();
   const L = G.level;
   const w = [
     ['skitter', Math.max(30, 60 - L * 3)],
@@ -633,12 +635,13 @@ function alertPatrol(pt, spotter) {
   for (const m of pt.members) if (m.hp > 0) m.aggro = true;
   const caller = pt.members.find(m => m.hp > 0 && (m.type === 'skitter' || m.type === 'hunter')) || spotter;
   caller.calling = 3; caller.callMax = 3;
-  if (G.faction === MACH_ID) { msg('A ' + caller.d.name + ' is calling a drop: kill it!', '#ff5a48'); AU.play('lockon'); } else { msg('A bug is calling for help: kill it!', '#ff9a3a'); AU.play('roar'); }
+  if (G.faction === MACH_ID) { msg('A ' + caller.d.name + ' is calling a drop: kill it!', '#ff5a48'); AU.play('lockon'); } else if (G.faction === CODA_ID) { msg('A ' + caller.d.name + ' is opening a rift: kill it!', CODA_COL); AU.play('orbcharge'); } else { msg('A bug is calling for help: kill it!', '#ff9a3a'); AU.play('roar'); }
 }
 /* bug breach: the ground cracks open with an orange glow, then 10-20 bugs climb out one after another */
 function startBreach(x, y, n) {
   for (let k = 0; k < 10 && !freeSpot(x, y, 40); k++) { x += rand(-40, 40); y += rand(-40, 40); }
   if (G.faction === MACH_ID) return machDrop(x, y, n); // the Tithe drops in from a Collector instead
+  if (G.faction === CODA_ID) return codaRift(x, y, n); // the Coda warp in through a rift (04h-coda)
   const th = G.level >= 3 && !G.tut && Math.random() < 0.6 ? ['swarm', 'pack', 'heavy', 'artillery'][(Math.random() * 4) | 0] : null; // themed breaches: a clear threat to answer
   const mul = th === 'swarm' ? 1.4 : th === 'heavy' ? 0.5 : 1;
   G.breachEv.push({ x, y, t: 0, n: Math.max(4, Math.round(n * 0.65 * mul)), spawned: 0, next: 0, th }); // breaches were too big: 65%, at least 4
@@ -751,6 +754,7 @@ function lobBile(x, y, tx, ty) { G.lobs.push({ sx: x, sy: y, tx, ty, t: 0, fligh
 function damageAlien(a, dmg, kx, ky, quiet, pen) {
   if (a.hp <= 0) return;
   if (a.under) dmg *= 0.5; // a tunnelling Undertone: only blasts reach it, at half
+  if (a.shp > 0) return codaShieldHit(a, dmg, kx, ky, quiet, pen); // a Coda shield soaks the hit first (04h-coda)
   let kind = 'hit';
   if (pen != null) {
     let arm = a.d.armor || 0;
@@ -762,6 +766,7 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
     }
     if (a.d.rear && off > Math.PI * 0.75) { arm = 0; dmg *= 1.5; kind = 'crit'; } // the glowing weak spot on the back
     if (a.type === 'titan' && a.state >= 1 && off < 0.6) { arm = 3; kind = 'crit'; } // open mouth while it charges and fires the beam
+    if (a.open) { arm = 0; dmg *= 2; kind = 'crit'; } // a venting Requiem's open heart (04h-coda)
     if (pen < arm) { // ricochet
       a.aggro = true;
       const kl = Math.hypot(kx, ky) || 1, ra = Math.atan2(-ky, -kx) + rand(-1, 1);
@@ -775,17 +780,19 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
   const kb = a.type === 'brute' || a.type === 'charger' || a.type === 'titan' || a.d.hvy ? 0.02 : a.type === 'spewer' ? 0.06 : 0.12;
   a.vx += kx * kb; a.vy += ky * kb;
   if (!quiet && a.d.mach) machHitFx(a, kx, ky);
+  else if (!quiet && a.d.coda) codaHitFx(a, kx, ky);
   else if (!quiet) { const kl = Math.hypot(kx, ky) || 1; ichor(a.x + kx / kl * a.r * 0.4, a.y + ky / kl * a.r * 0.4, kx, ky, 3, Math.random() < 0.5 ? '#d8901e' : '#a8620e', 170); } // bile spray
   if (a.hp <= 0) {
     G.kills++; if (!a.tut) orderTick(a.type, 1);
     if (G.attB && !a.tut) { G.attB = false; attKill(); } // primary kills level the weapon (04g)
+    G.kills++; if (!a.tut) orderTick(a.d.ord || a.type, 1); // ord: a Coda unit counts as its bug counterpart for Major Orders
     if (a.type === 'titan') { G.booms.push({ x: a.x, y: a.y, r: 160, t: 0, max: 1 }); burst(a.x, a.y, 60, '#ffb21e', 260, 1.2, 5); G.shake = Math.max(G.shake, 18); AU.play('bigboom', 0, a.x, a.y); msg('Bile Titan down!', '#ffb21e'); }
     const pk = G.player, mine = !G.ally && d2(a.x, a.y, pk.x, pk.y) < 900 * 900; // sentries, the dog, the Heron gunner and far-off kills don't tick or count toward the streak
     if (mine) { G.streak = G.t - (G.lastKillT || 0) < 3 ? (G.streak || 0) + 1 : 1; G.lastKillT = G.t; }
     const chain = G.streak; // kill confirm: a tick that climbs with the chain, and a 2-frame hitstop for kills near you
     if (!quiet && !a.tut && mine) { AU.play('killtick', chain); if (kind === 'crit') AU.play('crit'); const pp = G.player; if (SAVE.acc.stop && G.stop < 0.02 && d2(a.x, a.y, pp.x, pp.y) < 450 * 450) G.stop = 0.02; }
-    if (mine && G.streak >= 5) { bark(a.d.mach ? 'killsM' : 'kills'); G.streak = 0; }
-    if (a.d.mach) machDeath(a, kx, ky); else {
+    if (mine && G.streak >= 5) { bark(a.d.mach ? 'killsM' : a.d.coda ? 'killsC' : 'kills'); G.streak = 0; }
+    if (a.d.mach) machDeath(a, kx, ky); else if (a.d.coda) codaDeath(a, kx, ky); else {
     burst(a.x, a.y, a.type === 'brute' ? 26 : 12, a.d.color, 140, 0.6, 3.5);
     burst(a.x, a.y, 6, a.d.dark, 80, 0.8, 4);
     ichor(a.x, a.y, kx || 1, ky, a.r > 16 ? 16 : 9, '#e09a24', 260); ichor(a.x, a.y, -(kx || 1), -ky, 5, '#9a5a10', 140); // gush of ichor
@@ -844,6 +851,9 @@ function updateAliens(dt) {
       if (a.calling <= 0) { startBreach(a.x, a.y, Math.round((10 + lvlScale(G.level) * 1.5) * hiveFactor() * G.diff.group)); }
     } else if (a.d.mach && (a.aggro || a.d.fly)) { // Tithe machines: their own AI (04f-machines), writes FLY
       updateMachine(a, dt, p, dx, dy, dist, pAlive);
+      wantX = FLY.x; wantY = FLY.y; spd = FLY.s;
+    } else if (a.d.coda && a.aggro) { // the Coda: their own AI (04h-coda), writes FLY
+      updateCoda(a, dt, p, dx, dy, dist, pAlive);
       wantX = FLY.x; wantY = FLY.y; spd = FLY.s;
     } else if (a.prey && preyMove(a, dt)) { // hunting a colonist (06c)
       wantX = PREY.x; wantY = PREY.y; spd = PREY.s;
@@ -982,12 +992,13 @@ function updateAliens(dt) {
     const sp = a.vx * a.vx + a.vy * a.vy;
     if (a.aggro && (a.type === 'brute' || a.type === 'charger')) { if (a.state === 2) a.ang = Math.atan2(a.chy, a.chx); }
     else if (a.aggro && a.d.mach) machFace(a, dt, dx, dy);
+    else if (a.aggro && a.d.coda) codaFace(a, dt, dx, dy);
     else if (sp > 25) { const ta = Math.atan2(a.vy, a.vx); a.ang += angDiff(a.ang, a.aggro && a.state !== 2 && (a.type === 'spitter' || a.type === 'spewer') ? Math.atan2(dy, dx) : ta) * Math.min(1, dt * 10); }
     else if (a.aggro) a.ang += angDiff(a.ang, Math.atan2(dy, dx)) * Math.min(1, dt * 6);
   }
   G.aggroN = aggroN; // drives the music
   G.chitT = (G.chitT || 0) - dt;
-  if (nearN2 > 0 && G.chitT <= 0) { AU.play(G.faction === MACH_ID ? 'servo' : 'chitter', nearN2); G.chitT = rand(0.2, 0.55) / Math.sqrt(nearN2); } // chittering scales with how many are close
+  if (nearN2 > 0 && G.chitT <= 0) { AU.play(G.faction === MACH_ID ? 'servo' : G.faction === CODA_ID ? 'chime' : 'chitter', nearN2); G.chitT = rand(0.2, 0.55) / Math.sqrt(nearN2); } // chittering scales with how many are close
   // compact dead
   let j = 0;
   for (let i = 0; i < A.length; i++) if (A[i].hp > 0) A[j++] = A[i];
@@ -1027,6 +1038,7 @@ function updateBullets(dt) {
       if (b.blast && Math.random() < 0.6) part(b.x, b.y, rand(-20, 20), rand(-20, 20), 0.5, 4, 'rgba(200,200,200,.5)', 0.9, 10);
       if (b.x < 0 || b.y < 0 || b.x > w.W || b.y > w.H || rockHit(b.x, b.y, 0)) { dead = true; if (!b.blast && !b.flame) sparkHit(b.x, b.y, b.vx, b.vy, 4); break; }
       if (G.faction === MACH_ID && bulletFab(b)) { dead = true; break; } // fabricator walls
+      if (G.faction === CODA_ID && bulletSpire(b)) { dead = true; break; } // spire crystal
       if (b.from !== 1) {
         hitA = bulletAlienAt(b, b.x, b.y);
         if (hitA) { dead = true; break; }
@@ -1052,6 +1064,8 @@ function updateBullets(dt) {
       if (b.blast) { if (hitA && b.impact) damageAlien(hitA, b.impact, b.vx, b.vy, false, b.ipen || 5); if (b.src) G.blastSrc = b.src; explode(b.x, b.y, b.blast.r, b.blast.dmg, true, false, b.ff); G.blastSrc = null; } // rockets: a direct hit first
       else if (hitA) { G.attB = b.att; const hk = damageAlien(hitA, b.dmg, b.vx, b.vy, false, b.pen); G.attB = false; if ((b.inc || b.flame) && b.from === 0 && hitA.hp > 0) hitA.burn = Math.max(hitA.burn || 0, b.inc ? 3 : 2); /* set on fire */ if (b.from === 0) { if (!b.flame) G.hits++; G.hitMark.t = 0.18; G.hitMark.kill = hitA.hp <= 0; G.hitMark.kind = hk; } }
       else if (b.from === 1) burst(b.x, b.y, 5, '#c8ff3a', 50, 0.3, 2.5);
+      else if (hitA) { const hk = damageAlien(hitA, b.dmg, b.vx, b.vy, false, b.pen); if ((b.inc || b.flame) && b.from === 0 && hitA.hp > 0) hitA.burn = Math.max(hitA.burn || 0, b.inc ? 3 : 2); /* set on fire */ if (b.from === 0) { if (!b.flame) G.hits++; G.hitMark.t = 0.18; G.hitMark.kill = hitA.hp <= 0; G.hitMark.kind = hk; } }
+      else if (b.from === 1) burst(b.x, b.y, 5, isOrb(b) ? '#e2b8ff' : '#c8ff3a', 50, 0.3, 2.5);
     }
   }
   G.ally = false;
@@ -1077,11 +1091,12 @@ function killHole(n, h) {
   decal(h.x, h.y, 32, '', 4);
   G.shake = Math.max(G.shake, 5);
   const left = n.holes.filter(o => !o.dead).length;
-  if (left) { msg((n.fab ? 'Vent sealed (' : 'Bug hole sealed (') + left + ' left)', '#d59cff'); AU.play('boom'); return; }
+  if (left) { msg((n.fab ? 'Vent sealed (' : n.spire ? 'Prong shattered (' : 'Bug hole sealed (') + left + ' left)', '#d59cff'); AU.play('boom'); return; }
   n.dead = true;
   G.booms.push({ x: n.x, y: n.y, r: 110, t: 0, max: 0.7 });
   const nl = G.world.nests.filter(x => !x.dead).length;
   if (n.fab) { fabDown(n); msg(nl ? 'Fabricator destroyed (' + nl + ' left)' : 'All fabricators destroyed', '#d59cff'); bark('fab'); }
+  else if (n.spire) { spireDown(n); msg(nl ? 'Spire shattered (' + nl + ' left)' : 'All spires shattered', '#d59cff'); bark('spire'); }
   else { msg(nl ? 'Nest destroyed (' + nl + ' left)' : 'All nests destroyed', '#d59cff'); bark('nest'); }
   AU.play('sting');
   checkObjectives();

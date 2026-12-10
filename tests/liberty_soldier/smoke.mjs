@@ -334,6 +334,25 @@ try {
     check(r.lit, 'a flare climbs, pops and lights the ground; low graphics draws without errors');
     await page.close();
   }
+  console.log('The Coda (third faction, high and low graphics)');
+  {
+    const page = await open({ level: 6, best: 6, tutDone: true });
+    const b = await page.evaluate(() => { window.__faction = 'coda'; startMission(SAVE.level); showStart(); const t = document.body.textContent; return { chip: /ENEMY: THE CODA/.test(t), spires: /Spire/.test(t) }; });
+    check(b.chip && b.spires, 'the briefing names the Coda and their spires');
+    await deploy(page);
+    const r = await page.evaluate(async () => {
+      __g.god(); G.hz = null; const p = G.player, o = {};
+      o.hud = /CODA/.test(document.getElementById('mission').textContent);
+      for (let i = 0; i < 10; i++) { const a = spawnAlien(CODA_TYPES[i % 5], p.x + Math.cos(i) * 300, p.y + Math.sin(i) * 300, true, true); if (a) a.emerge = 0; }
+      startBreach(p.x + 400, p.y + 100, 10);
+      await new Promise(res => setTimeout(res, 2500)); SAVE.gfx = 'low'; await new Promise(res => setTimeout(res, 800)); SAVE.gfx = 'high';
+      o.units = G.aliens.some(a => a.d.coda) && G.aliens.every(a => a.d.coda); o.spires = G.world.nests.every(n => n.spire);
+      return o;
+    });
+    check(r.hud && r.units && r.spires, 'a Coda firefight with a rift draws without errors on high and low graphics');
+    await page.evaluate(() => { window.__faction = null; });
+    await page.close();
+  }
   console.log('Phone');
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });

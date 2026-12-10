@@ -167,7 +167,7 @@ function genWorld(level) {
     const y0 = clamp(Math.floor((rk.y - rk.r - ROCK_PAD) / ROCK_CELL), 0, w.gh - 1), y1 = clamp(Math.floor((rk.y + rk.r + ROCK_PAD) / ROCK_CELL), 0, w.gh - 1);
     for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) w.grid[gx + gy * w.gw].push(rk);
   });
-  w.faction = factionFor(level); if (w.faction !== 'bugs') machWorld(w, level); // a second enemy faction (04f-machines)
+  w.faction = factionFor(level); if (w.faction === MACH_ID) machWorld(w, level); else if (w.faction === CODA_ID) codaWorld(w, level); // a second enemy faction (04f-machines)
   genDeco(w, level);
   genEnv(w, level); // time of day and weather (08b-daynight, own RNG)
   genObjectives(w, level); // main objective rotation and extra optionals (06b), own RNG

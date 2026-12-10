@@ -241,7 +241,7 @@ function stunArea(x, y, R, small, heavy, titan) {
     if (a.type === 'brute') a.state = 0;
     else if (a.type === 'charger') { a.state = 0; a.stT = 2; }
     else if (a.type === 'titan') { a.state = 0; a.stT = 3; }
-    else if (a.d.mach) { a.state = 0; a.burstN = 0; a.atkT = Math.max(a.atkT, 0.8); } // a stunned machine loses its aim
+    else if (a.d.mach || a.d.coda) { a.state = 0; a.open = false; a.chg = 0; a.burstN = 0; a.atkT = Math.max(a.atkT, 0.8); } // a stunned machine loses its aim
   }
 }
 function triggerCallinRaw(b) {
@@ -618,7 +618,7 @@ function startExtraction() {
   if (G.level >= 4 && (G.level >= 6 || Math.random() < 0.6)) { // a Bile Titan comes for the pad
     const e = G.world.extract;
     for (let k = 0; k < 30; k++) { const a = Math.random() * TAU, x = e.x + Math.cos(a) * 800, y = e.y + Math.sin(a) * 800; if (!freeSpot(x, y, 64)) continue; const t = spawnAlien('titan', x, y, true, true); if (t) { t.emerge = 0; t.stT = 4; } break; }
-    if (G.faction === MACH_ID) { msg('ASSESSOR PRIME DETECTED', '#ff5a48'); AU.play('dropalarm'); } else { msg('BILE TITAN DETECTED', '#ffb21e'); AU.play('alarm'); }
+    if (G.faction === MACH_ID) { msg('ASSESSOR PRIME DETECTED', '#ff5a48'); AU.play('dropalarm'); } else if (G.faction === CODA_ID) { msg('GREAT REQUIEM DETECTED', CODA_COL); AU.play('riftopen'); } else { msg('BILE TITAN DETECTED', '#ffb21e'); AU.play('alarm'); }
   }
   msg('Heron inbound. Hold the pad!', '#ffd23c');
   AU.play('alarm');

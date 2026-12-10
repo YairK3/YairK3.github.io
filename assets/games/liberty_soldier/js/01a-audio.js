@@ -276,6 +276,17 @@ const AU = (() => {
     rlaunch() { tone(150, 0.12, 'square', 0.12, 0.5); hiss(0.6, 0.35, 1500, 1, 0.35, 0, 'lowpass', grit(2)); tone(90, 0.5, 'sawtooth', 0.06, 2, 0.05); },
     lockon() { tone(1760, 0.05, 'square', 0.05); },
     fabpress() { tone(72, 0.3, 'sine', 0.25, 0.5); clank(240, 0.08, 0.05); hiss(0.25, 0.1, 700, 1, 0.5, 0.05); },
+    // the Coda (04h-coda): glass chimes, orbs, blinks, shields, rifts, the Requiem's feet
+    chime(n) { const k = Math.min(3, 1 + ((n || 1) / 5) | 0); for (let i = 0; i < k; i++) { const t = i * 0.08 + Math.random() * 0.06, f = rand(1400, 2400); tone(f, 0.35, 'sine', 0.016, 1.02, t, null, 0.01); tone(f * 1.5, 0.25, 'sine', 0.008, 0.98, t + 0.02); } },
+    orbcharge(n) { const f = n === 2 ? 110 : n === 1 ? 600 : 300; tone(f, 0.7, 'sine', 0.06, 3, 0, null, 0.3); tone(f * 2.01, 0.7, 'triangle', 0.02, 3, 0, null, 0.3); },
+    orb() { tone(900, 0.35, 'sine', 0.12, 0.3); tone(450, 0.4, 'triangle', 0.06, 0.4); hiss(0.3, 0.12, 2400, 2, 0.4, 0, 'bandpass'); },
+    blink() { tone(2400, 0.12, 'sine', 0.08, 0.25); hiss(0.1, 0.18, 4000, 3, 0.3, 0, 'bandpass'); tone(300, 0.1, 'sine', 0.1, 2); },
+    cshield() { tone(rand(1100, 1300), 0.08, 'triangle', 0.05, 0.8); hiss(0.05, 0.08, 6000, 2, 1, 0, 'highpass'); },
+    cpop(big) { for (let i = 0; i < (big ? 10 : 6); i++) tone(rand(1800, 4200), 0.12, 'sine', 0.04, rand(0.6, 1.2), Math.random() * 0.12); hiss(0.35, big ? 0.35 : 0.22, 5000, 1, 0.3, 0, 'highpass'); tone(160, 0.3, 'sine', 0.2, 0.5); },
+    cshup() { tone(500, 0.4, 'sine', 0.05, 2.4, 0, null, 0.15); tone(1000, 0.3, 'sine', 0.02, 2, 0.1, null, 0.1); },
+    cdie(big) { for (let i = 0; i < (big ? 8 : 4); i++) tone(rand(1500, 3500), 0.18, 'sine', 0.035, 0.5, Math.random() * 0.1); hiss(0.3, big ? 0.3 : 0.16, 3500, 2, 0.4, 0, 'bandpass'); tone(rand(90, 120), 0.3, 'sine', big ? 0.35 : 0.15, 0.5); },
+    riftopen() { tone(55, 1.8, 'sawtooth', 0.05, 2.5, 0, null, 0.8); tone(220, 1.6, 'sine', 0.04, 4, 0.2, null, 0.7); hiss(1.6, 0.18, 800, 2, 4, 0, 'bandpass', null, 0.8); },
+    cstep(n) { const v = n || 1; thump(rand(48, 60), 0.35, 0.3 * v); tone(rand(900, 1200), 0.4, 'sine', 0.025 * v, 0.98, 0.02); },
     pdeath() { tone(140, 0.7, 'sawtooth', 0.3, 0.3); tone(55, 1, 'sine', 0.5, 0.5, 0.1); },
     /* ---- interface ---- */
     beep(n) { tone(520 + (n || 0) * 80, 0.06, 'square', 0.12); },
