@@ -440,7 +440,7 @@ function drawPlayer(p) {
   if (p.mech) { drawWalker(p.mech); return; }
   const w = curWeapon(); bugCheck(); // (keeps the bug sprite cache baking in the background)
   // laser sight from the muzzle to the aim point
-  { const t = aimPoint(700), mx = p.x + Math.cos(p.ang) * 30, my = p.y + Math.sin(p.ang) * 30;
+  { const t = aimPoint(attLaser()), mx = p.x + Math.cos(p.ang) * 30, my = p.y + Math.sin(p.ang) * 30;
     const gr = ctx.createLinearGradient(mx, my, t.x, t.y);
     gr.addColorStop(0, 'rgba(255,60,40,.35)'); gr.addColorStop(0.7, 'rgba(255,60,40,.35)'); gr.addColorStop(1, 'rgba(255,60,40,0)');
     ctx.strokeStyle = gr; ctx.lineWidth = 1 / SCALE * 1.2; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(t.x, t.y); ctx.stroke();

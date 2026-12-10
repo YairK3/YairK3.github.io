@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-10
+- Weapon customisation: fit an optic, muzzle, magazine and underbarrel to your primary on the Loadout tab, with a live stat preview. Each part has a trade-off (a suppressor hides your shots but hits softer, a drum mag holds more but reloads slower, a rail light sees further at night but gets you spotted). Kills with a weapon level it up and unlock more parts.
 - New enemy: the Tithe. War machines hold about a third of missions from mission 3: Bailiff riflemen, Shear blade runners, armoured Assessors with a weak rear core, Levy rocket carriers and Lien drones. Fabricators replace nests (a grenade in a vent or a big blast), and reinforcements arrive by dropship.
 - New support weapons: Charge Cannon (hold to charge, never runs dry, cools after each shot), Gavel Tubes (two one-shot anti-tank tubes; drop the spent one and grab the next from the pod), Autocannon (flak shells, clip-by-clip reloads), Heat Beam (burns hotter the longer it stays on one bug; swap heat sinks when it overheats).
 - Sector war map: a new War tab with a star map of planets and lanes. Pick where to fight, liberate planets to open their neighbours, and defend planets under attack before time runs out.

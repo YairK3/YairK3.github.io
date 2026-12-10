@@ -143,7 +143,7 @@ function envGradeK() { const d = DN; return 1 + 0.3 * d.dark - 0.2 * d.day; } //
 function dnLights(L, E, lg, gg, amb, w, vis) {
   const d = DN, p = G.player, t = G.t;
   if (d.dark > 0.05 && !p.dead && p.dropT <= 0 && !p.mech && !(G.shuttle && G.shuttle.state === 'leave')) { // at night the flashlight throws further
-    lg.save(); lg.translate(p.x, p.y); lg.rotate(p.ang); lg.globalAlpha = 0.6 * d.dark; lg.drawImage(FX.cone, 0, -150, 780, 300); lg.restore();
+    lg.save(); lg.translate(p.x, p.y); lg.rotate(p.ang); lg.globalAlpha = 0.6 * d.dark; lg.drawImage(FX.cone, 0, -150, 780 * attLight(), 300); lg.restore();
   }
   if (d.dark > 0.05) for (const a of G.aliens) { // bug eyes glow in the dark
     if (a.emerge > 0 || a.under || !vis(a.x, a.y, 40) || (a.stalk && !stalkerSeen(a))) continue;

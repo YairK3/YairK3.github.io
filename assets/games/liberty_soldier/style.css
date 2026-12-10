@@ -785,3 +785,32 @@ button[data-tip], .lo-card[data-tip], input[data-tip] { cursor: pointer; }
 #wmtip { position: fixed; z-index: 40; max-width: 280px; padding: 7px 10px; background: #0e1218; border: 1px solid #3a4452; border-left: 3px solid var(--y); color: #dfe4ea; font: 600 13px/1.35 'Barlow Condensed', sans-serif; letter-spacing: .03em; white-space: pre-line; pointer-events: none; box-shadow: 0 8px 24px rgba(0,0,0,.55); }
 #wmtip::first-line { font-size: 15px; color: #fff; }
 @media (prefers-reduced-motion: reduce) { .wm-alert { animation: none; } }
+/* weapon attachments (04g-attachments.js): customise panel on the Loadout tab, glyphs in the weapon panel */
+#attPanel { margin-top: 10px; border-top: 1px solid rgba(255,255,255,.08); padding-top: 8px; }
+.att-h { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.att-h .set-h { margin: 0; }
+.att-h b { color: #14171c; background: #ffd23c; font-size: 12px; padding: 0 6px; letter-spacing: 1px; }
+.att-xp { flex: 1; height: 5px; background: rgba(255,255,255,.08); max-width: 160px; }
+.att-xp u { display: block; height: 100%; background: #ffd23c; }
+.att-h small { color: #8a96a4; font-size: 12px; font-variant-numeric: tabular-nums; }
+.att-body { display: flex; gap: 12px; align-items: flex-start; }
+.att-slots { display: grid; gap: 4px; flex: 1; min-width: 0; }
+.att-row { display: flex; align-items: center; gap: 4px; }
+.att-row > span { width: 74px; flex: none; color: #8a96a4; font-size: 11px; letter-spacing: .5px; text-transform: uppercase; }
+.att-b { display: flex; flex-direction: column; align-items: center; width: 58px; padding: 2px 0 1px; border: 1px solid #3a424e; background: #1d2128; color: #dfe4ea; cursor: pointer; font: 600 10px 'Barlow Condensed', sans-serif; letter-spacing: .5px; }
+.att-b .att-i { width: 22px; height: 18px; fill: currentColor; }
+.att-b small { font-size: 10px; line-height: 11px; white-space: nowrap; }
+.att-b:hover { border-color: #8a96a4; }
+.att-b.on { border-color: #ffd23c; color: #ffd23c; background: rgba(255,210,60,.1); }
+.att-b.locked { opacity: .4; cursor: not-allowed; }
+.att-b.shake { animation: shake .3s; }
+.att-stats { width: 150px; flex: none; display: grid; gap: 2px; background: rgba(0,0,0,.25); padding: 6px 8px; }
+.att-stats div { display: grid; grid-template-columns: 1fr auto 34px; gap: 6px; font-size: 12px; align-items: baseline; }
+.att-stats span { color: #8a96a4; text-transform: uppercase; font-size: 11px; letter-spacing: .5px; }
+.att-stats b { color: #e8ecf1; font-variant-numeric: tabular-nums; text-align: right; }
+.att-stats em { font-style: normal; font-size: 11px; text-align: right; font-variant-numeric: tabular-nums; }
+.att-stats em.up { color: #7dff8a; } .att-stats em.dn { color: #ff7a5a; }
+#wSil { display: flex; align-items: center; gap: 6px; }
+#wSil .att-tag { display: flex; gap: 2px; opacity: .75; }
+#wSil .att-tag svg { width: 14px; height: 14px; fill: #ffd23c; color: #ffd23c; filter: none; }
+@media (max-width: 1100px) { .att-body { flex-direction: column; } .att-stats { width: auto; max-width: 320px; align-self: stretch; } }

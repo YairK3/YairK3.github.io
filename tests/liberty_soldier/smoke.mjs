@@ -66,6 +66,24 @@ try {
     await page.close();
   }
 
+  console.log('Weapon attachments');
+  {
+    const page = await open({ level: 2, best: 2, wins: 1, kills: 0, tutDone: true, wpn: { rifle: { k: 70, a: {} } } });
+    const r = await page.evaluate(() => {
+      setBriefTab('loadout'); const box = document.getElementById('attPanel'), o = {};
+      o.panel = !!box && box.offsetHeight > 0 && box.getBoundingClientRect().right <= innerWidth;
+      box.querySelector('[data-att="quick"]').click(); box.querySelector('[data-att="hush"]').click(); box.querySelector('[data-att="scope"]').click();
+      o.fit = SAVE.wpn.rifle.a.mag === 'quick' && SAVE.wpn.rifle.a.muzzle === 'hush' && !SAVE.wpn.rifle.a.optic; // level 3: the scope (level 4) stays locked
+      o.saved = JSON.parse(localStorage.getItem('hive_drop_v1')).wpn.rifle.a.mag === 'quick';
+      return o;
+    });
+    check(r.panel && r.fit && r.saved, 'the customise panel fits unlocked parts, refuses locked ones and saves');
+    await deploy(page);
+    await page.waitForTimeout(400);
+    check(await page.evaluate(() => G.player.weapons[0].def.mag === 21 && G.player.weapons[0].def.noise === 190 && document.querySelectorAll('#wSil .att-tag svg').length === 2), 'the mission starts with the fitted rifle and the HUD shows its parts');
+    await page.close();
+  }
+
   console.log('Fighting (mission 5, Hard, a bot shoots and throws stratagems for 20 s)');
   {
     const page = await open({ level: 5, best: 5, difficulty: 2, tutDone: true });

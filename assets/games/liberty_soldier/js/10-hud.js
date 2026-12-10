@@ -156,7 +156,7 @@ function updateHUD(dt) {
   const wpn = curWeapon(), d = wpn.def;
   HUD.set('slot', 'text', 'W' + (p.cur + 1));
   HUD.set('wName', 'text', d.name.toUpperCase());
-  HUD.set('wSil', 'html', '<svg viewBox="0 0 64 20">' + WSIL[wpn.id] + '</svg>');
+  HUD.set('wSil', 'html', '<svg viewBox="0 0 64 20">' + WSIL[wpn.id] + '</svg>' + attHudTag());
   if (d.w2) w2Hud(p, wpn, d); else { // charge, heat, tubes or clips (04e-weapons2)
   const reloading = p.reloadT > 0, lowA = wpn.ammo <= d.mag * 0.25;
   HUD.set('roundTxt', 'html', reloading ? '<span class="rl">RELOADING</span>' : '<b class="' + (wpn.ammo === 0 ? 'empty' : lowA ? 'lowa' : '') + '">' + wpn.ammo + '</b><small>/' + d.mag + '</small>');
@@ -806,7 +806,7 @@ function setupLoadoutHtml() {
     '<div class="set-col">' +
     '<div class="set set-prim"><div class="set-h">Primary weapon</div><span class="seg" id="primSeg">' +
     PRIMARIES.map(k => { const c = UNLOCK_COST[k], lk = !isUnlocked(k); return '<button data-prim="' + k + '" data-tip="' + WEAPONS[k].name + ': ' + PRIMARY_DESC[k] + '"' + (lk ? ' class="locked"' : '') + '>' + WEAPONS[k].short + (lk ? ' <small>🔒 ' + c.c + '<i class="smp"></i>' + (c.r ? c.r + '<i class="smp r"></i>' : '') + '</small>' : '') + '</button>'; }).join('') +
-    '</span><small id="primDesc" class="err"></small><div id="primPrev"></div></div>' +
+    '</span><small id="primDesc" class="err"></small><div id="primPrev"></div><div id="attPanel"></div></div>' +
     armourSetHtml() + '</div>' +
     '<div class="set-col">' +
     '<div class="set"><div class="set-h">Melee <kbd>V</kbd></div><span class="seg" id="meleeSeg">' +
@@ -868,7 +868,7 @@ function bindSetup() {
     const pid = primaryId();
     for (const b of $('primSeg').children) b.classList.toggle('on', b.dataset.prim === pid);
     $('primDesc').textContent = '';
-    showPrimaryPreview(pid);
+    showPrimaryPreview(pid); attBind(); // customise panel (04g)
     if (!BOOSTERS[SAVE.booster]) SAVE.booster = 'vitals';
     for (const b of $('boostSeg').children) b.classList.toggle('on', b.dataset.boost === SAVE.booster);
     const sid = sidearmId(), nid = nadeId();

@@ -737,6 +737,60 @@ try {
     check(r.freed, 'liberating every planet frees the sector and starts the next one');
     check(r.quit, 'an abandoned mission never starts a defence event');
   }
+  // ===== Weapon attachments (04g-attachments.js) =====
+  console.log('Weapon attachments');
+  {
+    const r = await page.evaluate(() => {
+      const o = {}, keep = JSON.stringify(SAVE);
+      // save repair and migration
+      const bad = sanitizeSave({ kills: 10, wpn: { rifle: { k: -4, a: { optic: 'scope', muzzle: 7, bogus: 'x' } }, smg: 'x' } });
+      o.repair = bad.wpn.rifle.k === 0 && bad.wpn.rifle.a.optic === 'scope' && !('muzzle' in bad.wpn.rifle.a) && !('bogus' in bad.wpn.rifle.a) && !bad.wpn.smg;
+      o.migrate = sanitizeSave({ kills: 300, primary: 'dmr' }).wpn.dmr.k === 150 && JSON.stringify(sanitizeSave(null).wpn) === '{}' && JSON.stringify(sanitizeSave({ kills: 0 }).wpn) === '{}';
+      o.round = JSON.stringify(sanitizeSave(JSON.parse(JSON.stringify(sanitizeSave({ wpn: { rifle: { k: 99, a: { mag: 'drum' } } } })))).wpn) === '{"rifle":{"k":99,"a":{"mag":"drum"}}}';
+      // levels and unlocks
+      o.levels = [0, 19, 20, 59, 60, 140, 260, 450, 1e6].map(wpnLevelOf).join() === '1,1,2,2,3,4,5,6,6';
+      replaceSave({ wpn: { rifle: { k: 0, a: { optic: 'scope', muzzle: 'brake', mag: 'grip' } } } });
+      o.locked = attEquipped('rifle').join() === 'brake' && attDef('rifle') !== WEAPONS.rifle && attDef('shotgun') === WEAPONS.shotgun && attDef('pistol') === WEAPONS.pistol;
+      o.noSet = !attSet('rifle', 'optic', 'scope') && !attSet('rifle', 'muzzle', 'drum');
+      // numbers: every attachment changes something and keeps its trade-off
+      const R = WEAPONS.rifle, A = id => attApply(R, [id]);
+      o.drum = A('drum').mag === 45 && A('drum').reload > R.reload && A('drum').mags === R.mags - 1;
+      o.quick = A('quick').mag === 21 && A('quick').reload < R.reload;
+      o.hush = A('hush').noise < baseNoise(R) && A('hush').dmg < R.dmg;
+      o.brake = A('brake').recoil < R.recoil && A('brake').noise > baseNoise(R);
+      o.scope = A('scope').spread < R.spread && A('scope').rate > R.rate;
+      o.grip = A('grip').recoil < R.recoil && A('grip').reload > R.reload;
+      o.pure = R.mag === 30 && R.noise === undefined && attApply(R, []) === R;
+      o.all = Object.keys(ATTACH).every(id => ATT_SLOTS.some(s => s[0] === ATTACH[id].slot) && ATT_ICON[id] && ATTACH[id].lvl >= 1 && ATTACH[id].lvl <= ATT_XP.length);
+      // in a mission: fitted weapon, laser/light/sight hooks, kills level the weapon
+      replaceSave({ tutDone: true, primary: 'rifle', wpn: { rifle: { k: 140, a: { optic: 'scope', mag: 'drum', under: 'lantern', muzzle: 'hider' } } } });
+      startMission(2); const p = G.player;
+      o.fitted = p.weapons[0].def.mag === 45 && p.weapons[0].ammo === 45 && p.weapons[0].def.att.length === 3 && attLaser() === 700 * 1.5 && attLight() === 1.45;
+      DN.dark = 1; o.night = Math.abs(attSight() - 1.15) < 1e-9; DN.dark = 0; o.day = attSight() === 1;
+      p.cur = 2; o.side = attLight() === 1 && attLaser() === 700; p.cur = 0;
+      const k0 = SAVE.wpn.rifle.k, a = spawnAlien('skitter', p.x + 300, p.y, false); G.attB = true; damageAlien(a, 1e6, 1, 0, true); G.attB = false;
+      const b = spawnAlien('skitter', p.x + 300, p.y, false); damageAlien(b, 1e6, 1, 0, true);
+      o.kill = SAVE.wpn.rifle.k === k0 + 1;
+      const nb = fireBullet(0, 0, 0, 1, 1, 2, 1); o.poolReset = nb.att === false; nb.on = false;
+      o.hud = /att-tag/.test(attHudTag());
+      // briefing panel
+      G.state = 'menu'; showStart(); setBriefTab('loadout');
+      const box = document.getElementById('attPanel');
+      o.panel = !!box && box.querySelectorAll('.att-b').length === 4 + Object.keys(ATTACH).length && box.querySelectorAll('.att-stats div').length === 6;
+      box.querySelector('[data-att="quick"]').click(); o.click = SAVE.wpn.rifle.a.mag === 'quick';
+      box.querySelector('[data-slot="mag"][data-att="none"]').click(); o.clear = !SAVE.wpn.rifle.a.mag;
+      box.querySelector('[data-att="hider"]').click(); o.lockClick = SAVE.wpn.rifle.a.muzzle === 'hider'; // level 4: hider (lv 5) stays as saved but is not fitted
+      o.lockFit = !attEquipped('rifle').includes('hider');
+      replaceSave(JSON.parse(keep)); startMission(1); G.state = 'menu';
+      return o;
+    });
+    check(r.repair && r.migrate && r.round, 'weapon save data is repaired, old saves seed the primary with half their kills, and it survives a round trip');
+    check(r.levels && r.locked && r.noSet, 'weapon levels follow kills; locked or misplaced attachments are never fitted');
+    check(r.drum && r.quick && r.hush && r.brake && r.scope && r.grip && r.pure && r.all, 'every attachment changes the numbers with a trade-off and the base weapon is untouched');
+    check(r.fitted && r.night && r.day && r.side, 'a mission fits the attachments: magazine, laser, flashlight and night sight (primary only)');
+    check(r.kill && r.poolReset && r.hud, 'only primary bullet kills level the weapon; pooled bullets reset the flag; the HUD shows the glyphs');
+    check(r.panel && r.click && r.clear && r.lockClick && r.lockFit, 'the customise panel lists every slot and stat and fits, clears and refuses attachments');
+  }
 } catch (e) {
   failures.push('crashed: ' + (e && e.message || e));
   console.log('  FAIL crashed: ' + (e && e.stack || e));
