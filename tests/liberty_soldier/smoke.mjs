@@ -61,6 +61,17 @@ try {
     });
     check(r.cards === 6 && r.on, 'the Loadout tab shows six armour sets with the Oath Line picked');
     check(r.bought && r.poor, 'clicking a locked set buys and wears it; one you cannot afford stays locked');
+    const d = await page.evaluate(() => {
+      const o = { samples: document.querySelectorAll('#screen .lo-samples').length, hzChip: !!document.querySelector('.br-chips .chip.hz'), moWhy: !!document.querySelector('.mo-why') };
+      o.settings = !!document.querySelector('.br-tab[data-tab="settings"] #tutChk') && !!document.querySelector('.br-tab[data-tab="settings"] #restartBtn') && !document.querySelector('.br-tab[data-tab="mission"] #tutChk, .br-tab[data-tab="mission"] #restartBtn');
+      setBriefTab('loadout'); const t = document.getElementById('loTray').getBoundingClientRect(), f = document.querySelector('.brief-foot').getBoundingClientRect();
+      o.tray = t.height > 0 && t.top >= 0 && t.bottom <= f.top + 1 && document.querySelectorAll('#loTray .lo-slot').length === MAX_LOADOUT;
+      const n = SAVE.loadout.length; document.querySelector('#loTray .lo-slot[data-id]').click(); o.remove = SAVE.loadout.length === n - 1;
+      return o;
+    });
+    check(d.samples === 1 && !d.hzChip && !d.moWhy, 'the briefing shows the sample bank once, no hazard pill and no Major Order boilerplate');
+    check(d.settings, 'the tutorial toggle and Restart campaign live on the Settings tab');
+    check(d.tray && d.remove, 'the stratagem tray sits fully above the deploy bar and clicking a slot removes it');
     await deploy(page);
     check(await page.evaluate(() => armourId() === 'bulwark' && G.player.nades === maxNades() - 1 && maxNades() >= 6), 'the mission starts in the bought armour with its extra grenades');
     await page.close();

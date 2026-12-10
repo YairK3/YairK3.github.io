@@ -364,12 +364,18 @@ function isUnlocked(id) {
   if (!SAVE.unlocked) SAVE.unlocked = START_UNLOCKED.concat((SAVE.loadout || []).filter(x => !START_UNLOCKED.includes(x))); // old saves keep what they had equipped
   return SAVE.unlocked.includes(id) || !UNLOCK_COST[id];
 }
+/* the 5-slot tray docks at the bottom of the Loadout tab (sticky), so it is always on screen above the deploy bar */
+function loadoutTrayHtml() {
+  const sel = SAVE.loadout;
+  let h = '<div class="lo-head"><h3>Choose your stratagems</h3><span class="lo-count' + (sel.length === MAX_LOADOUT ? ' full' : '') + '">' + sel.length + '/' + MAX_LOADOUT + '</span></div>';
+  h += '<div class="lo-slots">';
+  for (let i = 0; i < MAX_LOADOUT; i++) { const c = CALLIN_BY_ID[sel[i]]; h += c ? '<button class="lo-slot" data-id="' + c.id + '" title="Remove ' + c.name + '">' + iconBox(c.icon, c.cat) + '<span>' + c.name + '</span></button>' : '<div class="lo-slot empty"><span>Empty</span></div>'; }
+  h += '</div>';
+  return h;
+}
 function loadoutHtml() {
   const sel = SAVE.loadout;
-  let h = '<div class="lo-head"><h3>Choose your stratagems</h3><span class="lo-samples"><i class="smp"></i>' + SAVE.samples.c + ' <i class="smp r"></i>' + SAVE.samples.r + '</span><span class="lo-count' + (sel.length === MAX_LOADOUT ? ' full' : '') + '">' + sel.length + '/' + MAX_LOADOUT + '</span></div>';
-  h += '<div class="lo-slots">';
-  for (let i = 0; i < MAX_LOADOUT; i++) { const c = CALLIN_BY_ID[sel[i]]; h += c ? '<button class="lo-slot" data-id="' + c.id + '" title="Remove">' + iconBox(c.icon, c.cat) + '</button>' : '<div class="lo-slot empty"></div>'; }
-  h += '</div>';
+  let h = '';
   for (const cat of Object.keys(CAT_NAME)) {
     h += '<div class="lo-cat">' + CAT_NAME[cat] + '</div><div class="lo-grid">';
     for (const c of CALLINS) {
@@ -388,11 +394,10 @@ function briefCdMul() { return DIFFS[clamp(SAVE.difficulty | 0, 0, DIFFS.length 
 function bindLoadout() {
   const box = $('loadout');
   box.innerHTML = loadoutHtml();
+  const tray = $('loTray'); if (tray) tray.innerHTML = loadoutTrayHtml();
   $('playBtn').disabled = SAVE.loadout.length === 0;
-  { const ss = document.querySelector('#ship .lo-samples'); if (ss) ss.innerHTML = '<i class="smp"></i>' + SAVE.samples.c + ' <i class="smp r"></i>' + SAVE.samples.r; } // keep the ship panel's sample count in step
-  { const bs = $('bfSlots'), bm = $('bfSamples'); // the sticky deploy bar mirrors your picks and samples
+  { const bs = $('bfSlots'); // the deploy bar mirrors your picks; the sample count lives only in the header
     if (bs) bs.innerHTML = SAVE.loadout.map(id => { const c = CALLIN_BY_ID[id]; return c ? iconBox(c.icon, c.cat) : ''; }).join('') || '<small>No stratagems picked</small>';
-    if (bm) bm.innerHTML = '<i class="smp"></i>' + SAVE.samples.c + ' <i class="smp r"></i>' + SAVE.samples.r;
     const bk = $('bankSamples'); if (bk) bk.innerHTML = '<i class="smp"></i>' + SAVE.samples.c + ' <i class="smp r"></i>' + SAVE.samples.r;
     const lc = $('loCount'); if (lc) { lc.textContent = SAVE.loadout.length + '/' + MAX_LOADOUT; lc.className = SAVE.loadout.length === MAX_LOADOUT ? 'full' : ''; } }
   box.onmouseover = e => { // tooltip: name, code, what it does, cooldown
@@ -419,10 +424,11 @@ function bindLoadout() {
     }
     if (i >= 0) sel.splice(i, 1);
     else if (sel.length < MAX_LOADOUT) sel.push(id);
-    else { box.querySelector('.lo-count').classList.remove('shake'); void box.offsetWidth; box.querySelector('.lo-count').classList.add('shake'); AU.init(); AU.play('err'); return; }
+    else { const lc = document.querySelector('#loTray .lo-count'); if (lc) { lc.classList.remove('shake'); void lc.offsetWidth; lc.classList.add('shake'); } AU.init(); AU.play('err'); return; }
     AU.init(); AU.play('beep', sel.length);
     saveGame(); buildActive(); bindLoadout();
   };
+  if (tray) tray.onclick = box.onclick; // clicking a tray slot removes that stratagem
 }
 function controlsHtml() { // grouped key cards: Move, Fight, Stratagems & more
   const k = (...keys) => keys.map(x => '<kbd>' + x + '</kbd>').join('');
@@ -485,9 +491,9 @@ function showStart() {
     '</div>' +
     '<div class="war">' +
       '<div class="war-l">' +
-        '<canvas id="planet" width="240" height="240"></canvas>' +
+        '<canvas id="planet" width="240" height="300"></canvas>' +
         '<div class="pl-name">' + w.name.toUpperCase() + '</div>' +
-        '<div class="pl-biome">' + w.pal.name + (w.hazard ? ' · <b style="color:' + HAZARDS[w.hazard].col + '">⚠ ' + HAZARDS[w.hazard].name + '</b>' : '') + envTag(w) + '</div>' +
+        '<div class="pl-biome">' + w.pal.name + (w.hazard ? ' · <b style="color:' + HAZARDS[w.hazard].col + '" data-tip="' + HAZARDS[w.hazard].desc + '">⚠ ' + HAZARDS[w.hazard].name + '</b>' : '') + envTag(w) + '</div>' +
         '<div class="msel-row"><button class="msel" id="mPrev" title="Previous mission"' + (!G.daily && SAVE.level > 1 ? '' : ' disabled') + '>◀</button><span>' + (G.daily ? 'DAILY OP' : 'MISSION ' + SAVE.level) + '</span>' +
           '<button class="msel" id="mNext" title="Next mission"' + (!G.daily && SAVE.level < SAVE.best ? '' : ' disabled') + '>▶</button></div>' +
         dailyHtml() + (med ? '<div><span class="mmed ' + med + '" title="Best medal on this mission">' + med.toUpperCase() + ' MEDAL</span></div>' : '') +
@@ -505,20 +511,19 @@ function showStart() {
             objRow('y', 'extract', 'Extract', 'Call the Heron at the pad and hold for 60 s.') +
           '</div>' +
           '<div class="br-chips"><span class="chip" data-tip="The Super Destroyer leaves orbit after ' + (MISSION_LIMIT / 60) + ' minutes. After that: no stratagems, and dying ends the mission.">⏱ ' + (MISSION_LIMIT / 60) + ' MIN</span>' +
-            (w.hazard ? '<span class="chip hz" style="--hz:' + HAZARDS[w.hazard].col + '" data-tip="' + HAZARDS[w.hazard].desc + '">⚠ ' + HAZARDS[w.hazard].name.toUpperCase() + '</span>' : '') + enemyChip(w) + envChips(w) + '</div>' +
+            enemyChip(w) + envChips(w) + '</div>' +
           setupMissionHtml() +
           (rookie ? '' : '<div class="intel"><b>' + chapter().sub.toUpperCase() + ' · ' + chapter().title.toUpperCase() + '</b><span>' + (w.faction === MACH_ID ? titheIntel(SAVE.level) : w.faction === CODA_ID ? codaIntel(SAVE.level) : storyIntel()) + '</span></div>') +
           (rookie ? '' : orderHtml()) +
-          (rookie ? '' : '<button class="restart" id="restartBtn">Restart campaign</button>') +
         '</section>' +
         '<section class="br-tab" data-tab="war">' + (typeof warTabHtml === 'function' ? warTabHtml() : '') + '</section>' +
-        '<section class="br-tab" data-tab="loadout">' + setupLoadoutHtml() + '<div id="loadout"></div></section>' +
+        '<section class="br-tab" data-tab="loadout">' + setupLoadoutHtml() + '<div id="loTray" class="lo-tray"></div><div id="loadout"></div></section>' +
         '<section class="br-tab" data-tab="ship">' + (rookie ? '<h3 class="br-h">Super Destroyer modules</h3><p class="br-time">🔒 Extract with samples to unlock.</p>' : '<div id="ship"></div>') + '</section>' +
         '<section class="br-tab" data-tab="controls">' + controlsHtml() + '</section>' +
-        '<section class="br-tab" data-tab="settings">' + settingsHtml() + '</section>' +
+        '<section class="br-tab" data-tab="settings">' + settingsHtml(rookie) + '</section>' +
       '</div>' +
     '</div>' +
-    '<div class="brief-foot"><div class="bf-slots" id="bfSlots"></div><span class="bf-kit" id="bfKit"></span><span class="bf-arm" id="bfArm"></span><span class="bf-diff" id="bfDiff"></span><span class="lo-samples" id="bfSamples"></span><button class="deploy" id="playBtn"><span class="fill"></span><b>HOLD TO DEPLOY</b></button></div>'
+    '<div class="brief-foot"><div class="bf-slots" id="bfSlots"></div><span class="bf-kit" id="bfKit"></span><span class="bf-arm" id="bfArm"></span><span class="bf-diff" id="bfDiff"></span><button class="deploy" id="playBtn"><span class="fill"></span><b>HOLD TO DEPLOY</b></button></div>'
   , 'wide brief', 'war-bg');
   document.querySelector('.br-tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; AU.init(); AU.play('beep', 1); setBriefTab(b.dataset.tab); };
   bindLoadout();
@@ -538,7 +543,7 @@ function showStart() {
     if (!armed) { armed = setTimeout(() => { armed = 0; b.textContent = 'Restart campaign'; b.classList.remove('armed'); }, 4000); b.textContent = 'Click again: wipes missions, samples and unlocks'; b.classList.add('armed'); AU.init(); AU.play('err'); return; }
     clearTimeout(armed);
     Object.assign(SAVE, { level: 1, best: 1, wins: 0, kills: 0, deaths: 0, samples: { c: 0, r: 0 }, unlocked: null, loadout: DEFAULT_LOADOUT.slice(), primary: 'rifle', lib: 0, sector: 1, ship: {}, order: null, medals: {}, war: null });
-    saveGame(); startMission(1); showStart();
+    saveGame(); G.briefTab = 'mission'; startMission(1); showStart();
   };
 }
 /* number keys 1-4 switch briefing tabs */
@@ -548,7 +553,7 @@ addEventListener('keydown', e => {
 });
 function orderHtml() {
   ensureOrder(); const o = SAVE.order;
-  return '<div class="mo-card"' + (ORDER_FLAVOR[o.k] ? ' data-tip="' + ORDER_FLAVOR[o.k].replace(/"/g, '&quot;') + '"' : '') + '><div class="mo-h">' + objIcon('order') + 'MAJOR ORDER #' + o.n + '</div><div class="mo-t">' + orderText(o) + '</div><p class="mo-why">A campaign goal from Liberty Command. Progress carries over between missions.</p><div class="lib-bar"><i style="width:' + Math.round(o.prog / o.goal * 100) + '%"></i></div><small>' + o.prog + '/' + o.goal + ' · Reward ' + o.reward.c + '<i class="smp"></i>' + o.reward.r + '<i class="smp r"></i></small></div>';
+  return '<div class="mo-card"' + (ORDER_FLAVOR[o.k] ? ' data-tip="' + ORDER_FLAVOR[o.k].replace(/"/g, '&quot;') + '"' : '') + '><div class="mo-h">' + objIcon('order') + 'MAJOR ORDER #' + o.n + '</div><div class="mo-t">' + orderText(o) + '</div><div class="lib-bar"><i style="width:' + Math.round(o.prog / o.goal * 100) + '%"></i></div><small>' + o.prog + '/' + o.goal + ' · Reward ' + o.reward.c + '<i class="smp"></i>' + o.reward.r + '<i class="smp r"></i></small></div>';
 }
 /* Super Destroyer modules: permanent upgrades bought with samples */
 function bindShip() {
@@ -556,13 +561,14 @@ function bindShip() {
   const tiers = SHIP_MODULES.reduce((n, m) => n + moduleLvl(m.id), 0), all = SHIP_MODULES.length * 3;
   { const sc = $('shipCount'), up = SHIP_MODULES.some(m => moduleLvl(m.id) < 3 && SAVE.samples.c >= SHIP_TIER_COST[moduleLvl(m.id)].c && SAVE.samples.r >= SHIP_TIER_COST[moduleLvl(m.id)].r);
     if (sc) { sc.textContent = tiers + '/' + all; sc.className = up ? 'up' : ''; sc.title = up ? 'Upgrade available' : ''; } }
-  box.innerHTML = '<div class="lo-head"><h3>Super Destroyer modules <small>' + tiers + '/' + all + '</small></h3><span class="lo-samples"><i class="smp"></i>' + SAVE.samples.c + ' <i class="smp r"></i>' + SAVE.samples.r + '</span></div><div class="ship-grid">' +
+  box.innerHTML = '<div class="lo-head"><h3>Super Destroyer modules <small>' + tiers + '/' + all + '</small></h3></div><div class="ship-grid">' +
     SHIP_MODULES.map(m => {
       const L = moduleLvl(m.id), max = L >= 3, cost = SHIP_TIER_COST[L], afford = !max && SAVE.samples.c >= cost.c && SAVE.samples.r >= cost.r;
       const tip = m.tiers.map((d, i) => (i < L ? '✔ ' : '') + ['I', 'II', 'III'][i] + ' · ' + d).join('&#10;');
-      return '<button class="ship-card' + (max ? ' own' : '') + (afford ? ' can' : '') + '" data-mod="' + m.id + '" data-tip="' + tip + '"><b>' + m.name + '<span class="tp">' + [0, 1, 2].map(i => '<i' + (i < L ? ' class="on"' : '') + '></i>').join('') + '</span></b>' +
+      return '<button class="ship-card' + (max ? ' own' : '') + (afford ? ' can' : '') + '" data-mod="' + m.id + '" data-tip="' + tip + '">' + shipBpHtml(m.id) + '<b>' + m.name + '</b>' +
         '<small class="' + (max ? 'got' : 'next') + '">' + m.tiers[max ? 2 : L] + '</small>' +
-        '<em>' + (max ? 'MAXED' : (L ? 'UPGRADE ' : 'INSTALL ') + cost.c + '<i class="smp"></i>' + (cost.r ? cost.r + '<i class="smp r"></i>' : '')) + '</em></button>';
+        '<span class="sc-foot"><span class="sc-tier"><span class="tp">' + [0, 1, 2].map(i => '<i' + (i < L ? ' class="on"' : '') + '></i>').join('') + '</span>' + (max ? 'MAXED' : 'TIER ' + L + '/3') + '</span>' +
+        (max ? '' : '<em class="sc-cost">' + (L ? 'UPGRADE ' : 'INSTALL ') + cost.c + '<i class="smp"></i>' + (cost.r ? cost.r + '<i class="smp r"></i>' : '') + '</em>') + '</span></button>';
     }).join('') + '</div>';
   box.onclick = e => {
     const b = e.target.closest('[data-mod]'); if (!b) return; const m = SHIP_MODULES.find(x => x.id === b.dataset.mod); AU.init();
@@ -600,20 +606,57 @@ function startPlanet() {
   for (let i = 0; i < 12; i++) { let x = r() * 512, y = r() * 240; tg.beginPath(); tg.moveTo(x, y); for (let k = 0; k < 5; k++) { x += (r() - 0.5) * 40; y += (r() - 0.5) * 20; tg.lineTo(x, y); } tg.stroke(); }
   tg.globalAlpha = 1;
   const tex2 = makeCanvas(1024, 240), t2 = tex2.getContext('2d'); t2.drawImage(tex, 0, 0); t2.drawImage(tex, 512, 0); // two copies so a strip never wraps
-  const dpr = Math.min(2, window.devicePixelRatio || 1); cv2.width = cv2.height = Math.round(240 * dpr);
-  const stars = []; for (let i = 0; i < 70; i++) stars.push([r() * 240, r() * 240, 0.4 + r() * 1.1, r() * TAU]);
+  const H = 300, dpr = Math.min(2, window.devicePixelRatio || 1); cv2.width = Math.round(240 * dpr); cv2.height = Math.round(H * dpr);
+  const stars = []; for (let i = 0; i < 70; i++) stars.push([r() * 240, r() * 200, 0.4 + r() * 1.1, r() * TAU]);
+  const rays = []; for (let i = 0; i < 9; i++) rays.push([r() * 2 - 1, r() * TAU, 0.6 + r() * 0.8]);
+  const HOLO = '255,196,90';
+  /* the emitter pedestal: stacked gunmetal rings, a glowing lens and running lights (drawn every frame for the lights) */
+  const pedestal = t => {
+    const px = 120, py = 252;
+    const ring = (y, rx, ry, top, bot, edge) => { const gr = g.createLinearGradient(0, y - ry, 0, y + ry); gr.addColorStop(0, top); gr.addColorStop(1, bot); g.fillStyle = gr; g.beginPath(); g.ellipse(px, y, rx, ry, 0, 0, TAU); g.fill(); if (edge) { g.strokeStyle = edge; g.lineWidth = 1; g.beginPath(); g.ellipse(px, y, rx, ry, 0, Math.PI * 1.02, Math.PI * 1.98); g.stroke(); } };
+    // base plate and its side wall
+    g.fillStyle = '#0b0d10'; g.beginPath(); g.ellipse(px, py + 26, 92, 15, 0, 0, TAU); g.fill();
+    const wall = g.createLinearGradient(px - 88, 0, px + 88, 0); wall.addColorStop(0, '#15191e'); wall.addColorStop(0.35, '#4a535e'); wall.addColorStop(0.55, '#2b323b'); wall.addColorStop(1, '#101317');
+    g.fillStyle = wall; g.fillRect(px - 88, py + 12, 176, 12); g.beginPath(); g.ellipse(px, py + 24, 88, 13, 0, 0, Math.PI); g.fill();
+    ring(py + 12, 88, 13, '#59636f', '#262c34', 'rgba(255,255,255,.25)');
+    // running lights round the base rim
+    for (let i = 0; i < 16; i++) { const a = i / 16 * TAU + t * 0.6, sx = Math.cos(a), sy = Math.sin(a); if (sy < -0.15) continue; const on = (i + Math.floor(t * 4)) % 4 === 0; g.fillStyle = on ? 'rgba(' + HOLO + ',1)' : 'rgba(' + HOLO + ',.35)'; g.fillRect(px + sx * 80 - 2, py + 14 + sy * 9, 4, 2); }
+    // mid collar
+    const wall2 = g.createLinearGradient(px - 64, 0, px + 64, 0); wall2.addColorStop(0, '#1a1e24'); wall2.addColorStop(0.4, '#5d6772'); wall2.addColorStop(1, '#14181d');
+    g.fillStyle = wall2; g.fillRect(px - 64, py, 128, 10); g.beginPath(); g.ellipse(px, py + 10, 64, 10, 0, 0, Math.PI); g.fill();
+    ring(py, 64, 10, '#6a7480', '#2b323b', 'rgba(255,255,255,.3)');
+    for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; if (Math.sin(a) < 0) continue; g.strokeStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.moveTo(px + Math.cos(a) * 64, py + Math.sin(a) * 10); g.lineTo(px + Math.cos(a) * 64, py + Math.sin(a) * 10 + 9); g.stroke(); }
+    // emitter well and lens
+    ring(py - 2, 40, 6.5, '#0d1014', '#262c34');
+    const lens = g.createRadialGradient(px, py - 2, 1, px, py - 2, 30); lens.addColorStop(0, 'rgba(255,250,230,1)'); lens.addColorStop(0.3, 'rgba(' + HOLO + ',.95)'); lens.addColorStop(1, 'rgba(' + HOLO + ',0)');
+    g.fillStyle = lens; g.beginPath(); g.ellipse(px, py - 2, 30, 5, 0, 0, TAU); g.fill();
+  };
+  /* volumetric projection: a soft cone from the lens to the globe plus a few drifting rays */
+  const beam = (t, cx, cy, R) => {
+    const top = cy + R * 0.35, bot = 250;
+    g.save(); g.globalCompositeOperation = 'lighter';
+    const cone = g.createLinearGradient(0, bot, 0, top - 30); cone.addColorStop(0, 'rgba(' + HOLO + ',.42)'); cone.addColorStop(0.6, 'rgba(' + HOLO + ',.12)'); cone.addColorStop(1, 'rgba(' + HOLO + ',0)');
+    g.fillStyle = cone; g.beginPath(); g.moveTo(120 - 26, bot); g.lineTo(120 - R * 0.95, top - 30); g.lineTo(120 + R * 0.95, top - 30); g.lineTo(120 + 26, bot); g.closePath(); g.fill();
+    for (const [o, ph, w] of rays) { const a = 0.08 + 0.1 * (0.5 + 0.5 * Math.sin(t * w * 2 + ph)), x0 = 120 + o * 20, x1 = 120 + o * R * 0.9; const rg = g.createLinearGradient(0, bot, 0, top - 20); rg.addColorStop(0, 'rgba(' + HOLO + ',' + a * 2 + ')'); rg.addColorStop(1, 'rgba(' + HOLO + ',0)'); g.strokeStyle = rg; g.lineWidth = w * 1.4; g.beginPath(); g.moveTo(x0, bot); g.lineTo(x1, top - 20); g.stroke(); }
+    g.restore();
+  };
   const N = 72;
   const loop = now => {
     if (!cv2.isConnected) return;
     const R = 92, cx = 120, cy = 116, t = now / 1000;
-    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, 240, 240);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, 240, H);
     for (const s of stars) { g.globalAlpha = 0.35 + 0.35 * Math.sin(t * 1.5 + s[3]); g.fillStyle = '#dfe8ff'; g.fillRect(s[0], s[1], s[2], s[2]); }
     g.globalAlpha = 1;
     const glow = g.createRadialGradient(cx, cy, R * 0.9, cx, cy, R * 1.22); glow.addColorStop(0, 'rgba(' + pal.haze + ',.32)'); glow.addColorStop(1, 'rgba(' + pal.haze + ',0)');
     g.fillStyle = glow; g.fillRect(0, 0, 240, 240);
     const orbit = (front) => { g.save(); g.translate(cx, cy); g.rotate(-0.28); g.setLineDash([3, 5]); g.strokeStyle = 'rgba(200,220,255,' + (front ? 0.45 : 0.18) + ')'; g.lineWidth = 1; g.beginPath(); g.ellipse(0, 0, R * 1.24, R * 0.3, 0, front ? 0 : Math.PI, front ? Math.PI : TAU); g.stroke(); g.setLineDash([]); g.restore(); };
     const sa = t * 0.35, shipFront = Math.sin(sa) > 0, ship = () => { const ex = Math.cos(sa) * R * 1.24, ey = Math.sin(sa) * R * 0.3, c = Math.cos(-0.28), s = Math.sin(-0.28); g.fillStyle = '#ffd23c'; g.beginPath(); g.arc(cx + ex * c - ey * s, cy + ex * s + ey * c, 2.2, 0, TAU); g.fill(); };
-    orbit(false); if (!shipFront) ship();
+    beam(t, cx, cy, R);
+    const tilt = 0.42, oring = (front) => { // the angled orbital ring: a solid band with tick marks
+      g.save(); g.translate(cx, cy); g.rotate(tilt); g.strokeStyle = 'rgba(' + HOLO + ',' + (front ? 0.55 : 0.2) + ')'; g.lineWidth = 1.6; g.beginPath(); g.ellipse(0, 0, R * 1.16, R * 0.22, 0, front ? 0 : Math.PI, front ? Math.PI : TAU); g.stroke();
+      g.lineWidth = 1; for (let i = 0; i < 36; i++) { const a = i / 36 * TAU + t * 0.25; if ((Math.sin(a) > 0) !== front) continue; const x = Math.cos(a) * R * 1.16, y = Math.sin(a) * R * 0.22; g.beginPath(); g.moveTo(x, y); g.lineTo(x * 1.04, y * 1.04 + (i % 3 ? 0 : 2)); g.stroke(); }
+      g.restore(); };
+    orbit(false); oring(false); if (!shipFront) ship();
     g.save(); g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.clip();
     const off = (now * 0.012) % 512, sw = (2 * R) / N;
     for (let k = 0; k < N; k++) { // each vertical strip samples the texture at its longitude: the surface bends round the sphere
@@ -626,10 +669,19 @@ function startPlanet() {
     const dz = 0.5 + 0.5 * Math.sin(t * 5); // drop zone
     g.strokeStyle = 'rgba(255,210,60,' + (0.5 + 0.5 * dz) + ')'; g.lineWidth = 1.5; const zx = cx - 22, zy = cy - 14;
     g.beginPath(); g.arc(zx, zy, 6 + dz * 2, 0, TAU); g.stroke(); g.beginPath(); g.moveTo(zx - 12, zy); g.lineTo(zx - 5, zy); g.moveTo(zx + 5, zy); g.lineTo(zx + 12, zy); g.moveTo(zx, zy - 12); g.lineTo(zx, zy - 5); g.moveTo(zx, zy + 5); g.lineTo(zx, zy + 12); g.stroke();
+    // holographic graticule: latitude rings, meridians that turn with the globe, a scan band sweeping down
+    g.strokeStyle = 'rgba(' + HOLO + ',.16)'; g.lineWidth = 0.8;
+    for (let k = -2; k <= 2; k++) { const la = k * 0.5, y = cy + Math.sin(la) * R, w = Math.cos(la) * R; g.beginPath(); g.ellipse(cx, y, w, w * 0.08, 0, 0, TAU); g.stroke(); }
+    const rot = (now * 0.012) % 512 / 256 * Math.PI;
+    for (let k = 0; k < 6; k++) { const lo = rot + k * Math.PI / 6, w = Math.abs(Math.sin(lo)) * R; g.beginPath(); g.ellipse(cx, cy, w, R, 0, Math.cos(lo) > 0 ? -Math.PI / 2 : Math.PI / 2, Math.cos(lo) > 0 ? Math.PI / 2 : Math.PI * 1.5); g.stroke(); }
+    const sy = cy - R + ((t * 40) % (R * 2.6)); const sb = g.createLinearGradient(0, sy - 14, 0, sy + 2); sb.addColorStop(0, 'rgba(' + HOLO + ',0)'); sb.addColorStop(1, 'rgba(' + HOLO + ',.28)');
+    g.fillStyle = sb; g.fillRect(cx - R, sy - 14, R * 2, 16);
+    g.globalAlpha = 0.07; g.fillStyle = '#000'; for (let y = cy - R; y < cy + R; y += 3) g.fillRect(cx - R, y, R * 2, 1); g.globalAlpha = 1; // fine scanlines
     g.restore();
     g.save(); g.shadowColor = 'rgba(' + pal.haze + ',.9)'; g.shadowBlur = 12; g.strokeStyle = 'rgba(' + pal.haze + ',.55)'; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, R, Math.PI * 0.55, Math.PI * 1.6); g.stroke(); g.restore(); // lit atmosphere rim
     g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = 1; g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.stroke();
-    orbit(true); if (shipFront) ship();
+    orbit(true); oring(true); if (shipFront) ship();
+    pedestal(t);
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
@@ -649,7 +701,7 @@ function weaponStats(d) {
 }
 function weaponPreviewHtml(id, demo) {
   const d = WEAPONS[id];
-  return '<div class="wp">' + (demo ? '<div class="wp-top"><svg class="wp-sil" viewBox="0 0 64 20">' + WSIL[id] + '</svg><canvas class="wp-cv" width="440" height="80"></canvas></div>' : '<svg class="wp-sil sm" viewBox="0 0 64 20">' + WSIL[id] + '</svg>') +
+  return '<div class="wp">' + (demo ? '<div class="wp-top">' + (weaponArtHtml(id) || '<svg class="wp-sil" viewBox="0 0 64 20">' + WSIL[id] + '</svg>') + '<canvas class="wp-cv" width="440" height="80"></canvas></div>' : '<svg class="wp-sil sm" viewBox="0 0 64 20">' + WSIL[id] + '</svg>') +
     '<div class="wp-stats">' + weaponStats(d).map(s => '<div><span>' + s[0] + '</span><i><u style="width:' + Math.round(s[2] * 100) + '%"></u></i><em>' + s[1] + '</em></div>').join('') + '</div>' +
     (d.flags ? '<small class="wp-tag">' + d.flags + '</small>' : '') + '</div>';
 }
@@ -714,12 +766,11 @@ function showPrimaryPreview(id) {
 }
 /* briefing: difficulty slider, melee choice, tutorial toggle */
 function setupMissionHtml() {
-  if (G.wantTut == null) G.wantTut = !SAVE.tutDone;
   return '<div class="setup">' +
     '<div class="set"><div class="set-h">Difficulty <b id="diffName"></b></div>' +
     '<input type="range" id="diff" min="0" max="' + (DIFFS.length - 1) + '" step="1" value="' + clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1) + '">' +
     '<div class="ticks">' + DIFFS.map(d => '<span>' + d.name + '</span>').join('') + '</div></div>' +
-    '<div class="set-col">' + modsHtml() + '<label class="chk"><input type="checkbox" id="tutChk"' + (G.wantTut ? ' checked' : '') + '> Play the tutorial</label></div>' +
+    '<div class="set-col">' + modsHtml() + '</div>' +
     '</div>';
 }
 /* Daily Op and mission modifiers (Mission tab) */
@@ -757,12 +808,14 @@ function bindAccess() {
   };
 }
 /* Settings tab: accessibility, volume, save tools (export, import, reset) */
-function settingsHtml() {
-  return '<div class="setcols"><div><h3 class="br-h">Accessibility</h3>' + accessHtml() + '<p class="note">Players whose system asks for reduced motion start with half shake and flashes and no hitstop.</p>' +
+function settingsHtml(rookie) {
+  if (G.wantTut == null) G.wantTut = !SAVE.tutDone;
+  return '<div class="setcols"><div><h3 class="br-h">Training</h3><label class="chk set-tut"><input type="checkbox" id="tutChk"' + (G.wantTut ? ' checked' : '') + '> Play the tutorial on the next drop</label>' +
+    '<h3 class="br-h">Accessibility</h3>' + accessHtml() + '<p class="note">Players whose system asks for reduced motion start with half shake and flashes and no hitstop.</p>' +
     '<h3 class="br-h">Sound</h3>' + volHtml() + '</div>' +
     '<div>' + vetHtml() + '<h3 class="br-h">Save data</h3><p class="note">Your progress lives in this browser. Export it to keep a copy or move it to another computer.</p>' +
     '<div class="savebtns"><button class="big alt" id="svExport">Export save</button><button class="big alt" id="svImport">Import save</button><input type="file" id="svFile" accept=".json,application/json" hidden></div>' +
-    '<button class="restart" id="svReset">Reset all progress</button><p class="note" id="svMsg"></p></div></div>';
+    '<div class="savebtns danger">' + (rookie ? '' : '<button class="restart" id="restartBtn">Restart campaign</button>') + '<button class="restart" id="svReset">Reset all progress</button></div><p class="note" id="svMsg"></p></div></div>';
 }
 /* veteran rank panel (Settings tab) */
 function vetHtml() {
@@ -826,7 +879,7 @@ function armourCardHtml(a) {
   const w = ARMOUR_WT[a.wt], lk = !isUnlocked(a.id), c = UNLOCK_COST[a.id];
   let pips = ''; for (let i = 0; i < 3; i++) pips += '<i' + (i < w.pips ? ' class="on"' : '') + '></i>';
   return '<button class="arm' + (lk ? ' locked' : '') + '" data-arm="' + a.id + '" style="--ac:' + a.col + '" data-tip="' + armourTip(a) + (lk ? '&#10;Locked: click to unlock for ' + c.c + ' samples' + (c.r ? ' + ' + c.r + ' rare' : '') : '') + '">' +
-    '<b>' + a.name.replace(/^\S+ /, '') + '</b><span class="arm-w"><span class="pips">' + pips + '</span></span>' +
+    armourArtHtml(a) + '<b>' + a.name.replace(/^\S+ /, '') + '</b><span class="arm-w"><span class="pips">' + pips + '</span></span>' +
     '<em>' + (lk ? '🔒 ' + c.c + '<i class="smp"></i>' + (c.r ? c.r + '<i class="smp r"></i>' : '') : ARMOUR_PAS[a.pas].name) + '</em></button>';
 }
 function armourSetHtml() { return '<div class="set set-arm"><div class="set-h">Armour</div><div class="arm-grid" id="armGrid">' + ARMOURS.map(armourCardHtml).join('') + '</div></div>'; }
@@ -1026,3 +1079,66 @@ function showResult(win) {
   setTimeout(() => { if (!gone) addEventListener('keydown', onKey); }, 600); // a held key from the fight doesn't skip the screen
   $('againBtn').onclick = go;
 }
+/* ---------- war-table artwork (Dec 2026): metallic primary renders, armour plates, ship blueprints ---------- */
+/* shared gradients for the weapon renders; ids are prefixed wa- and identical in every copy */
+const WART_DEFS = '<defs><linearGradient id="wa-s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9c3cd"/><stop offset=".42" stop-color="#5d6772"/><stop offset="1" stop-color="#1f252c"/></linearGradient>' +
+  '<linearGradient id="wa-d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a525c"/><stop offset=".5" stop-color="#262b32"/><stop offset="1" stop-color="#121519"/></linearGradient>' +
+  '<linearGradient id="wa-b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6edf4"/><stop offset=".5" stop-color="#7d8894"/><stop offset="1" stop-color="#3a424b"/></linearGradient>' +
+  '<linearGradient id="wa-y" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe680"/><stop offset="1" stop-color="#c99212"/></linearGradient></defs>';
+const WART_VENTS = (x, y, n, gap) => { let s = ''; for (let i = 0; i < n; i++) s += '<rect x="' + (x + i * gap) + '" y="' + y + '" width="' + (gap * 0.55) + '" height="4" rx=".6" fill="#0b0d10"/>'; return s; };
+const WART = {
+  rifle: '<path d="M3 15l22-3h5v12l-6 2-19 4-2-2z" fill="url(#wa-d)"/><path d="M6 17l17-2.4v3L7 20z" fill="#0d1014" opacity=".6"/>' +
+    '<rect x="28" y="11" width="41" height="13" rx="1.5" fill="url(#wa-s)"/><rect x="33" y="8" width="32" height="3" fill="#2a3038"/>' + WART_VENTS(34, 8.6, 10, 3.1).replace(/height="4"/g, 'height="1.6"') +
+    '<rect x="39" y="3.5" width="18" height="5" rx="2" fill="url(#wa-d)"/><rect x="41" y="2.5" width="4" height="2" fill="#2a3038"/><circle cx="56.5" cy="6" r="1.7" fill="#4fc3ff"/><circle cx="56.5" cy="6" r=".7" fill="#e8f8ff"/>' +
+    '<path d="M44 24h6.5l-3 10.5H41z" fill="url(#wa-d)"/><path d="M54 24h7.5l2.5 11-7.5 1.5z" fill="url(#wa-s)"/><path d="M55.5 27h5" stroke="#1a1f25" stroke-width=".8"/><path d="M56 30h5.6" stroke="#1a1f25" stroke-width=".8"/>' +
+    '<rect x="69" y="12" width="30" height="10.5" rx="1" fill="url(#wa-d)"/>' + WART_VENTS(72, 15.2, 6, 4.4) +
+    '<rect x="99" y="15" width="22" height="3.2" fill="url(#wa-b)"/><rect x="119" y="13.6" width="7" height="6" rx="1" fill="url(#wa-s)"/><path d="M121 14.5v4M123.4 14.5v4" stroke="#0b0d10" stroke-width=".9"/>' +
+    '<rect x="30" y="21" width="9" height="1.6" fill="url(#wa-y)"/><path d="M28.5 11.6h40" stroke="rgba(255,255,255,.45)" stroke-width=".7"/>',
+  shotgun: '<path d="M2 16l24-4h4v12l-7 2-18 4.5-3-2z" fill="url(#wa-d)"/>' +
+    '<rect x="28" y="11" width="34" height="13" rx="1.5" fill="url(#wa-s)"/><rect x="34" y="7.5" width="9" height="3.5" rx="1" fill="url(#wa-d)"/><circle cx="41.5" cy="9.2" r="1.2" fill="#ffb03a"/>' +
+    '<path d="M40 24h6.5l-3 10.5H37z" fill="url(#wa-d)"/><rect x="47" y="23" width="6" height="2.5" fill="#2a3038"/>' + WART_VENTS(30, 17, 5, 5.2) +
+    '<rect x="62" y="12.5" width="62" height="4.2" fill="url(#wa-b)"/><rect x="62" y="17.6" width="50" height="4.6" rx="1.8" fill="url(#wa-s)"/>' +
+    '<rect x="70" y="16.2" width="22" height="7.6" rx="1.4" fill="url(#wa-d)"/>' + WART_VENTS(72, 18, 5, 4) +
+    '<rect x="121" y="11.8" width="5" height="5.6" rx="1" fill="url(#wa-s)"/><rect x="29" y="21.4" width="10" height="1.6" fill="url(#wa-y)"/><path d="M28.5 11.6h33" stroke="rgba(255,255,255,.45)" stroke-width=".7"/>',
+  smg: '<path d="M14 14h14v3H18l-4 9h-3l3-9z" fill="url(#wa-d)"/>' +
+    '<rect x="27" y="11" width="36" height="13" rx="1.5" fill="url(#wa-s)"/><rect x="30" y="8" width="28" height="3" fill="#2a3038"/>' +
+    '<rect x="36" y="4.5" width="11" height="4.5" rx="1" fill="url(#wa-d)"/><circle cx="45.5" cy="6.7" r="1.3" fill="#ff5a3a"/>' +
+    '<path d="M38 24h6.5l-3 10H35z" fill="url(#wa-d)"/><rect x="48" y="24" width="6" height="14" rx="1" fill="url(#wa-s)"/><path d="M48.5 28h5M48.5 31h5M48.5 34h5" stroke="#1a1f25" stroke-width=".7"/>' +
+    '<rect x="63" y="12.5" width="16" height="9.5" rx="1" fill="url(#wa-d)"/>' + WART_VENTS(65, 15.4, 3, 4.4) +
+    '<rect x="79" y="13" width="26" height="8" rx="3.5" fill="url(#wa-s)"/>' + WART_VENTS(83, 15, 5, 4.2) +
+    '<rect x="28" y="21" width="9" height="1.6" fill="url(#wa-y)"/><path d="M27.5 11.6h35" stroke="rgba(255,255,255,.45)" stroke-width=".7"/>',
+  dmr: '<path d="M2 14l20-2h8v12l-6 2-6 .5v4H8v-3.5l-5 .8-2-2z" fill="url(#wa-d)"/><path d="M10 12.5l10-1v3l-10 .8z" fill="#3a424c"/>' +
+    '<rect x="28" y="11" width="38" height="13" rx="1.5" fill="url(#wa-s)"/>' +
+    '<rect x="33" y="3.5" width="28" height="5.5" rx="2.7" fill="url(#wa-d)"/><rect x="31" y="2.6" width="5" height="7.4" rx="1.5" fill="url(#wa-s)"/><rect x="58" y="2.6" width="6" height="7.4" rx="1.5" fill="url(#wa-s)"/><path d="M38 9v2M54 9v2" stroke="#2a3038" stroke-width="2"/><circle cx="63" cy="6.3" r="2" fill="#4fc3ff" opacity=".9"/>' +
+    '<path d="M42 24h6.5l-3 10.5H39z" fill="url(#wa-d)"/><rect x="51" y="24" width="7" height="7.5" rx="1" fill="url(#wa-s)"/>' +
+    '<rect x="66" y="12" width="32" height="10" rx="1" fill="url(#wa-d)"/>' + WART_VENTS(69, 15, 6, 4.4) +
+    '<rect x="98" y="15.2" width="24" height="2.8" fill="url(#wa-b)"/><rect x="120" y="13.8" width="6" height="5.6" rx="1" fill="url(#wa-s)"/><path d="M90 22l-4 9M92 22l5 9" stroke="#3a424c" stroke-width="1.3"/>' +
+    '<rect x="29" y="21" width="9" height="1.6" fill="url(#wa-y)"/><path d="M28.5 11.6h37" stroke="rgba(255,255,255,.45)" stroke-width=".7"/>',
+};
+function weaponArtHtml(id) { return WART[id] ? '<svg class="wp-art" viewBox="0 0 128 40">' + WART_DEFS + WART[id] + '</svg>' : null; }
+/* armour plate illustration (helmet + chest) by weight class; tinted with the set colour (--ac) */
+const ARM_ART = {
+  light: '<path d="M16 2.5c-4 0-6.5 2.6-6.5 6.3v2.4h13V8.8c0-3.7-2.5-6.3-6.5-6.3z" fill="url(#aa-m)"/><path d="M10.5 8.6h11v2.2h-11z" fill="var(--ac)" opacity=".9"/>' +
+    '<path d="M10 13.5h12l2.5 4.5-1.5 11.5H9L7.5 18z" fill="url(#aa-m)"/><path d="M12 15h8l-.6 6h-6.8z" fill="var(--ac)" opacity=".75"/><path d="M13 24h6" stroke="#0b0d10" stroke-width="1"/>',
+  medium: '<path d="M16 1.8c-4.6 0-7.4 3-7.4 7.2v3h14.8V9c0-4.2-2.8-7.2-7.4-7.2z" fill="url(#aa-m)"/><path d="M10 8.4h12v2.6H10z" fill="var(--ac)"/><path d="M8.6 12h14.8" stroke="#0b0d10" stroke-width="1"/>' +
+    '<path d="M8 13.5h16l3 5-2 11H7l-2-11z" fill="url(#aa-m)"/><path d="M11 15h10l-.8 7.5h-8.4z" fill="var(--ac)" opacity=".85"/><path d="M5 14.5l4-1v6L5 20zM27 14.5l-4-1v6l4 .5z" fill="url(#aa-d)"/><path d="M12 25.5h8M12 27.5h8" stroke="#0b0d10" stroke-width=".9"/>',
+  heavy: '<path d="M16 1.2c-5.2 0-8.4 3.3-8.4 7.8v3.6h16.8V9c0-4.5-3.2-7.8-8.4-7.8z" fill="url(#aa-m)"/><path d="M9.6 8h12.8v3.2H9.6z" fill="var(--ac)"/><path d="M11 6.5h10" stroke="rgba(255,255,255,.35)" stroke-width=".8"/>' +
+    '<path d="M7 13h18l3.5 5.5-2.5 11.5H6L3.5 18.5z" fill="url(#aa-m)"/><path d="M10.5 14.6h11l-.8 8.4h-9.4z" fill="var(--ac)" opacity=".9"/><path d="M1.5 13.5l6.5-1.5 1 7.5-6.5 1.5zM30.5 13.5L24 12l-1 7.5 6.5 1.5z" fill="url(#aa-d)"/><path d="M2.3 15.5l5.5-1.2M29.7 15.5l-5.5-1.2" stroke="var(--ac)" stroke-width="1"/><path d="M11 25.5h10M11 27.6h10" stroke="#0b0d10" stroke-width=".9"/>',
+};
+const ARM_DEFS = '<defs><linearGradient id="aa-m" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a7b1bc"/><stop offset=".5" stop-color="#525c67"/><stop offset="1" stop-color="#22282f"/></linearGradient><linearGradient id="aa-d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a636e"/><stop offset="1" stop-color="#1a1e24"/></linearGradient></defs>';
+function armourArtHtml(a) { return '<svg class="arm-art" viewBox="0 0 32 32">' + ARM_DEFS + ARM_ART[a.wt] + '</svg>'; }
+/* Super Destroyer module blueprints: cyan wireframes drawn with stroke only (style: .ship-bp) */
+const SHIP_BP = {
+  cannons: '<rect x="14" y="40" width="30" height="10" rx="2"/><path d="M20 40v-6a9 9 0 0 1 18 0v6"/><path d="M33 30l36-16M35 35l36-16"/><path d="M50 22.5l2.5 5.5M58 19l2.5 5.5"/><circle cx="29" cy="34" r="3"/><path d="M8 50h44M10 54h40"/>',
+  targeting: '<circle cx="40" cy="30" r="20"/><circle cx="40" cy="30" r="11"/><circle cx="40" cy="30" r="2"/><path d="M40 4v12M40 44v12M14 30h12M54 30h12"/><path d="M22 12l4 4M58 12l-4 4M22 48l4-4M58 48l-4-4"/>',
+  hangar: '<path d="M40 6l5 16 22 12v5l-22-5-2 12 7 5v4l-10-3-10 3v-4l7-5-2-12-22 5v-5l22-12z"/><path d="M40 14v28M30 30h20"/>',
+  armory: '<rect x="8" y="44" width="64" height="8" rx="1"/><path d="M14 44V22a4 4 0 0 1 8 0v22M26 44V18a4 4 0 0 1 8 0v26M38 44V22a4 4 0 0 1 8 0v22M50 44V18a4 4 0 0 1 8 0v26M62 44V24a3 3 0 0 1 6 0v20"/><path d="M14 30h8M26 26h8M38 30h8M50 26h8"/>',
+  engineering: '<circle cx="34" cy="30" r="12"/><circle cx="34" cy="30" r="5"/><path d="M34 12v6M34 42v6M16 30h6M46 30h6M21 17l4 4M47 43l-4-4M47 17l-4 4M21 43l4-4"/><rect x="54" y="20" width="18" height="24" rx="2"/><path d="M58 26h10M58 31h10M58 36h6"/>',
+  robotics: '<path d="M14 54h30M29 54l-10-14M29 54l10-14M29 54V40"/><rect x="20" y="28" width="18" height="12" rx="2"/><path d="M38 33h28M38 36h26"/><path d="M50 28l4-14 10 4M64 18l6 6"/>',
+  hellpod: '<path d="M40 4c7 6 10 16 10 26v14H30V30c0-10 3-20 10-26z"/><path d="M30 44l-6 10M50 44l6 10M40 44v12"/><path d="M30 26h20M31 34h18"/><circle cx="40" cy="18" r="3"/>',
+  medical: '<path d="M12 48l34-34 6 6-34 34z"/><path d="M46 14l6-6M54 10l6 6M40 20l6 6M18 40l-6 6-2-2"/><path d="M24 36l4 4M30 30l4 4"/><path d="M60 34v16M52 42h16"/>',
+  logistics: '<path d="M14 24l26-12 26 12-26 12z"/><path d="M14 24v20l26 12V36M66 24v20L40 56"/><path d="M27 18l26 12M22 32v10M58 32v10"/>',
+  scramblers: '<path d="M18 44a20 20 0 0 1 28-28z"/><path d="M32 30l10-10"/><circle cx="44" cy="18" r="2"/><path d="M50 12a10 10 0 0 1 6 6M54 6a18 18 0 0 1 10 10M60 2a26 26 0 0 1 14 14"/><path d="M24 44l-6 12h20l-6-12"/>',
+  bridge: '<path d="M4 34l14-10h30l10 4h16l2 6-2 6H58l-10 4H18z"/><path d="M28 24v-8h12v8M32 16v-6"/><path d="M18 34h56M24 40h28"/><circle cx="64" cy="31" r="1.5"/>',
+};
+function shipBpHtml(id) { return SHIP_BP[id] ? '<svg class="ship-bp" viewBox="0 0 80 60" aria-hidden="true">' + SHIP_BP[id] + '</svg>' : ''; }
