@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-10
+- The Coda (glass-shelled psions) are off for now. They no longer appear in missions, the war map, briefings or Daily Ops. Their code stays in the game, and `CODA_ON` in js/04h-coda.js brings them back. Sectors saved at Coda levels just load as Swarm missions.
 - Stratagem tooltips no longer get cut off at the right edge of the loadout panel. The tooltip now sits above the panel, follows the hovered card, flips to the card's right edge near the right side and above it near the bottom, and stays inside the war table.
 - Tithe dropships can be shot down. They now arrive slower and hang over the drop zone for several seconds while units roll out (one every half second). The hull is armoured: rifle rounds barely scratch it, but rockets, the railgun and big blasts (airstrikes, grenades) bring it down. A bar shows its hull once damaged, and it smokes when hurt. Shot down, it spirals out of the sky and crashes in a big explosion that kills whatever it dropped nearby and cancels the troops still aboard.
 - Briefing artwork: the war table now stands on a real Super Destroyer bridge, behind a frosted gunmetal frame with rivets. The planet floats over a holographic projector with light rays, a scanning grid and an orbital ring. Ship modules show cyan blueprints, objectives sit in tactical brackets, primaries have detailed metal renders, armour sets show their helmet and plate, and HOLD TO DEPLOY has a bold hazard-stripe frame.
