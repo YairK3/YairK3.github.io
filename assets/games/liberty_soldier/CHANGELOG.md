@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-10
+- New enemy: the Tithe. War machines hold about a third of missions from mission 3: Bailiff riflemen, Shear blade runners, armoured Assessors with a weak rear core, Levy rocket carriers and Lien drones. Fabricators replace nests (a grenade in a vent or a big blast), and reinforcements arrive by dropship.
+- New support weapons: Charge Cannon (hold to charge, never runs dry, cools after each shot), Gavel Tubes (two one-shot anti-tank tubes; drop the spent one and grab the next from the pod), Autocannon (flak shells, clip-by-clip reloads), Heat Beam (burns hotter the longer it stays on one bug; swap heat sinks when it overheats).
+- Sector war map: a new War tab with a star map of planets and lanes. Pick where to fight, liberate planets to open their neighbours, and defend planets under attack before time runs out.
+- New main objectives: escort colonists from a sealed shelter to a lifter pad (they can die to bugs and to your fire), and break a brood heart with the Sunder Charge, a bomb you arm by hand with a 10-second countdown and a huge blast.
+- Day and night: missions start at dawn, day, dusk or night and the light moves on as you fight. Bugs see less far at night. Fog banks, blizzards and ash or dust storms cut how far you and the bugs can see. New Lantern Flare stratagem lights a wide area for 25 s.
+
 ## 2026-12-09 (5)
 - Armour: pick one of six LC armour sets on the Loadout tab. Light runs faster and tires less but takes more damage, heavy shrugs off hits but plods. Each set has one passive (Low Profile, Fast Hands, Field Kit, Bandolier, Blast Lining), and you can see the weight on your soldier.
 - Sidearms: press 3 for the PS-4 Steward, HR-6 Magistrate or MP-3 Hornet. One-handed, quick to draw, endless spare mags; you switch to it when everything else is empty.

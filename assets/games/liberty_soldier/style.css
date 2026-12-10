@@ -605,6 +605,7 @@ button[data-tip], .lo-card[data-tip], input[data-tip] { cursor: pointer; }
 .br-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
 .chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.04); font-size: 14px; font-weight: 700; letter-spacing: .12em; color: #dfe4ea; }
 .chip.hz { border-color: var(--hz); color: var(--hz); }
+.chip.fac { border-color: var(--hz); color: var(--hz); background: rgba(255,60,40,.06); } /* enemy faction (04f-machines enemyChip) */
 .br-stats { display: inline-flex; gap: 12px; font-size: 14px; font-weight: 700; color: #aab4c0; letter-spacing: .05em; }
 .br-stats span { display: inline-flex; align-items: center; gap: 4px; }
 .br-stats svg { width: 14px; height: 14px; fill: #aab4c0; }
@@ -735,3 +736,52 @@ button[data-tip], .lo-card[data-tip], input[data-tip] { cursor: pointer; }
 #doll.new { animation: dollPop .3s; }
 @keyframes dollPulse { from { opacity: 1; } to { opacity: .45; } }
 @keyframes dollPop { 0% { transform: scale(1.6); } 100% { transform: none; } }
+/* support weapons with their own mechanics (js/04e-weapons2.js): charge, heat, tubes, clips */
+#roundTxt .w2s { display: inline-block; padding: 9px 0 8px; font-size: 18px; letter-spacing: .14em; font-weight: 700; }
+#roundTxt .w2s.chg, #roundTxt .w2s.ok { color: #9ff0ff; } #roundTxt .w2s.hot { color: #ff8a4a; } #roundTxt .w2s.ov { color: #ff5a4a; animation: blink .2s infinite alternate; }
+#roundTxt small.w2b { color: var(--y); letter-spacing: .1em; }
+#magPips .w2n { font-style: normal; font-size: 10px; letter-spacing: .1em; color: #8d97a3; font-weight: 700; margin: 0 4px; }
+#magPips .st { font-size: 11px; letter-spacing: .08em; color: #5d6670; font-weight: 700; margin-left: 3px; } #magPips .st.on { color: var(--y); } #magPips .st.done { color: #e8ecf1; }
+#magPips i.cl { width: 8px; } #magPips i.cl.on { background: #ffc85a; }
+#magPips i.sk { width: 8px; } #magPips i.sk.on { background: #ff8a5a; }
+#magPips i.tb { width: 16px; height: 7px; } #magPips i.tb.on { background: #a8b46e; }
+.w-bar.w2chg i { background: #9ff0ff; box-shadow: 0 0 6px #9ff0ff; transition: none; }
+.w-bar.w2cool i { background: #ff8a4a; transition: none; }
+.w-bar.w2heat i { background: linear-gradient(90deg, #ffd27a, #ff5a3a); transition: none; }
+.w-bar.w2ov i { background: #ff3a2a; animation: blink .2s infinite alternate; transition: none; }
+#objectives .oc.env { --oc: #a8bcd8; opacity: .9; } #objectives .oc.env.act { --oc: #ff9a3a; opacity: 1; }
+.chip.env { border-color: rgba(168,188,216,.5); color: #c8d6ea; }
+#mission { text-shadow: 0 1px 3px rgba(0,0,0,.85); } /* stays readable over fog and snow */
+
+/* sector war map (10b-warmap.js) */
+.wm-wrap { margin: 8px 0 6px; border: 1px solid #2c3644; background: #05080f; position: relative; }
+.wm-wrap::before, .wm-wrap::after { content: ''; position: absolute; width: 14px; height: 14px; border: 2px solid var(--y); pointer-events: none; }
+.wm-wrap::before { left: -2px; top: -2px; border-right: 0; border-bottom: 0; } .wm-wrap::after { right: -2px; bottom: -2px; border-left: 0; border-top: 0; }
+#warMap { display: block; width: 100%; height: clamp(240px, 40vh, 380px); outline: none; }
+#warMap:focus-visible { box-shadow: inset 0 0 0 2px rgba(255,210,60,.6); }
+.wm-count { font-size: 14px; letter-spacing: .1em; text-transform: uppercase; color: #4fc3ff; font-weight: 700; }
+.wm-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: #aab4c0; }
+.wm-key i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 2px solid; margin-right: 5px; vertical-align: -1px; }
+.wm-key.k-lib i { border-color: #4fc3ff; background: rgba(79,195,255,.35); } .wm-key.k-con i { border-color: #ffd23c; } .wm-key.k-atk i { border-color: #ff4a3a; box-shadow: 0 0 6px #ff4a3a; }
+.wm-key.k-lock i { border-color: #59606b; border-style: dashed; } .wm-key.k-sup i { width: 18px; height: 0; border-radius: 0; border-width: 2px 0 0; border-color: #4fc3ff; vertical-align: 3px; }
+.wm-hint { margin-left: auto; color: #6c7888; text-transform: none; letter-spacing: .03em; }
+.wm-info { min-height: 64px; margin-top: 8px; }
+.wm-card { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 12px; align-items: center; padding: 8px 12px; background: rgba(255,255,255,.04); border-left: 3px solid var(--wc); }
+.wm-card > b { font-size: 18px; letter-spacing: .12em; color: #eef2f6; }
+.wm-card .wm-st { color: var(--wc); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; font-size: 13px; }
+.wm-card > span:nth-of-type(2) { grid-column: 1 / 3; color: #9aa6b4; font-size: 13px; } .wm-card i { font-style: normal; }
+.wm-card .lib-bar { grid-column: 1 / 3; } .wm-card .lib-bar i { background: var(--wc); }
+.wm-card .wm-pct { color: var(--wc); font-weight: 700; } .wm-card .wm-note { grid-column: 1 / 3; color: #8a96a4; font-size: 13px; } .wm-card .wm-note.r { color: #ff7a6a; }
+.wm-card .wm-sel, .wm-card .wm-go { grid-column: 3; grid-row: 1 / span 2; font-style: normal; color: var(--y); font-weight: 700; letter-spacing: .08em; }
+.wm-go { background: rgba(255,210,60,.12); border: 1px solid var(--y); font: inherit; font-size: 14px; padding: 6px 12px; cursor: pointer; }
+.wm-go:hover { background: rgba(255,210,60,.25); } .wm-go kbd { font-size: 11px; margin-left: 4px; }
+.wm-alert { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 10px; padding: 8px 12px; background: rgba(255,60,40,.12); border: 1px solid rgba(255,74,58,.6); border-left: 4px solid #ff4a3a; color: #ffd0c8; font: inherit; font-size: 14px; letter-spacing: .06em; cursor: pointer; text-align: left; animation: wmPulse 1.6s ease-in-out infinite; }
+.wm-alert b { color: #fff; letter-spacing: .1em; } .wm-alert span { color: #ff9a8a; } .wm-alert em { margin-left: auto; font-style: normal; font-weight: 700; color: #ff4a3a; text-transform: uppercase; }
+.wm-alert.here { animation: none; } .wm-alert.here em { color: #ffd0c8; }
+@keyframes wmPulse { 50% { background: rgba(255,60,40,.22); } }
+.war-l .lib.wp { margin-top: 6px; } .war-l .lib.wp b { color: #eef2f6; }
+.wm-due { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: #ff7a6a; font-weight: 700; }
+.res-bar.wm-res { border-left-color: #7dff8a; } .res-bar.wm-res small { display: block; } .res-bar small.down { color: #ff7a6a; }
+#wmtip { position: fixed; z-index: 40; max-width: 280px; padding: 7px 10px; background: #0e1218; border: 1px solid #3a4452; border-left: 3px solid var(--y); color: #dfe4ea; font: 600 13px/1.35 'Barlow Condensed', sans-serif; letter-spacing: .03em; white-space: pre-line; pointer-events: none; box-shadow: 0 8px 24px rgba(0,0,0,.55); }
+#wmtip::first-line { font-size: 15px; color: #fff; }
+@media (prefers-reduced-motion: reduce) { .wm-alert { animation: none; } }

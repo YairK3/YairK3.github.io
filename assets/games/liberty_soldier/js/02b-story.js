@@ -41,3 +41,13 @@ function storyDebrief(win) { const c = chapter(); return storyPick(win ? c.win :
 function storyIntroLine() { const c = chapter(); return c.sub.toUpperCase() + ' · ' + c.title.toUpperCase(); }
 /* the chapter that just ended (the sector counter already moved on) */
 function storyEnd() { const s = Math.max((SAVE.sector || 2) - 1, 1); return STORY[Math.min(s, STORY.length) - 1]; }
+/* the Tithe (machine missions, 04f-machines): collection engines the Tollmen built to strip planets the Brood had emptied.
+   They were told to collect. Nobody told them when to stop. Shown instead of the Chorus intel line on machine missions. */
+const TITHE_INTEL = [
+  'Oath Actual: "Machine traffic below. The Tollmen built them to collect debts. They have started collecting planets."',
+  'Varga: "The Tithe does not hate you. It has assessed you. That is worse."',
+  'Oath Actual: "Every Tithe unit carries a ledger. Your squad is in it, under liabilities."',
+  'Varga: "Fabricators build them on site. A grenade in every vent closes the account."',
+  'Oath Actual: "The Tollmen stopped paying them. The Tithe kept the invoices, and the guns."',
+];
+function titheIntel(level) { return storyPick(TITHE_INTEL, level - 1); }

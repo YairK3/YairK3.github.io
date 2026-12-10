@@ -151,7 +151,7 @@ try {
     let page = await open(null);
     const pick = await page.evaluate(() => { const r = {}; for (let L = 2; L <= 30; L++) { const m = mainFor(L); if (!r[m]) r[m] = L; const o = genWorld(L).optional; if (!r[o]) r[o] = L; } return r; });
     await page.close();
-    check(pick.cells && pick.alpha && pick.eggs && pick.post, 'missions 2-30 include every new objective (' + JSON.stringify(pick) + ')');
+    check(pick.cells && pick.alpha && pick.evac && pick.demo && pick.eggs && pick.post, 'missions 2-30 include every new objective (' + JSON.stringify(pick) + ')');
     const lvl = async L => { page = await open({ level: L, best: L, difficulty: 1, tutDone: true }); await deploy(page); await page.evaluate(() => __g.god()); };
     await lvl(pick.cells);
     for (let i = 0; i < 3; i++) {
@@ -178,6 +178,12 @@ try {
     await page.evaluate(() => { interact(); window.__hold = setInterval(() => { const po = G.world.post; G.aliens.length = 0; __g.tp(po.x, po.y); }, 100); });
     await page.waitForFunction(() => G.world.post.done, null, { timeout: 12000 }).catch(() => {});
     check(await page.evaluate(() => G.world.post.done && G.intel), 'planting the listening post unseen completes it');
+    await page.close();
+    // evacuation (06c): the console opens the shelter and colonists come out
+    await lvl(pick.evac);
+    await page.evaluate(() => { const E = G.world.evac; G.aliens.length = 0; __g.tp(E.con.x, E.con.y + 12); interact(); const P = G.termPanel; if (P) for (const ch of P.t.code) termArrow(ch); });
+    await page.waitForFunction(() => G.world.evac.cols.length > 0, null, { timeout: 15000 }).catch(() => {});
+    check(await page.evaluate(() => G.world.evac.open && G.world.evac.cols.length > 0 && /EVACUATE/.test(document.getElementById('objectives').textContent)), 'typing the shelter code opens it and colonists run out');
     await page.close();
   }
 
@@ -241,6 +247,7 @@ try {
   }
   {
     const page = await open({ level: 4, best: 4, tutDone: true });
+    const lib0 = await page.evaluate(() => SAVE.lib); // the war map migrates an old save's liberation on load
     await page.click('#dailyBtn');
     const d = await page.evaluate(() => ({ lvl: G.level, daily: G.daily, mods: G.mods.length, again: dailyLevel(dayKey()) === G.level, hud: document.getElementById('mPrev').disabled }));
     check(d.daily && d.mods === 2 && d.again && d.hud, 'Daily Op loads the day’s planet with two modifiers (' + JSON.stringify(d) + ')');
@@ -248,10 +255,51 @@ try {
     check(await page.evaluate(() => G.diffIdx === 2 && G.diff.dmg >= 1), 'a Daily Op is always Hard');
     await page.evaluate(() => { __g.god(); G.kills = 12; G.carried.c = 8; G.result = 'win'; endMission(); });
     const e = await page.evaluate(() => ({ lvl: SAVE.level, wins: SAVE.wins, lib: SAVE.lib, medals: Object.keys(SAVE.medals).length, day: SAVE.daily[dayKey()] }));
-    check(e.lvl === 4 && e.lib === 0 && e.medals === 0 && e.wins === 1 && e.day && e.day.score > 0, 'a Daily Op keeps its own score and leaves the campaign alone (' + JSON.stringify(e) + ')');
+    check(e.lvl === 4 && e.lib === lib0 && e.medals === 0 && e.wins === 1 && e.day && e.day.score > 0, 'a Daily Op keeps its own score and leaves the campaign alone (' + JSON.stringify(e) + ')');
     await page.close();
   }
 
+  // ===== Sector war map (10b-warmap.js) =====
+  console.log('Sector war map');
+  {
+    const page = await open({ level: 3, best: 3, wins: 2, tutDone: true, lib: 0, sector: 1 });
+    const r = await page.evaluate(() => {
+      document.querySelector('.br-tabs [data-tab="war"]').click();
+      const cv = document.getElementById('warMap'), o = { tab: !!cv && cv.offsetParent !== null && cv.clientHeight > 100 };
+      const P = warPlanets(1), w = warState(), open = P.filter(pl => warStateOf(w, P, pl.i) === 'contested' && pl.level !== SAVE.level)[0];
+      o.panel = document.querySelector('.panel.brief').offsetHeight;
+      document.querySelector('.br-tabs [data-tab="mission"]').click(); o.same = document.querySelector('.panel.brief').offsetHeight === o.panel;
+      o.picked = open ? (warPick(open.level), SAVE.level === open.level) : true;
+      return o;
+    });
+    check(r.tab && r.same, 'the War map tab draws its map and keeps the briefing height');
+    check(r.picked, 'picking an open planet sets the mission');
+    await deploy(page);
+    await page.evaluate(() => { __g.god(); G.result = 'win'; endMission(); });
+    const e = await page.evaluate(() => ({ res: !!document.getElementById('warFill'), gain: G.warRes && G.warRes.gain, lib: SAVE.lib }));
+    check(e.res && e.gain > 0 && e.lib > 0, 'a win raises the planet and shows it on the results (' + JSON.stringify(e) + ')');
+    await page.close();
+  }
+
+  // ---- Day/night and weather (08b-daynight) ----
+  console.log('Night, weather and the Lantern Flare (high and low graphics)');
+  {
+    const lvl = await (async () => { const pg = await open({ level: 1, tutDone: true }); const l = await pg.evaluate(() => { for (let l = 2; l < 300; l++) { const e = envFor(l, PALETTES[(l - 1) % PALETTES.length].weather); if (e.tod === 'night' && e.weather === 'blizzard') return l; } return 0; }); await pg.close(); return l; })();
+    const page = await open({ level: lvl, best: lvl, tutDone: true, loadout: ['flare', 'strafe', 'sentry', 'mg', 'resupply'] });
+    await deploy(page);
+    const r = await page.evaluate(async () => {
+      __g.god(); G.hz = null; const p = G.player, o = {};
+      o.card = /NIGHT/.test(document.getElementById('objectives').textContent);
+      CM.ready = null; openMenu(); for (const k of CALLIN_BY_ID.flare.code) menuArrow(k); o.ready = CM.ready && CM.ready.id === 'flare'; closeMenu(); CM.ready = null;
+      launchFlare(p.x + 100, p.y); await new Promise(res => setTimeout(res, 2500)); o.lit = FLARES.length === 1 && flareLit(p.x + 100, p.y) > 0;
+      SAVE.gfx = 'low'; await new Promise(res => setTimeout(res, 800)); SAVE.gfx = 'high';
+      return o;
+    });
+    check(r.card, 'the HUD shows the time-of-day card');
+    check(r.ready, 'the Lantern Flare code readies a beacon');
+    check(r.lit, 'a flare climbs, pops and lights the ground; low graphics draws without errors');
+    await page.close();
+  }
   console.log('Phone');
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });

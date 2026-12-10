@@ -2,7 +2,7 @@
 function startMission(level) {
   G.level = level;
   G.world = genWorld(level);
-  const w = G.world;
+  const w = G.world; G.faction = w.faction || 'bugs';
   G.aliens.length = 0; G.beacons.length = 0; G.pods.length = 0; G.turrets.length = 0; G.strikes.length = 0; G.zones = [];
   G.booms.length = 0; G.nades.length = 0; G.jets.length = 0; G.breaches.length = 0;
   G.smokes.length = 0; // smoke grenade clouds
@@ -33,6 +33,7 @@ function startMission(level) {
   G.kills = 0; G.deaths = 0; G.ffDeaths = 0; G.lastHit = G.lastCause = G.failWhy = null; G.medal = ''; G.breachName = null; G.stop = 0; G.lives = G.maxLives = G.diff.lives + (hasBooster('budget') ? 2 : 0); G.time = 0;
   G.clock = 0; G.departed = false; G.warned = 0; G.reinfT = 0; G.ord = 0; ensureOrder(); // mission timer: the destroyer leaves orbit at MISSION_LIMIT
   G.hz = w.hazard ? { k: w.hazard, t: w.hazard === 'meteor' ? 20 : rand(45, 70), on: 0, quake: 0 } : null;
+  envStart(); // day/night and weather (08b-daynight)
   G.phase = 'obj'; G.waveT = Math.max(28, 55 - lvlScale(level) * 3) * G.diff.wave; G.extractT = -1; G.shuttle = null; G.overT = -1; G.result = null;
   G.cd = {}; CM.open = false; CM.ready = null; CM.input = ''; G.tut = null;
   G.maxAliens = Math.round((50 + lvlScale(level) * 7) * G.diff.cap);
@@ -74,7 +75,7 @@ function startMission(level) {
       break;
     }
   }
-  objStart();
+  objStart(); machStart();
   buildMinimapBase();
 }
 
@@ -88,20 +89,19 @@ function spawnGroup(cx, cy, n, minR, maxR, aggro) {
     const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
     if (!freeSpot(x, y, 30)) continue;
     if (d2(x, y, p.x, p.y) < 380 * 380) continue;
-    G.breaches.push({ x, y, t: 1.2 });
-    decal(x, y, 34, 'rgba(50,35,20,.5)', 2);
+    if (G.faction === MACH_ID) { decal(x, y, 30, '', 4); } else { G.breaches.push({ x, y, t: 1.2 }); decal(x, y, 34, 'rgba(50,35,20,.5)', 2); } // machines fall from above instead of digging out
     const t0 = alienType(), pack = t0 === 'hunter'; // hunters come in packs of 3-5
     const k = Math.min(n - spawned, pack ? 3 + ((Math.random() * 3) | 0) : 2 + ((Math.random() * 3) | 0));
     for (let i = 0; i < k; i++) {
       const al = spawnAlien(pack ? 'hunter' : i === 0 ? t0 : alienType(), x + rand(-25, 25), y + rand(-25, 25), aggro, true); // objective waves may pass the cap (up to 2x), sleeping bugs must not starve them
-      if (al) { al.emerge = 0.4 + i * 0.25; pushOut(al, al.r); spawned++; }
+      if (al) { al.emerge = 0.4 + i * 0.25; if (al.d.mach) { al.dropIn = true; al.emerge = Math.min(0.55, 0.3 + i * 0.08); } pushOut(al, al.r); spawned++; }
     }
   }
   return spawned;
 }
 /* fewer and smaller breaches as hive nests die: 1 with all nests alive, 0.3 with none left */
 function hiveFactor() { const n = G.world.nests.length; return n ? 0.3 + 0.7 * nestsLeft() / n : 1; }
-function doneCount() { const w = G.world; return w.main === 'cells' ? w.gen.cells : w.main === 'alpha' ? (w.alphaDead ? 3 : 0) : w.terminals.filter(t => t.done).length; } // main objective progress out of 3
+function doneCount() { const w = G.world; return w.main === 'evac' || w.main === 'demo' ? m2Done3(w) : w.main === 'cells' ? w.gen.cells : w.main === 'alpha' ? (w.alphaDead ? 3 : 0) : w.terminals.filter(t => t.done).length; } // main objective progress out of 3
 function nestsLeft() { return G.world.nests.filter(n => !n.dead).length; }
 
 function checkObjectives() {
@@ -118,6 +118,7 @@ function updateMission(dt) {
   const w = G.world, p = G.player;
   const alive = !p.dead && p.dropT <= 0;
   G.time += dt;
+  updateEnv(dt); // weather gusts, wind, flares (08b-daynight)
   if (G.tut) updateTutorial(dt);
   else if (!G.intro && G.result == null) { updateClock(dt); if (G.hz) updateHazard(dt); updateReinforce(dt); }
   // terminals
@@ -159,7 +160,7 @@ function updateMission(dt) {
       n.spawnT = Math.max(2.5, 6 - lvlScale(G.level) * 0.4) * rand(0.8, 1.2) * G.diff.nest;
       const live = n.holes.filter(h => !h.dead), h = live[(Math.random() * live.length) | 0]; // bugs crawl out of a random living hole
       const al = h && spawnAlien(Math.random() < 0.15 + lvlScale(G.level) * 0.03 ? 'spitter' : 'skitter', h.x + rand(-4, 4), h.y + rand(-4, 4), dd < 650 * 650);
-      if (al) { al.emerge = 0.5; burst(al.x, al.y, 6, '#5a4028', 60, 0.4, 3); }
+      if (al) { al.emerge = 0.5; if (n.fab) fabSpawned(n, h, al); else burst(al.x, al.y, 6, '#5a4028', 60, 0.4, 3); }
     }
   }
   // roaming breaches
@@ -187,6 +188,7 @@ function updateMission(dt) {
   if (G.shuttle) updateHeron(dt);
   updateObjectives(dt);
   updateBreaches(dt);
+  updateMachines(dt); // Tithe drops, rockets, fabricators (04f-machines)
   if (w.tower && !w.tower.dead && Math.random() < dt * 5) { const q = part(w.tower.x + 12 + rand(-6, 6), w.tower.y - 46, rand(-15, 15), -rand(20, 45), rand(1.5, 2.5), rand(5, 9), 'rgba(255,140,40,.35)', 0.97, 12); q.kind = 3; }
   // patrols pick a new point when they reach theirs
   for (const pt of G.patrols) {
@@ -349,9 +351,13 @@ function endMission() {
   if (win) { SAVE.wins++; if (!G.daily) { SAVE.level = G.level + 1; SAVE.best = Math.max(SAVE.best, SAVE.level); } }
   // sector liberation: wins push it up (more on higher difficulty), losses push it back a little
   const di = G.diffIdx;
+  G.warRes = null;
+  if (!G.daily && typeof warEndMission === 'function') warEndMission(win); // sector war map (10b-warmap.js) drives SAVE.lib and SAVE.sector
+  else {
   G.libGain = G.daily ? 0 : win ? 6 + di * 3 + (G.optDone ? 2 : 0) : -Math.min(3, SAVE.lib || 0);
   SAVE.lib = (SAVE.lib || 0) + G.libGain; G.libDone = false;
   if (SAVE.lib >= 100) { SAVE.lib = 0; SAVE.sector = (SAVE.sector || 1) + 1; G.libDone = true; }
+  }
   saveGame();
   AU.play(win ? 'victory' : 'lose');
   showResult(win);

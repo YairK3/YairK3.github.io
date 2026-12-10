@@ -165,6 +165,7 @@ function draw(dt) {
   drawAreaUnder(vis);
   drawBile(vis);
   drawBreaches();
+  drawMachWorld(vis); // Tithe drop zones and rocket target rings
   drawSamples(w, vis);
   drawObjectives(vis);
   if (w.tower && vis(w.tower.x, w.tower.y, 100)) drawTower(w.tower);
@@ -179,12 +180,13 @@ function draw(dt) {
       ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(pod.x - 14, pod.y - 4, 32, 14);
       ctx.save(); ctx.translate(pod.x, pod.y); ctx.rotate(-0.3);
       ctx.fillStyle = '#2e3640'; ctx.fillRect(-16, -5, 32, 10);
-      ctx.fillStyle = pod.weap.id === 'rocket' ? '#7a8a5a' : '#5a6878'; ctx.fillRect(-12, -3, 26, 6);
+      ctx.fillStyle = pod.weap.id === 'rocket' || pod.weap.id === 'tube' ? '#7a8a5a' : '#5a6878'; ctx.fillRect(-12, -3, 26, 6);
       ctx.restore();
       ctx.strokeStyle = 'rgba(79,195,255,' + (0.5 + 0.4 * Math.sin(G.t * 5)) + ')'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(pod.x, pod.y, 24, 0, TAU); ctx.stroke();
+      if (pod.weap.def.w2) drawW2Pod(pod);
       ctx.fillStyle = '#bfe8ff'; ctx.font = 'bold 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText(pod.weap.def.short + ' ' + (pod.weap.ammo + pod.weap.mags * pod.weap.def.mag) + (pod.near && p.weapons[1] ? ' [E]' : ''), pod.x, pod.y - 30);
+      ctx.fillText((pod.weap.def.w2 ? w2PodTxt(pod.weap, pod) : pod.weap.def.short + ' ' + (pod.weap.ammo + pod.weap.mags * pod.weap.def.mag)) + (pod.near && p.weapons[1] ? ' [E]' : ''), pod.x, pod.y - 30);
     } else if (pod.kind === 'pack') { // a backpack waiting to be picked up
       ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(pod.x - 8, pod.y - 6, 20, 18);
       ctx.fillStyle = '#3a5a7a'; ctx.fillRect(pod.x - 10, pod.y - 9, 20, 18); ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 1; ctx.strokeRect(pod.x - 10, pod.y - 9, 20, 18);
@@ -201,6 +203,7 @@ function draw(dt) {
   // sentries
   for (const t of G.turrets) if (vis(t.x, t.y, 30)) drawTurret(t);
   drawWalkers(vis); // parked walkers (the piloted one draws in drawPlayer)
+  drawW2Ground(vis); // spent Gavel tubes
   // beacons
   for (const b of G.beacons) drawBeacon(b);
   for (const z of G.zones) drawFootprint(z.c, z.x, z.y, z.ang, Math.min(1, z.life / z.max * 2));
@@ -221,6 +224,8 @@ function draw(dt) {
   if (!p.dead && !(G.shuttle && G.shuttle.state === 'leave')) drawPlayer(p);
   else if (p.dead && p.deadX != null) drawDeadSoldier(p);
   for (const a of G.aliens) if (a.type === 'flyer' && vis(a.x, a.y, a.r * 3)) drawFlyer(a); // flyers sit above the ground layer
+  drawW2Fx(); // charge ring, charge bolts, heat beam
+  drawMachAir(vis); // Tithe aim lasers, rockets, dropships
 
   // arc thrower bolts: jagged, flickering lines
   if (G.arcs.length) {
@@ -243,6 +248,7 @@ function draw(dt) {
   ctx.lineCap = 'round';
   for (const b of BULLETS) {
     if (!b.on || !vis(b.x, b.y, 20)) continue;
+    if (b.from === 1 && isBolt(b)) { drawBolt(b); continue; } // Tithe bolts
     if (b.from === 1) { ctx.strokeStyle = 'rgba(200,255,58,.45)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(b.x - b.vx * 0.04, b.y - b.vy * 0.04); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.fillStyle = b.color; ctx.strokeStyle = 'rgba(20,30,0,.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(b.x, b.y, 6, 0, TAU); ctx.fill(); ctx.stroke(); continue; } // acid: green with a trail
     if (b.blast) { const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.9; ctx.drawImage(lightSprite('255,170,70'), b.x - 16, b.y - 16, 32, 32); ctx.globalAlpha = 1; ctx.globalCompositeOperation = go; ctx.fillStyle = '#fff2c0'; ctx.beginPath(); ctx.arc(b.x, b.y, 3.5, 0, TAU); ctx.fill(); continue; }
     if (b.flame) {
@@ -313,6 +319,7 @@ function draw(dt) {
     ctx.save(); ctx.translate(VW / 2 + sx, VH / 2 + sy); ctx.scale(SCALE, SCALE); ctx.translate(-cx, -cy); drawParticles(vis, true); drawBooms(vis); ctx.restore();
     drawAtmosphere(sx, sy, dt); fxChroma(dt); }
   else { for (const l of LIGHTS) if (l.life > 0) l.life -= dt; G.ca = 0; }
+  drawEnvOverlay(dt, hi); // night (low gfx), fog, snow, storms, flares (08b-daynight)
   if (G.flash > 0) { ctx.fillStyle = 'rgba(255,238,215,' + Math.min(0.9, G.flash) * SAVE.acc.flash + ')'; ctx.fillRect(0, 0, VW, VH); G.flash = Math.max(0, G.flash - dt * 2.2); }
 
   // screen space overlays
@@ -486,7 +493,7 @@ function drawPlayer(p) {
   const rot = p.reloadT > 0 ? -0.6 * Math.sin((1 - p.reloadT / (p.reloadMax || w.def.reload)) * Math.PI) : p.sprint && sp > 0.5 ? -0.45 : 0; // reload tilt / port arms when sprinting
   ctx.save(); ctx.translate(-rk * (1.5 + (w.def.recoil || 1) * 0.4), 0); if (rot) { ctx.translate(6, 4); ctx.rotate(rot); ctx.translate(-6, -4); }
   const side = w.def.side, bx = side ? 14 : 4; // sidearms: a short pistol held out at arm's length
-  const long = side ? { revolver: 15, mpistol: 13 }[w.id] || 12 : { rocket: 30, mg: 28, rail: 34, flame: 24, gl: 22, smg: 17, dmr: 31, shotgun: 25, arc: 24 }[w.id] || 24, gh = side ? 4 : w.id === 'rocket' || w.id === 'gl' ? 7 : w.id === 'dmr' || w.id === 'smg' ? 4 : 5;
+  const long = side ? { revolver: 15, mpistol: 13 }[w.id] || 12 : { rocket: 30, mg: 28, rail: 34, flame: 24, gl: 22, smg: 17, dmr: 31, shotgun: 25, arc: 24 }[w.id] || w.def.long || 24, gh = side ? 4 : w.def.gh || w.id === 'rocket' || w.id === 'gl' ? 7 : w.id === 'dmr' || w.id === 'smg' ? 4 : 5;
   if (side) { ctx.fillStyle = '#22262c'; ctx.fillRect(bx, 4.5, 3.2, 5.5); if (w.id === 'mpistol') { ctx.fillStyle = '#16191e'; ctx.fillRect(bx + 0.4, 9.5, 2.4, 4); } } // grip (and the Hornet's long magazine)
   ctx.fillStyle = '#16191e'; ctx.fillRect(bx, 2.5, long, gh);
   ctx.fillStyle = '#3c424a'; ctx.fillRect(bx + 2, 3.3, long * 0.45, side ? 1.4 : 2);
@@ -501,6 +508,7 @@ function drawPlayer(p) {
   if (w.id === 'rocket') { ctx.fillStyle = '#5e6c44'; ctx.fillRect(-6, 1.5, 24, 10); ctx.fillStyle = 'rgba(220,235,180,.3)'; ctx.fillRect(-6, 1.5, 24, 2); ctx.fillStyle = '#1a1d22'; ctx.fillRect(16, 2.5, 4, 8); }
   if (w.id === 'rail') { ctx.fillStyle = '#9fe8ff'; ctx.fillRect(12, 4, 22, 1.6); }
   if (w.id === 'flame') { ctx.fillStyle = '#b4502a'; ctx.beginPath(); ctx.arc(-12, 0, 6, 0, TAU); ctx.fill(); ctx.fillStyle = '#ffb347'; ctx.beginPath(); ctx.arc(28, 5, 2 + Math.random(), 0, TAU); ctx.fill(); }
+  if (w.def.w2) drawW2Gun(p, w, bx, long, gh);
   if (rk > 0.2 && !w.def.flame && !w.def.arc && w.id !== 'rocket') { // muzzle flash: a hot core and three uneven tongues
     const mx = bx + long + 1, my = 2.5 + gh / 2, fk = rk * (w.def.mag <= 1 || w.id === 'shotgun' || w.id === 'rail' || w.id === 'dmr' ? 1.5 : 1), go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter';
     const f1 = (7 + Math.random() * 6) * fk, f2 = (3 + Math.random() * 2.5) * fk;
@@ -655,7 +663,7 @@ function drawTacticalMap() {
   ctx.fillStyle = 'rgba(255,70,50,.9)';
   for (const a of G.aliens) if (a.aggro) ctx.fillRect(ox + a.x * k - 1.5, oy + a.y * k - 1.5, 3, 3);
   for (const c of w.caches) if (!c.open) { ctx.fillStyle = '#e0c84a'; ctx.fillRect(ox + c.x * k - 3, oy + c.y * k - 3, 6, 6); }
-  for (const nn of w.nests) { if (nn.dead) continue; const x = ox + nn.x * k, y = oy + nn.y * k; ctx.fillStyle = '#ff9a3a'; ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.lineTo(x + 8, y); ctx.lineTo(x, y + 8); ctx.lineTo(x - 8, y); ctx.closePath(); ctx.fill(); label('NEST · ' + nn.holes.filter(h => !h.dead).length + ' holes', x, y - 12, '#ff9a3a'); }
+  for (const nn of w.nests) { if (nn.dead) continue; const x = ox + nn.x * k, y = oy + nn.y * k; ctx.fillStyle = '#ff9a3a'; ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.lineTo(x + 8, y); ctx.lineTo(x, y + 8); ctx.lineTo(x - 8, y); ctx.closePath(); ctx.fill(); label(nn.fab ? 'FABRICATOR · ' + nn.holes.filter(h => !h.dead).length + ' vents' : 'NEST · ' + nn.holes.filter(h => !h.dead).length + ' holes', x, y - 12, '#ff9a3a'); }
   for (const t of w.terminals) { const x = ox + t.x * k, y = oy + t.y * k; ctx.fillStyle = t.done ? '#50dc8c' : '#4fc3ff'; ctx.fillRect(x - 6, y - 6, 12, 12); if (!t.done) { ctx.strokeStyle = 'rgba(79,195,255,' + (0.3 + 0.5 * pulse) + ')'; ctx.lineWidth = 1.5; ctx.strokeRect(x - 9 - pulse * 3, y - 9 - pulse * 3, 18 + pulse * 6, 18 + pulse * 6); } label('UPLINK ' + t.label + (t.done ? ' ✓' : ''), x, y - 12, t.done ? '#50dc8c' : '#4fc3ff'); }
   if (w.tower && !w.tower.dead) { const x = ox + w.tower.x * k, y = oy + w.tower.y * k; ctx.fillStyle = '#ff6a3a'; ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.lineTo(x + 7, y + 5); ctx.lineTo(x - 7, y + 5); ctx.closePath(); ctx.fill(); label('SPORE TOWER', x, y - 12, '#ff6a3a'); }
   if (w.blackbox && !w.blackbox.delivered && !w.blackbox.carried) { const x = ox + w.blackbox.x * k, y = oy + w.blackbox.y * k; ctx.fillStyle = '#ffd23c'; ctx.fillRect(x - 4, y - 4, 8, 8); label('BLACK BOX', x, y - 10, '#ffd23c'); }
@@ -675,7 +683,7 @@ function drawTacticalMap() {
   const left = Math.max(0, MISSION_LIMIT - (G.clock || 0));
   label('GRID ' + gx + gy + '  ·  ' + (G.phase === 'obj' ? mainShort() + '  ·  NESTS ' + (w.nests.length - nestsLeft()) + '/' + w.nests.length : 'EXTRACT') + '  ·  ' + (G.departed ? 'DESTROYER GONE' : 'DESTROYER ' + fmtTime(Math.ceil(left))), ox + S, oy - 22, '#c8d0da');
   // legend
-  const items = [['#4fc3ff', 'sq', 'Uplink'], ['#ff9a3a', 'dia', 'Nest'], ['#ffd23c', 'ring', 'Extraction'], ['#e0c84a', 'sq', 'Supply cache'], ['#7dff6a', 'sq', 'Sentry'], ['#ff4632', 'dot', 'Hunting bug']];
+  const items = [['#4fc3ff', 'sq', 'Uplink'], ['#ff9a3a', 'dia', nestWord(w, 1)], ['#ffd23c', 'ring', 'Extraction'], ['#e0c84a', 'sq', 'Supply cache'], ['#7dff6a', 'sq', 'Sentry'], ['#ff4632', 'dot', 'Hunting bug']];
   ctx.font = '600 13px "Barlow Condensed", sans-serif'; ctx.textAlign = 'left';
   let lx = ox; const ly = oy + S + 20;
   for (const [col, sh, txt] of items) {
@@ -693,6 +701,7 @@ function drawTacticalMap() {
 function drawTelegraphs() {
   const z = SCALE;
   drawFlyerMarks();
+  m2Marks(); // 06c: Sunder Charge blast zone and countdown
   for (const a of G.aliens) {
     if (a.hp <= 0 || a.state !== 1) continue;
     let len, w, ang;
@@ -749,7 +758,7 @@ function drawMarkers() {
   const pts = [];
   if (G.phase === 'obj') {
     for (const t of w.terminals) if (!t.done) pts.push([t.x, t.y, '#4fc3ff', 'UPLINK ' + t.label]);
-    for (const n of w.nests) if (!n.dead) pts.push([n.x, n.y, '#ff9a3a', 'NEST']);
+    for (const n of w.nests) if (!n.dead) pts.push([n.x, n.y, '#ff9a3a', nestTag()]);
   } else pts.push([w.extract.x, w.extract.y, '#ffd23c', 'EXTRACT']);
   for (const b of G.beacons) if (b.landed) pts.push([b.x, b.y, 'rgb(' + catRgb(b.c) + ')', '']);
   if (w.tower && !w.tower.dead) pts.push([w.tower.x, w.tower.y, '#ff6a3a', 'SPORE TOWER']);
@@ -790,7 +799,7 @@ function drawMarkers() {
     ctx.globalAlpha = 0.9; ctx.fillStyle = col; ctx.strokeStyle = 'rgba(0,0,0,.65)'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(13, 0); ctx.lineTo(-5, -9); ctx.lineTo(-1, 0); ctx.lineTo(-5, 9); ctx.closePath(); ctx.stroke(); ctx.fill();
     ctx.restore();
-    if (label === 'NEST') { if (nestLbl) continue; nestLbl = true; }
+    if (label === 'NEST' || label === 'FAB') { if (nestLbl) continue; nestLbl = true; }
     const txt = (label ? label + ' ' : '') + dist + 'm', lx = ex - ca * 26, ly = ey - sa * 22 + 4, tw = ctx.measureText(txt).width;
     if (boxes.some(b => Math.abs(b[0] - lx) < (b[2] + tw) / 2 + 8 && Math.abs(b[1] - ly) < 17)) continue; // the arrow stays, the crowded label goes
     boxes.push([lx, ly, tw]);
@@ -814,7 +823,8 @@ function drawCrosshair() {
   ctx.strokeStyle = CM.ready ? CM.ready.tint : '#fff'; ctx.lineWidth = 2; ctx.stroke();
   ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x - 2, y - 2, 4, 4); ctx.fillStyle = CM.ready ? CM.ready.tint : '#fff'; ctx.fillRect(x - 1, y - 1, 2, 2); // centre dot
   { const p = G.player, wp = !CM.ready && p && !p.dead ? curWeapon() : null;
-    if (wp && wp.def.mag > 1 || wp && p.reloadT > 0) {
+    if (wp && wp.def.w2 && w2Cross(x, y, bl, p, wp)) { /* charge, heat or clip ring (04e-weapons2) */ }
+    else if (wp && wp.def.mag > 1 || wp && p.reloadT > 0) {
       const R = 22 + bl, a0 = Math.PI * 0.38, span = Math.PI * 0.76; // an arc on the right of the crosshair, filling bottom to top
       const f = p.reloadT > 0 ? 1 - p.reloadT / (p.reloadMax || wp.def.reload) : wp.ammo / wp.def.mag;
       ctx.lineCap = 'butt';

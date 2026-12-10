@@ -409,6 +409,334 @@ try {
     check(r.stimCures, 'a stim at full health cures injuries');
     check(r.bleedSafe, 'bleeding stops and never kills');
   }
+
+  // ---------- support weapons with their own mechanics (04e-weapons2.js, added 2026-12-10) ----------
+  console.log('Support weapons: charge cannon, Gavel tubes, autocannon, heat beam');
+  {
+    const r = await page.evaluate(() => {
+      const out = {}, ids = ['ccannon', 'tube', 'acannon', 'beam'];
+      out.codes = ids.every(id => { const c = CALLIN_BY_ID[id]; return c && c.kind === 'pod' && WEAPONS[c.pod] && ICON[c.icon] && WSIL[c.pod] && UNLOCK_COST[id] && CALLINS.every(o => o === c || (!o.code.startsWith(c.code) && !c.code.startsWith(o.code))); });
+      out.unique = new Set(CALLINS.map(c => c.code)).size === CALLINS.length;
+      out.sounds = ['chargefire', 'tube', 'acannon', 'acclip', 'acbolt', 'sinkout', 'sinkin', 'vent', 'tubedrop', 'chargeready'].every(n => AU.names().includes(n));
+      out.preview = ids.every(id => weaponStats(WEAPONS[id]).length === 5 && weaponPreviewHtml(id, false).includes('wp-stats'));
+      // charge: let go early winds down, let go at full fires, overcharge fires by itself, then a cool-down blocks it
+      const d = WEAPONS.ccannon, w = makeWeapon('ccannon');
+      for (let i = 0; i < 30; i++) chargeStep(w, d, 0.02, true); const mid = w.charge;
+      for (let i = 0; i < 30; i++) chargeStep(w, d, 0.02, false); out.early = mid > 0.4 && mid < 1 && w.charge === 0;
+      let r1 = null; for (let i = 0; i < 70 && !r1; i++) r1 = chargeStep(w, d, 0.02, true); out.fullHold = r1 === null && w.charge === 1;
+      out.release = chargeStep(w, d, 0.02, false) === 'fire';
+      const w2 = makeWeapon('ccannon'); let t = 0, r2 = null; while (!r2 && t < 5) { r2 = chargeStep(w2, d, 0.02, true); t += 0.02; }
+      out.over = r2 === 'fire' && Math.abs(t - (d.charge + d.over)) < 0.06;
+      w2.cool = 3; out.coolBlocks = chargeStep(w2, d, 0.5, true) === null && w2.charge === 0;
+      // the real trigger path: hold, let go, a piercing shot and a 10 s cool-down
+      startMission(3); G.state = 'play'; G.aliens.length = 0; G.intro = null; const p = G.player; p.dropT = 0; p.dead = false;
+      p.weapons[1] = makeWeapon('ccannon'); p.cur = 1; mouse.down = true; mouse.consumed = false;
+      for (let i = 0; i < 70; i++) updatePlayer(0.02);
+      const charged = p.weapons[1].charge; const on0 = BULLETS.filter(b => b.on).length; mouse.down = false; updatePlayer(0.02);
+      out.trigger = charged === 1 && p.weapons[1].cool > 9 && BULLETS.some(b => b.on && b.pierce && b.dmg === d.dmg) && BULLETS.filter(b => b.on).length > on0;
+      for (let i = 0; i < 60; i++) w2Tick(p, 0.2); out.cooled = p.weapons[1].cool === 0;
+      // beam: heats while firing, overheats at heatT, cools when idle; overheating swaps a sink, no sinks = slow vent
+      const bd = WEAPONS.beam, b = makeWeapon('beam'); let tb = 0, rb = 'fire'; while (rb === 'fire') { rb = beamStep(b, bd, 0.05, true); tb += 0.05; }
+      out.overheat = rb === 'over' && Math.abs(tb - bd.heatT) < 0.1;
+      b.heat = 0.8; for (let i = 0; i < 40; i++) beamStep(b, bd, 0.05, false); out.beamCools = b.heat < 0.8;
+      p.weapons[1] = makeWeapon('beam'); p.cur = 1; p.reloadT = 0; const bw = p.weapons[1]; bw.heat = 1; const sinks = bw.mags; mouse.down = true;
+      updatePlayer(0.02); out.sinkSwap = p.reloadT > 0; for (let i = 0; i < 150 && p.reloadT > 0; i++) updatePlayer(0.02);
+      out.sinkUsed = bw.mags === sinks - 1 && bw.heat < 0.2; mouse.down = false;
+      bw.mags = 0; bw.heat = 1; p.reloadT = 0; mouse.down = true; updatePlayer(0.02); mouse.down = false; out.vent = bw.vent > 0 && p.reloadT === 0;
+      // a beam on a bug hurts more the longer it stays on it
+      p.reloadT = 0; bw.vent = 0; bw.heat = 0; bw.mags = 3; p.x = 1000; p.y = 1000; p.ang = 0; G.world.rocks.length = 0; buildAlienGrid();
+      const a = spawnAlien('brute', 1100, 1000, true, true); a.hp = 1e6; a.emerge = 0; a.ang = Math.PI / 2; a.stun = 99; buildAlienGrid(); mouse.down = true;
+      const hp0 = a.hp; for (let i = 0; i < 10; i++) { buildAlienGrid(); w2Fire(p, bw, bd, 0.02, false); } const early = hp0 - a.hp;
+      for (let i = 0; i < 60; i++) { buildAlienGrid(); w2Fire(p, bw, bd, 0.02, false); bw.heat = 0; } const hp1 = a.hp; for (let i = 0; i < 10; i++) { buildAlienGrid(); w2Fire(p, bw, bd, 0.02, false); bw.heat = 0; }
+      out.ramp = early > 0 && (hp1 - a.hp) > early * 1.8; out.rampDbg = [early, hp1 - a.hp, a.x, a.y, bw.lockT, G.aliens.length]; mouse.down = false; G.aliens.length = 0;
+      // autocannon: rounds left = one clip, empty = clip, clip, bolt; a cut-short reload still needs the bolt
+      const ad = WEAPONS.acannon, ac = makeWeapon('acannon');
+      ac.ammo = 3; out.plan1 = JSON.stringify(clipPlan(ac, ad)) === '["clip"]'; ac.ammo = 7; out.planNone = clipPlan(ac, ad) === null;
+      ac.ammo = 0; out.plan3 = JSON.stringify(clipPlan(ac, ad)) === '["clip","clip","bolt"]';
+      p.weapons[1] = ac; p.cur = 1; p.reloadT = 0; const clips = ac.mags; w2StartReload(p, ac); const stages = [];
+      for (let i = 0; i < 400 && p.reloadT > 0; i++) { stages.push(ac.plan && ac.plan[ac.stage]); w2ReloadTick(p, ac, 0.02); }
+      out.staged = ac.ammo === 10 && ac.mags === clips - 2 && !ac.needBolt && stages.includes('clip') && stages.includes('bolt');
+      ac.ammo = 0; w2StartReload(p, ac); for (let i = 0; i < 200 && ac.stage === 0; i++) w2ReloadTick(p, ac, 0.02); swapWeapon(0); swapWeapon(1);
+      out.cutShort = ac.ammo === 5 && ac.needBolt && JSON.stringify(clipPlan(ac, ad)) === '["bolt"]';
+      // Gavel: the pod lands with two tubes; take one, it stays; fire, the tube is dropped, walk back for the second
+      p.weapons[1] = null; p.cur = 0; G.pods.length = 0; p.x = 600; p.y = 600;
+      G.pods.push({ kind: 'tube', x: 1200, y: 1200, fall: 0.01, landed: false, used: false, life: 0 }); updatePods(0.02);
+      const pod = G.pods[0]; out.podLand = pod.kind === 'weapon' && pod.weap.id === 'tube' && pod.stock === WEAPONS.tube.stock - 1 + (hasModule('engineering') ? 1 : 0) && pod.weap.mags === 0;
+      p.x = 1200; p.y = 1200; updatePods(0.02); out.take1 = p.weapons[1] && p.weapons[1].id === 'tube' && G.pods.includes(pod) && pod.stock === 0;
+      const tube1 = p.weapons[1]; tube1.ammo = 0; tube1.spent = 0.01; const nT = W2.tubes.length; w2Tick(p, 0.05);
+      out.dropped = p.weapons[1] === null && p.cur === 0 && W2.tubes.length === nT + 1;
+      updatePods(0.02); out.take2 = p.weapons[1] && p.weapons[1].id === 'tube' && p.weapons[1] !== tube1 && !G.pods.includes(pod);
+      // resupply: sinks and clips refill, the charge cannon and tubes have nothing to refill
+      out.resupply = WEAPONS.ccannon.maxMags === 0 && WEAPONS.tube.maxMags === 0 && WEAPONS.beam.maxMags > 0 && WEAPONS.acannon.maxMags > 0;
+      mouse.down = false; G.pods.length = 0;
+      return out;
+    });
+    check(r.codes && r.unique, 'the 4 new support weapons have unique codes that are no prefix of any other, icons and costs');
+    check(r.sounds && r.preview, 'they have sounds and loadout previews');
+    check(r.early && r.fullHold && r.release, 'charge cannon: an early release winds down, a full release fires');
+    check(r.over, 'charge cannon: holding past full fires by itself');
+    check(r.coolBlocks && r.trigger && r.cooled, 'charge cannon: trigger path fires a piercing shot, then cools for 10 s');
+    check(r.overheat && r.beamCools, 'heat beam: overheats after its heat time and cools when idle');
+    check(r.sinkSwap && r.sinkUsed && r.vent, 'heat beam: overheating uses a spare sink, or vents when there are none');
+    check(r.ramp, 'heat beam: damage climbs while it stays on one bug' + (r.ramp ? '' : ' ' + JSON.stringify(r.rampDbg)));
+    check(r.plan1 && r.planNone && r.plan3 && r.staged && r.cutShort, 'autocannon: clip top-up, clip-clip-bolt when empty, a cut reload still needs the bolt');
+    check(r.podLand && r.take1 && r.dropped && r.take2, 'Gavel: the pod holds two tubes, a fired tube is dropped and the next is picked up');
+    check(r.resupply, 'resupply rules: sinks and clips refill, the cannon and tubes need none');
+  }
+
+  console.log('Second faction: the Tithe (04f-machines)');
+  {
+    const r = await page.evaluate(() => {
+      const o = {}; window.__faction = null;
+      o.early = factionFor(1) === 'bugs' && factionFor(2) === 'bugs';
+      let m = 0; for (let L = 3; L < 403; L++) { const f = factionFor(L); if (f !== factionFor(L)) o.notDet = true; if (f === MACH_ID) m++; else if (f !== 'bugs') o.badId = true; }
+      o.share = m / 400;
+      window.__faction = 'tithe'; o.ovr = factionFor(1) === MACH_ID; window.__faction = 'bugs'; o.ovrB = false;
+      window.__faction = null; for (let L = 3; L < 60; L++) if (factionFor(L) === MACH_ID) { window.__faction = null; o.ovrB = factionFor(L) === MACH_ID; window.__faction = 'bugs'; o.ovrB = o.ovrB && factionFor(L) === 'bugs'; break; }
+      window.__faction = 'tithe';
+      o.worlds = true;
+      for (let L = 3; L <= 14; L++) { const w = genWorld(L); if (w.faction !== MACH_ID || w.main === 'alpha' || w.roost || w.optional === 'eggs' || w.optional === 'tower' || !w.nests.length || w.nests.some(n => !n.fab || n.holes.length < 2 || n.holes.length > 4 || n.eggs.length)) o.worlds = false; }
+      startMission(6); G.state = 'play'; G.tut = null; G.diff = Object.assign({ speed: 1 }, DIFFS[2]); G.maxAliens = 2000; G.aliens.length = 0;
+      o.gFac = G.faction === MACH_ID;
+      const p = G.player; p.dropT = 0; p.dead = false;
+      const sw = {}; for (const t of ['skitter', 'hunter', 'spitter', 'brute', 'charger', 'spewer', 'flyer', 'burrower']) { const a = spawnAlien(t, p.x + 600, p.y, false, true); sw[t] = a && a.type; }
+      o.swapped = Object.values(sw).every(t => ALIENS[t] && ALIENS[t].mach) && sw.flyer === 'lien' && sw.brute === 'assessor' && sw.spewer === 'levy';
+      const ti = spawnAlien('titan', p.x + 700, p.y, true, true); o.prime = ti.type === 'assessor' && ti.big && ti.hp > 2000;
+      const mix = {}; G.level = 8; for (let i = 0; i < 3000; i++) { const t = alienType(); mix[t] = 1; } o.mix = MACH_TYPES.every(t => mix[t]) && Object.keys(mix).every(t => ALIENS[t].mach);
+      // armour: the Assessor's front plate bounces medium rounds, its rear core takes crits
+      G.aliens.length = 0; const as = spawnAlien('brute', p.x + 400, p.y, true, true); as.ang = 0; as.hp = as.max = 5000;
+      o.front = damageAlien(as, 50, -1, 0, true, 2) === 'bounce'; o.rear = damageAlien(as, 50, 1, 0, true, 2) === 'crit' && as.hp < 5000;
+      // a drop: telegraphed, then units fall in
+      G.aliens.length = 0; startBreach(p.x + 500, p.y, 12); o.drop = G.machDrops.length === 1 && G.breaches.length === 0 && G.breachEv.length === 0;
+      for (let i = 0; i < 360; i++) { buildAlienGrid(); updateMachines(1 / 60); updateAliens(1 / 60); }
+      o.dropped = G.aliens.length >= 4 && G.aliens.every(a => a.d.mach && a.dropIn);
+      // AI: every unit type acts and fires (bolts, rockets) without NaN
+      G.aliens.length = 0; p.hp = 1e9;
+      for (let i = 0; i < 15; i++) { const a = spawnAlien(MACH_TYPES[i % 5], p.x + Math.cos(i) * 350, p.y + Math.sin(i) * 350, true, true); a.emerge = 0; }
+      let bad = 0, bolts = 0, rockets = 0;
+      for (let i = 0; i < 600; i++) { buildAlienGrid(); updateAliens(1 / 60); updateBullets(1 / 60); updateMachines(1 / 60); bolts = Math.max(bolts, BULLETS.filter(b => b.on && b.from === 1 && isBolt(b)).length); rockets = Math.max(rockets, G.machRockets.length);
+        for (const a of G.aliens) if (![a.x, a.y, a.hp, a.vx, a.vy, a.ang].every(Number.isFinite)) bad++; if (![p.x, p.y].every(Number.isFinite)) bad++; }
+      o.ai = bad === 0 && bolts > 0 && rockets > 0; o.aiInfo = { bad, bolts, rockets };
+      // fabricators: explosives seal vents, a dead fabricator counts as a nest
+      const n = G.world.nests[0], n0 = nestsLeft(), hf0 = hiveFactor();
+      for (const h of n.holes) explode(h.x, h.y, 60, 2000, false);
+      o.fab = n.dead && nestsLeft() === n0 - 1 && hiveFactor() < hf0;
+      o.nestWord = nestWord(G.world, 2) === 'Fabricators' && enemyChip(G.world).includes('TITHE');
+      window.__faction = null;
+      startMission(1); o.bugsBack = G.faction === 'bugs' && G.world.nests.every(n => !n.fab) && spawnAlien('skitter', G.player.x + 600, G.player.y, false, true).type === 'skitter';
+      return o;
+    });
+    check(r.early && !r.notDet && !r.badId, 'factionFor: missions 1-2 are always bugs, later ones are fixed per level');
+    check(r.share > 0.25 && r.share < 0.45, 'about 35% of later missions are Tithe (' + (r.share * 100).toFixed(1) + '%)');
+    check(r.ovr && r.ovrB, 'window.__faction overrides the pick');
+    check(r.worlds, 'Tithe maps: fabricators with 2-4 vents, no Cantor, Belfry, brood farm or spore tower');
+    check(r.gFac && r.swapped && r.prime, 'bug spawns become machines on Tithe maps (the extraction titan becomes an Assessor Prime)');
+    check(r.mix, 'the Tithe unit mix uses all 5 machine types and nothing else');
+    check(r.front && r.rear, 'Assessor: front plate bounces medium rounds, the rear core takes crits');
+    check(r.drop && r.dropped, 'a breach becomes a Collector drop that lands machines');
+    check(r.ai, 'every machine type moves and fires bolts and rockets with no NaN (' + JSON.stringify(r.aiInfo) + ')');
+    check(r.fab && r.nestWord, 'explosives in the vents destroy a fabricator, which counts as a nest');
+    check(r.bugsBack, 'the next bug mission is back to normal');
+  }
+
+  console.log('Full Tithe mission in the real loop');
+  {
+    const r = await page.evaluate(async () => {
+      window.__faction = 'tithe'; SAVE.level = 5; SAVE.best = Math.max(SAVE.best, 5);
+      deploy(); __g.god();
+      await new Promise(res => { const t0 = performance.now(), iv = setInterval(() => { if ((G.state === 'play' && G.player.dropT <= 0 && !G.intro) || performance.now() - t0 > 15000) { clearInterval(iv); res(); } }, 100); });
+      const p = G.player, o = { fac: G.faction, hud: (document.getElementById('mission') || {}).textContent || '' };
+      for (let i = 0; i < 20; i++) { const t = Math.random() * 6.28; spawnAlien(MACH_TYPES[i % 5], p.x + Math.cos(t) * 360, p.y + Math.sin(t) * 360, true, true); }
+      startBreach(p.x + 300, p.y + 200, 10);
+      let bad = 0;
+      const tick = async n => { for (let f = 0; f < n; f++) { await new Promise(r => setTimeout(r, 16)); if (![p.x, p.y, p.hp].every(Number.isFinite)) bad++; for (const a of G.aliens) if (![a.x, a.y, a.hp, a.vx, a.vy].every(Number.isFinite)) bad++; } };
+      await tick(200);
+      for (const n of G.world.nests) for (const h of n.holes) killHole(n, h);
+      __g.win(); await tick(60);
+      o.phase = G.phase; o.nests = nestsLeft();
+      startExtraction(); await tick(120);
+      o.bad = bad; o.n = G.aliens.length; o.prime = G.aliens.some(a => a.big) || G.level < 4;
+      window.__faction = null;
+      return o;
+    });
+    check(r.fac === 'tithe' && /TITHE/.test(r.hud), 'the HUD names the Tithe on a machine mission');
+    check(r.bad === 0 && r.n > 0, 'a Tithe firefight, drop and extraction stay finite (' + JSON.stringify(r) + ')');
+    check(r.nests === 0 && r.phase !== 'obj', 'clearing the fabricators and objectives moves on to extraction (' + r.phase + ')');
+  }
+
+  // ---- Day/night cycle and visibility weather (08b-daynight) ----
+  console.log('Day/night and weather');
+  {
+    const r = await page.evaluate(() => {
+      const out = {};
+      const a = envFor(7, 'snow'), b = envFor(7, 'snow');
+      out.stable = JSON.stringify(a) === JSON.stringify(b) && genWorld(7).tod === a.tod && genWorld(7).hour === a.hour;
+      out.m1 = envFor(1, 'spores').tod === 'day' && !envFor(1, 'spores').weather;
+      let neverNight = true; for (let c = 0; c <= MISSION_LIMIT; c += 30) if (todAt((envFor(1, 'spores').hour + c / MISSION_LIMIT * TOD_SPAN) % 24) === 'night') neverNight = false;
+      out.m1night = neverNight;
+      const seen = new Set(), wx = new Set(); let biomeOk = true;
+      for (let l = 2; l < 80; l++) { for (const bi of ['spores', 'ash', 'snow']) { const e = envFor(l, bi); seen.add(e.tod); if (e.weather) { wx.add(e.weather); if (!WEATHER_BY_BIOME[bi].includes(e.weather)) biomeOk = false; } if (!(e.hour >= 0 && e.hour < 24)) biomeOk = false; } }
+      out.all = seen.size === 4 && wx.size === 4 && biomeOk;
+      out.dark = dnLevel(23).dark === 1 && dnLevel(2).dark === 1 && dnLevel(12).dark === 0 && dnLevel(12).k > dnLevel(18.7).k;
+      // sight multipliers: find a night mission without weather, and a day mission with fog
+      const find = f => { for (let l = 2; l < 200; l++) { const pal = PALETTES[(l - 1) % PALETTES.length]; const e = envFor(l, pal.weather); if (f(e)) return l; } return 0; };
+      const nl = find(e => e.tod === 'night' && !e.weather), fl = find(e => e.tod === 'day' && e.weather === 'fog' && e.hour < 13);
+      startMission(nl); G.tut = null; G.clock = 0;
+      out.night = envSight(G.player.x, G.player.y);
+      launchFlare(G.player.x, G.player.y); FLARES[0].t = FLARE_UP + 2;
+      out.flare = envSight(G.player.x, G.player.y);
+      out.ambDark = ambientNow(G.world.pal);
+      startMission(fl); G.tut = null; G.clock = 0; WX.dens = 1;
+      out.fog = envSight(G.player.x, G.player.y);
+      G.tut = { i: 0 }; out.tut = envSight(0, 0); G.tut = null;
+      out.flareCode = (() => { const f = CALLINS.find(c => c.id === 'flare'); if (!f || CALLIN_BY_ID.flare !== f) return false; for (const c of CALLINS) if (c !== f && (c.code.startsWith(f.code) || f.code.startsWith(c.code))) return false; return true; })();
+      out.flareIcon = !!ICON.flare && !!OBJ_ICON.moon;
+      return out;
+    });
+    check(r.stable, 'the time of day and weather are seeded by the level (stable across calls and in genWorld)');
+    check(r.m1 && r.m1night, 'mission 1 starts in daylight, has no weather and never reaches night');
+    check(r.all, 'every time of day and weather turns up, and weather fits the biome');
+    check(r.dark, 'night is dark and noon is the brightest');
+    check(r.night > 0.55 && r.night < 0.65, 'bugs see about 40% less far at night (' + r.night.toFixed(2) + ')');
+    check(r.flare > 0.95, 'standing in a flare\'s light cancels the night bonus (' + r.flare.toFixed(2) + ')');
+    check(r.fog > 0.55 && r.fog < 0.75, 'fog cuts bug sight (' + r.fog.toFixed(2) + ')');
+    check(r.tut === 1, 'the tutorial ignores time of day and weather');
+    check(r.flareCode && r.flareIcon, 'the Lantern Flare code is unique (no prefix either way) and has an icon');
+  }
+
+  // ---- Colonist evacuation and the brood heart (06c-missions2.js, added 2026-12-10) ----
+  console.log('Evacuation and brood heart');
+  {
+    const r = await page.evaluate(() => {
+      const o = {}, seen = {};
+      let prev = mainFor(1); o.rot = prev === 'uplink';
+      for (let L = 2; L <= 40; L++) { const m = mainFor(L); if (m === prev) o.rot = false; prev = m; if (L <= 30) seen[m] = (seen[m] || 0) + 1; }
+      o.seen = seen;
+      const sc = CALLIN_BY_ID.sunder.code; o.codeOk = CALLINS.every(c => c.id === 'sunder' || (!c.code.startsWith(sc) && !sc.startsWith(c.code))) && !['DRLUR', 'DLLRU', 'DLDRL', 'DRRLD'].some(k => k.startsWith(sc) || sc.startsWith(k));
+      o.need = [0, 1, 2, 3].map(evacNeed); o.loss = [0, 1, 2, 3].map(evacLossMax);
+      const lvl = k => { for (let L = 2; L <= 40; L++) if (mainFor(L) === k) return L; };
+      const Le = lvl('evac'), Ld = lvl('demo');
+      { const w = genWorld(Le); const E = w.evac; o.evacGen = !!E && w.terminals.length === 0 && E.path.length >= 2 && freeSpot(E.pad.x, E.pad.y, 30) && Math.hypot(E.pad.x - E.x, E.pad.y - E.y) > 500; }
+      // completion: the goal is met when enough colonists reach the pad
+      startMission(Le); G.state = 'play'; G.result = null; SAVE.difficulty = 1;
+      let E = G.world.evac;
+      o.startCount = E.left === EVAC_TOTAL && E.saved === 0 && E.dead === 0 && !mainDone() && !G.active.some(c => c.id === 'sunder');
+      E.unlocked = true; E.open = true; E.doorT = 1;
+      for (let i = 0; i < E.need; i++) { const c = newColonist(E); E.cols.push(c); E.left--; evacSave(c); }
+      o.done = E.done && mainDone() && doneCount() === 3 && G.result == null;
+      const c0 = G.carried.c, x = newColonist(E); E.cols.push(x); evacSave(x); o.extraPays = G.carried.c === c0 + 1;
+      // friendly fire counts and too many losses fail the mission
+      startMission(Le); G.state = 'play'; G.result = null; E = G.world.evac; E.open = true; E.doorT = 1;
+      const c = newColonist(E); E.cols.push(c); G.player.x = c.x + 2000; buildAlienGrid(); explode(c.x, c.y, 60, 500, true);
+      o.blastKills = c.st === 'dead' && E.dead === 1 && G.evacFF === 1;
+      const b = newColonist(E); E.cols.push(b); o.bullet = m2Bullet({ x: b.x, y: b.y, dmg: 20, from: 0 }) && b.hp === 30;
+      for (let i = 0; E.dead <= evacLossMax(G.diffIdx) && i < 40; i++) { const q = newColonist(E); E.cols.push(q); hurtCol(q, 999, 'bug'); }
+      o.fail = E.failed && G.result === 'lose' && /colonists/i.test(G.failWhy || '');
+      // brood heart: the Sunder Charge is given only here; a miss refunds it, a hit completes the objective
+      G.result = null; startMission(Ld); G.state = 'play'; G.result = null;
+      const H = G.world.heart;
+      o.sunder = G.active.some(c => c.id === 'sunder') && G.bonus.sunder === 1 && !!H;
+      o.heartTough = m2Bullet({ x: H.x, y: H.y, vx: 1, vy: 0, dmg: 999, from: 2 }) && !H.dead;
+      G.player.x = H.x + 3000; G.player.y = H.y;
+      G.bonus.sunder = 0; buildActive(); buildAlienGrid(); chargeLand(H.x + SUNDER_R + 400, H.y); o.farFlag = G.charge && !G.charge.reach;
+      buildAlienGrid(); chargeBlast(G.charge); o.refund = !H.dead && G.bonus.sunder === 1 && G.active.some(c => c.id === 'sunder');
+      G.player.x = H.x + 150; G.player.y = H.y; G.player.dead = false; G.player.dropT = 0; G.player.inv = 0;
+      buildAlienGrid(); chargeLand(H.x + 120, H.y); o.code = G.charge.code.length === 6 && /^[UDLR]+$/.test(G.charge.code);
+      buildAlienGrid(); chargeBlast(G.charge); o.hit = H.dead && mainDone() && !G.charge; o.killsInside = G.player.dead;
+      G.result = null; startMission(1); G.state = 'menu';
+      return o;
+    });
+    check(r.rot && r.seen.evac >= 3 && r.seen.demo >= 3, 'evacuation and brood heart are in the main objective rotation, never twice in a row (' + JSON.stringify(r.seen) + ')');
+    check(r.codeOk, 'the Sunder Charge code is unique and no other code is a prefix of it, or it of them');
+    check(JSON.stringify(r.need) === '[10,12,14,15]' && r.loss.every((l, i) => l === 20 - r.need[i]), 'colonists needed rise with difficulty and losses allowed match (' + r.need + ')');
+    check(r.evacGen, 'an evacuation map has a shelter, a route and a free lifter pad away from the shelter');
+    check(r.startCount, 'an evacuation starts with 20 colonists in the shelter and no Sunder Charge');
+    check(r.done && r.extraPays, 'getting the needed colonists out completes it; extra colonists pay a sample');
+    check(r.blastKills && r.bullet, 'blasts and bullets hurt colonists and count as friendly fire');
+    check(r.fail, 'losing too many colonists fails the mission');
+    check(r.sunder && r.heartTough, 'a brood heart map hands out one Sunder Charge and the heart shrugs off bullets');
+    check(r.farFlag && r.refund, 'a charge that blows up out of reach refunds the stratagem');
+    check(r.code && r.hit && r.killsInside, 'a charge in reach breaks the heart, completes the objective and kills the soldier inside the blast');
+  }
+
+  // ===== Sector war map (10b-warmap.js) =====
+  console.log('Sector war map');
+  {
+    const r = await page.evaluate(() => {
+      const o = {}, keep = JSON.stringify(SAVE), daily = G.daily; G.daily = false;
+      // layout: 6-9 planets, connected, levels contiguous across sectors, deterministic
+      let okLayout = true, prevEnd = 0;
+      for (let s = 1; s <= 12; s++) {
+        const P = warPlanets(s); WAR_MEMO.delete(s); const Q = warPlanets(s);
+        if (P.length < 6 || P.length > 9 || JSON.stringify(P) !== JSON.stringify(Q) || JSON.stringify(P.lanes) !== JSON.stringify(Q.lanes)) okLayout = false;
+        if (P[0].level !== prevEnd + 1) okLayout = false;
+        P.forEach((pl, k) => { if (pl.level !== P[0].level + k || pl.i !== k) okLayout = false; if (k && !pl.adj.some(j => j < k)) okLayout = false; }); // every planet links back toward the landing planet
+        prevEnd = P[P.length - 1].level;
+      }
+      o.layout = okLayout;
+      o.fixed = warPlanets(1)[0].level === 1 && warBase(2) === warPlanets(1).length + 1 && warIndexOf(warPlanets(3)[2].level, 3) === 2;
+      o.stable = JSON.stringify(warPlanets(2).map(p => [p.level, p.x, p.y])) === JSON.stringify([[10, 94, 171], [11, 186, 342], [12, 286, 205], [13, 401, 335], [14, 427, 60], [15, 567, 323], [16, 677, 182], [17, 741, 339], [18, 903, 153]]);
+      o.sig2 = JSON.stringify(warPlanets(2).map(p => [p.level, p.x, p.y]));
+      // save repair and migration
+      const bad = sanitizeSave({ war: { s: 'x', p: [500, -3, 'a'], a: [{ i: 99, left: 0 }, 7], n: -1 } });
+      o.repair = bad.war.s === 1 && JSON.stringify(bad.war.p) === '[100,0,0]' && bad.war.a.length === 1 && bad.war.a[0].i === 11 && bad.war.a[0].left === 1 && bad.war.n === 0;
+      o.oldNull = sanitizeSave({ level: 3 }).war === null && sanitizeSave(null).war === null;
+      replaceSave({ level: 4, best: 4, lib: 0, sector: 1 });
+      let w = warState(); o.migBest = w.p[0] === 100 && w.p[1] === 100 && w.p[2] === 100 && w.p[3] === 0 && warStateOf(w, warPlanets(1), 3) === 'contested';
+      replaceSave({ level: 1, best: 1, lib: 50, sector: 1 });
+      w = warState(); const n1 = warPlanets(1).length; o.migLib = w.p.reduce((a, b) => a + b, 0) === Math.round(0.5 * n1 * 100) && w.p[0] === 100;
+      replaceSave({ level: 30, best: 30, lib: 90, sector: 1 });
+      w = warState(); o.migNoFree = w.p.some(v => v < 100);
+      o.migLevel = (warValidate(), warIndexOf(SAVE.level) >= 0);
+      // unlock rules
+      replaceSave({ level: 1, best: 1, sector: 1 });
+      w = warState(); let P = warPlanets(1);
+      o.freshOpen = P.filter(pl => warStateOf(w, P, pl.i) !== 'locked').map(pl => pl.i).join() === '0';
+      o.noPickLocked = !warPick(P[P.length - 1].level);
+      const g1 = warAfterMission(1, true, 1, false, () => 0.99); // Normal: +60
+      o.gain = g1.from === 0 && g1.to === 60 && g1.gain === 60 && SAVE.level === 1;
+      const g2 = warAfterMission(1, true, 1, false, () => 0.99);
+      o.liberate = g2.to === 100 && g2.opened.length === P[0].adj.length && P[0].adj.every(j => warStateOf(warState(), P, j) === 'contested') && SAVE.level !== 1 && warIndexOf(SAVE.level) > 0;
+      const lv = SAVE.level, k = warIndexOf(lv); warAfterMission(lv, true, 1, false, () => 0.99);
+      const before = warState().p[k]; warAfterMission(lv, false, 1, false, () => 0.99);
+      o.loss = warState().p[k] === Math.max(0, before - 10);
+      o.libSync = SAVE.lib === warLib(warState());
+      // defence events: start, tick, defend, fall
+      replaceSave({ level: 1, best: 1, sector: 1, war: { s: 1, p: P.map((_, i) => (i < 3 ? 100 : 0)), a: [], n: 5 } });
+      const ev = warAfterMission(P[3].level, true, 0, false, () => 0); // rnd 0 = an attack always starts
+      w = warState();
+      o.attack = !!ev.attack && w.a.length === 1 && w.a[0].left === WAR_DEF_LEFT && w.p[w.a[0].i] === 100 && warStateOf(w, P, w.a[0].i) === 'attack';
+      o.suggest = SAVE.level === P[w.a[0].i].level || warSuggest() === P[w.a[0].i].level;
+      const ti = w.a[0].i, other = P.find(pl => warStateOf(w, P, pl.i) === 'contested').level;
+      warAfterMission(other, false, 0, false, () => 0.99);
+      o.tick = warState().a[0].left === WAR_DEF_LEFT - 1;
+      const d = warAfterMission(P[ti].level, true, 0, false, () => 0.99);
+      o.defend = d.defended && warState().a.length === 0 && warState().p[ti] === 100;
+      replaceSave({ level: 1, best: 1, sector: 1, war: { s: 1, p: P.map((_, i) => (i < 3 ? 100 : 0)), a: [{ i: 1, left: 1 }], n: 5 } });
+      const f = warAfterMission(P[3].level, false, 0, false, () => 0.99);
+      o.fall = f.lost.length === 1 && warState().p[1] === 50 && warState().a.length === 0 && warStateOf(warState(), P, 1) === 'contested';
+      // sector freedom
+      replaceSave({ level: P[P.length - 1].level, best: 9, sector: 1, war: { s: 1, p: P.map((_, i) => (i < P.length - 1 ? 100 : 90)), a: [], n: 9 } });
+      const fr = warAfterMission(P[P.length - 1].level, true, 1, false, () => 0.99);
+      o.freed = fr.freed && SAVE.sector === 2 && SAVE.lib === 0 && SAVE.level === warPlanets(2)[0].level && warState().p.every(v => v === 0) && warState().s === 2;
+      // quitting never starts a defence event
+      replaceSave({ level: 1, best: 1, sector: 1, war: { s: 1, p: P.map((_, i) => (i < 3 ? 100 : 0)), a: [], n: 5 } });
+      warQuit(P[3].level); o.quit = warState().a.length === 0;
+      replaceSave(JSON.parse(keep)); G.daily = daily;
+      return o;
+    });
+    check(r.layout, 'every sector has 6-9 planets, connected by lanes, with levels following on from the sector before');
+    check(r.fixed && r.stable, 'the planet to mission level mapping stays stable' + (r.stable ? '' : ' ' + r.sig2));
+    check(r.repair && r.oldNull, 'the war save is repaired, old saves have none');
+    check(r.migBest && r.migLib && r.migNoFree && r.migLevel, 'old saves migrate: won missions and the sector % become liberated planets, never a free sector');
+    check(r.freshOpen && r.noPickLocked, 'a new sector opens only the landing planet; locked planets can not be picked');
+    check(r.gain && r.liberate, 'wins raise the planet, liberating it opens its neighbours and moves on');
+    check(r.loss && r.libSync, 'a loss lowers a contested planet; the sector bar is the planet average');
+    check(r.attack && r.suggest && r.tick, 'defence events hit a liberated planet, are suggested first and count down per mission');
+    check(r.defend && r.fall, 'winning there defends it, running out drops it to contested');
+    check(r.freed, 'liberating every planet frees the sector and starts the next one');
+    check(r.quit, 'an abandoned mission never starts a defence event');
+  }
 } catch (e) {
   failures.push('crashed: ' + (e && e.message || e));
   console.log('  FAIL crashed: ' + (e && e.stack || e));

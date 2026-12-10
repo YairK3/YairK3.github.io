@@ -114,15 +114,14 @@ function lightSprite(rgb) {
   return (FX.lightSprites[rgb] = s);
 }
 
-/* ambient colour: the biome's, darkened slowly as the mission clock runs (dusk), blue in an ion storm, warmer on hot planets. Cached per 2% step. */
+/* ambient colour: the biome's, tinted by the time of day and weather (envAmbient, 08b-daynight), blue in an ion storm, warmer on hot planets. Cached per 0.1 h step. */
 const AMB_CACHE = {};
 function ambientNow(pal) {
   const base = (pal.ambient || AMBIENT).match(/\d+/g).map(Number);
-  const dusk = G.clock != null && typeof MISSION_LIMIT !== 'undefined' ? Math.round(clamp(G.clock / MISSION_LIMIT, 0, 1) * 50) : 0; // 0..50 → up to −28%
   const hz = G.hz ? (G.hz.k === 'ion' && G.hz.on > 0 ? 'i' : G.hz.k === 'heat' ? 'h' : '') : '';
-  const key = pal.name + dusk + hz;
+  const key = pal.name + envAmbKey() + hz;
   if (AMB_CACHE[key]) return AMB_CACHE[key];
-  let [r, g, b] = base; const k = 1 - dusk / 50 * 0.28; r *= k; g *= k; b *= k;
+  let [r, g, b] = envAmbient(base);
   if (hz === 'i') { r = r * 0.6 + 110 * 0.4 * 0.6; g = g * 0.6 + 125 * 0.4 * 0.6; b = b * 0.6 + 190 * 0.4 * 0.6; }
   if (hz === 'h') { r = Math.min(255, r + 14); b *= 0.9; }
   return (AMB_CACHE[key] = 'rgb(' + (r | 0) + ',' + (g | 0) + ',' + (b | 0) + ')');
@@ -181,7 +180,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   }
   // hives: glowing bug-hole throats and pulsing spore stalks (cyan creep light only on creep worlds)
   for (const n of w.nests) {
-    if (!vis(n.x, n.y, 260)) continue;
+    if (!vis(n.x, n.y, 260) || n.fab) continue; // fabricators light themselves in machLights
     if (w.pal.creep) L(n.x, n.y, n.creepR * 1.25, '90,200,220', n.dead ? 0.12 : 0.32);
     if (n.dead) continue;
     for (const h of n.holes) if (!h.dead) { const gl = 0.6 + 0.4 * Math.sin(t * 2 + h.rot); L(h.x, h.y, 80, '255,140,50', 0.45 * gl); E(h.x, h.y, 16, '255,150,60', 0.8 * gl); }
@@ -207,6 +206,9 @@ function renderLighting(w, sx, sy, vis, dt) {
   }
   objLights(L, E);
   walkerLights(L, E);
+  w2Lights(L, E);
+  machLights(L, E, vis);
+  dnLights(L, E, lg, gg, amb, w, vis); // night extras and flares (08b-daynight)
   { const e = w.extract; if (G.phase === 'exfil') for (let k = 0; k < 6; k += 1.5) { const a = (k | 0) / 6 * TAU; L(e.x + Math.cos(a) * 88, e.y + Math.sin(a) * 88, 110, '255,240,200', 0.5); E(e.x + Math.cos(a) * 88, e.y + Math.sin(a) * 88, 8, '255,250,220', 1); }
     if (e.term) E(e.term.x, e.term.y - 2, 12, '255,210,80', G.phase === 'exfil' ? 0.9 : 0.2); }
   if (G.phase === 'exfil') L(w.extract.x, w.extract.y, 260, '255,210,80', 0.45 + 0.1 * Math.sin(t * 3));
@@ -216,6 +218,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   }
   // aliens: glowing eyes and acid sacs
   for (const a of G.aliens) {
+    if (a.d.mach) { if (vis(a.x, a.y, 60)) machLight(a, L, E); continue; }
     if (a.emerge > 0 || a.under || !vis(a.x, a.y, 40)) continue;
     const hx = a.x + Math.cos(a.ang) * a.r * 1.1, hy = a.y + Math.sin(a.ang) * a.r * 1.1;
     E(hx, hy, a.type === 'brute' ? 16 : 10, '255,220,80', a.stalk && !stalkerSeen(a) ? 0.25 : 0.75); // a cloaked Stalker only shows faint eyes
@@ -227,7 +230,8 @@ function renderLighting(w, sx, sy, vis, dt) {
   // projectiles
   for (const b of BULLETS) {
     if (!b.on || !vis(b.x, b.y, 60)) continue;
-    if (b.from === 1) { L(b.x, b.y, 55, '190,255,60', 0.5); E(b.x, b.y, 16, '200,255,80', 0.9); }
+    if (b.from === 1 && isBolt(b)) { L(b.x, b.y, 60, '255,70,40', 0.55); E(b.x, b.y, 16, '255,110,70', 1); }
+    else if (b.from === 1) { L(b.x, b.y, 55, '190,255,60', 0.5); E(b.x, b.y, 16, '200,255,80', 0.9); }
     else if (b.flame) { L(b.x, b.y, 70, '255,130,40', 0.22); E(b.x, b.y, 22, '255,150,60', 0.3); }
     else if (b.blast) { L(b.x, b.y, 90, '255,160,70', 0.6); E(b.x, b.y, 24, '255,180,90', 1); }
     else if (b.pierce) { L(b.x, b.y, 110, '140,220,255', 0.7); E(b.x, b.y, 30, '180,240,255', 1); }
@@ -343,7 +347,7 @@ function postProcess(dt) {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   const pal = G.world.pal, L = biomeLook(pal);
   ctx.fillStyle = FX.vig; ctx.fillRect(0, 0, VW, VH);
-  ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = 0.36; ctx.fillStyle = FX.grade; ctx.fillRect(0, 0, VW, VH);
+  ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = 0.36 * envGradeK(); ctx.fillStyle = FX.grade; ctx.fillRect(0, 0, VW, VH);
   ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 0.7; ctx.fillStyle = L.lift; ctx.fillRect(0, 0, VW, VH); // lifted, tinted blacks (filmic)
   const p = G.player;
   if (p && !p.dead && p.hp < 35) { ctx.globalCompositeOperation = 'saturation'; ctx.globalAlpha = 0.15 + 0.35 * (1 - p.hp / 35); ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, VW, VH); } // low HP: colour drains away
@@ -472,7 +476,7 @@ function drawIntro(dt) {
     ctx.font = '700 ' + Math.round(clamp(VW / 15, 30, 72)) + 'px "Barlow Condensed", sans-serif'; ctx.fillStyle = '#fff';
     ctx.fillText(G.world.name.toUpperCase(), VW / 2, VH * 0.28 + clamp(VW / 15, 30, 72));
     ctx.font = '600 ' + Math.round(clamp(VW / 60, 11, 15)) + 'px "Barlow Condensed", sans-serif'; ctx.fillStyle = '#aab4c0';
-    ctx.fillText('MISSION ' + G.level + ' · ' + storyIntroLine() + (G.world.hazard ? ' · HAZARD: ' + HAZARDS[G.world.hazard].name.toUpperCase() : ''), VW / 2, VH * 0.28 + clamp(VW / 15, 30, 72) + 26);
+    ctx.fillText('MISSION ' + G.level + ' · ' + storyIntroLine() + (G.world.hazard ? ' · HAZARD: ' + HAZARDS[G.world.hazard].name.toUpperCase() : '') + envIntro(), VW / 2, VH * 0.28 + clamp(VW / 15, 30, 72) + 26);
     ctx.globalAlpha = 1;
   }
   if (t > 3.2) G.intro = null;

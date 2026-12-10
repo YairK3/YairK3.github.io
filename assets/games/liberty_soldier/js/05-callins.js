@@ -14,7 +14,7 @@ function cleanLoadout(list) {
 }
 function buildActive() {
   SAVE.loadout = cleanLoadout(SAVE.loadout);
-  const bonus = ['napalm2', 'nuke'].filter(id => (G.bonus[id] || 0) > 0).map(id => CALLIN_BY_ID[id]);
+  const bonus = CALLINS.filter(c => c.bonus && (G.bonus[c.id] || 0) > 0); // uplink rewards and objective stratagems (Sunder Charge, 06c)
   G.active = SAVE.loadout.map(id => CALLIN_BY_ID[id]).concat(bonus, [CALLIN_BY_ID.extract]);
 }
 /* uplink rewards */
@@ -179,7 +179,7 @@ function updateCallins(dt) {
       if (f >= 1) {
         b.landed = true; b.h = 0; AU.play('beacon', 0, b.x, b.y);
         // a beacon that lands on a rock slides to the nearest free spot
-        const big = G.aliens.find(a => a.hp > 0 && (a.type === 'brute' || a.type === 'charger' || a.type === 'titan' || a.type === 'spewer') && d2(a.x, a.y, b.x, b.y) < (a.r + 12) ** 2);
+        const big = G.aliens.find(a => a.hp > 0 && (a.type === 'brute' || a.type === 'charger' || a.type === 'titan' || a.type === 'spewer' || a.d.hvy) && d2(a.x, a.y, b.x, b.y) < (a.r + 12) ** 2);
         if (big && b.c.kind !== 'nuke' && b.c.kind !== 'barrage') { b.stick = big; msg('Beacon stuck to a ' + big.d.name.toLowerCase() + '!', '#ff9a6a'); } // sticky beacon
         else for (let k = 0; k < 30 && !freeSpot(b.x, b.y, 18); k++) { b.x += (b.sx - b.x) * 0.15; b.y += (b.sy - b.y) * 0.15; }
       }
@@ -234,10 +234,11 @@ function stunArea(x, y, R, small, heavy, titan) {
   queryAliens(x, y, R + ALIEN_REACH);
   for (let n = 0; n < nearN; n++) {
     const a = G.aliens[NEAR[n]]; if (a.hp <= 0 || d2(x, y, a.x, a.y) >= (R + a.r) ** 2) continue;
-    a.stun = Math.max(a.stun || 0, a.type === 'titan' ? titan : a.type === 'brute' || a.type === 'charger' || a.type === 'spewer' ? heavy : small);
+    a.stun = Math.max(a.stun || 0, a.type === 'titan' || a.big ? titan : a.type === 'brute' || a.type === 'charger' || a.type === 'spewer' || a.d.hvy ? heavy : small);
     if (a.type === 'brute') a.state = 0;
     else if (a.type === 'charger') { a.state = 0; a.stT = 2; }
     else if (a.type === 'titan') { a.state = 0; a.stT = 3; }
+    else if (a.d.mach) { a.state = 0; a.burstN = 0; a.atkT = Math.max(a.atkT, 0.8); } // a stunned machine loses its aim
   }
 }
 function triggerCallinRaw(b) {
@@ -306,6 +307,7 @@ function triggerCallinRaw(b) {
     }
     burst(x, y, 20, '#ccc', 160, 0.5, 3);
     AU.play('mines', 0, x, y);
+  } else if (c.kind === 'flare') { launchFlare(x, y); // 08b-daynight
   } else if (c.kind === 'pod') {
     G.pods.push({ kind: c.pod, x, y, fall: 1.0, landed: false, used: false, life: 0 });
     AU.play('podfall', 0, x, y);
@@ -336,6 +338,7 @@ function updatePods(dt) {
         } else if (WEAPONS[pod.kind]) {
           pod.weap = makeWeapon(pod.kind); pod.kind = 'weapon';
           if (hasModule('engineering')) pod.weap.mags = Math.min(pod.weap.def.maxMags + 1, pod.weap.mags + 1);
+          if (pod.weap.def.w2) w2PodLand(pod);
         } else if (PACKS[pod.kind]) {
           pod.pack = makePack(pod.kind); pod.kind = 'pack';
         }
@@ -370,7 +373,7 @@ function pickUpWeapon(pod, i) {
   const p = G.player;
   const old = p.weapons[1];
   p.weapons[1] = pod.weap; p.cur = 1; p.reloadT = 0;
-  G.pods.splice(i, 1);
+  if (!w2KeepPod(pod)) G.pods.splice(i, 1); // a tube pod keeps its other tubes
   if (old && old.ammo + old.mags > 0) G.pods.push({ kind: 'weapon', weap: old, x: p.x + rand(-10, 10), y: p.y + rand(-10, 10), fall: 0, landed: true, used: false, life: 0 });
   msg('Picked up ' + pod.weap.def.name, '#4fc3ff');
   AU.play('pickup');
@@ -605,7 +608,7 @@ function startExtraction() {
   if (G.level >= 4 && (G.level >= 6 || Math.random() < 0.6)) { // a Bile Titan comes for the pad
     const e = G.world.extract;
     for (let k = 0; k < 30; k++) { const a = Math.random() * TAU, x = e.x + Math.cos(a) * 800, y = e.y + Math.sin(a) * 800; if (!freeSpot(x, y, 64)) continue; const t = spawnAlien('titan', x, y, true, true); if (t) { t.emerge = 0; t.stT = 4; } break; }
-    msg('BILE TITAN DETECTED', '#ffb21e'); AU.play('alarm');
+    if (G.faction === MACH_ID) { msg('ASSESSOR PRIME DETECTED', '#ff5a48'); AU.play('dropalarm'); } else { msg('BILE TITAN DETECTED', '#ffb21e'); AU.play('alarm'); }
   }
   msg('Heron inbound. Hold the pad!', '#ffd23c');
   AU.play('alarm');
