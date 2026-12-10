@@ -284,14 +284,15 @@ try {
       const o = {};
       startMission(3); G.state = 'play'; G.aliens.length = 0; G.tut = null; const p = G.player; p.dropT = 0; G.cd = {}; p.inv = 0;
       const c = CALLIN_BY_ID.rover; o.icon = !!ICON[c.icon] && !!WSIL.rover; o.uses = usesLeft(c) === 3 && callinReady(c) && !!UNLOCK_COST.rover && CALLINS.indexOf(c) === CALLINS.indexOf(CALLIN_BY_ID.walker) + 1;
-      // physics (pure step): accelerates along the nose up to top speed, can't turn on the spot, brakes then reverses, drifts with the handbrake
+      // physics (pure step): accelerates along the nose up to top speed, pivots only slowly from a stop, U-turns toward the stick (no reverse gear), drifts with the handbrake
       const t = { x: 0, y: 0, a: 0, vx: 0, vy: 0, steer: 0 };
       roverStep(t, 1, 0, false, 0.5, 1); const v1 = t.vx; for (let i = 0; i < 200; i++) roverStep(t, 1, 0, false, 0.05, 1);
       o.accel = v1 > 50 && v1 < ROVER.maxSpd && Math.abs(t.vx - ROVER.maxSpd) < 1 && Math.abs(t.vy) < 1e-6;
-      const s0 = { x: 0, y: 0, a: 0, vx: 0, vy: 0, steer: 0 }; roverStep(s0, 0, 1, false, 0.1, 1); o.noSpin = Math.abs(s0.a) < ROVER.turn * 0.1 * 0.2 + 1e-9;
+      const s0 = { x: 0, y: 0, a: 0, vx: 0, vy: 0, steer: 0 }; roverStep(s0, 0, 1, false, 0.1, 1); o.noSpin = s0.a > 0 && s0.a < ROVER.turn * 0.1 * 0.6 + 1e-9; // S points down the screen: it turns that way, no snap
       roverStep(t, 0, 1, false, 0.1, 1); o.turn = t.a > 0.2; // fast: turns quickly toward the stick
-      const b = { x: 0, y: 0, a: 0, vx: 300, vy: 0, steer: 0 }; o.brake = roverStep(b, -1, 0, false, 0.1, 1) === 'brake' && b.vx < 300 - ROVER.brake * 0.1 + 1;
-      for (let i = 0; i < 40; i++) roverStep(b, -1, 0, false, 0.05, 1); o.rev = b.vx < -50 && b.vx >= -ROVER.rev - 1e-6;
+      const b = { x: 0, y: 0, a: 0, vx: 300, vy: 0, steer: 0 }; for (let i = 0; i < 80; i++) roverStep(b, -1, 0, false, 0.05, 1);
+      o.brake = Math.abs(angDiff(b.a, Math.PI)) < 0.05; o.rev = b.vx < -100 && Math.abs(b.vy) < 40; // A heads left: it swings round and drives that way
+      { const d = { x: 0, y: 0, a: 0, vx: 0, vy: 0, steer: 0 }; for (let i = 0; i < 60; i++) roverStep(d, 0, -1, false, 0.05, 1); o.screenUp = d.vy < -100 && Math.abs(d.a + Math.PI / 2) < 0.05; } // W drives up the screen
       const g1 = { x: 0, y: 0, a: 0, vx: 0, vy: 300, steer: 0 }, g2 = { x: 0, y: 0, a: 0, vx: 0, vy: 300, steer: 0 };
       roverStep(g1, 0, 0, false, 0.1, 1); roverStep(g2, 0, 0, true, 0.1, 1); o.drift = Math.abs(g2.vy) > Math.abs(g1.vy) * 1.5;
       // board, soak, ram, crash, exit
@@ -319,8 +320,8 @@ try {
       return o;
     });
     check(r.icon && r.uses, 'the rover stratagem has an icon, 3 uses, an unlock cost and sits after the walker');
-    check(r.accel && r.noSpin && r.turn, 'it accelerates to top speed along its nose and only turns while moving');
-    check(r.brake && r.rev, 'pushing back brakes first, then reverses (slower)');
+    check(r.accel && r.noSpin && r.turn && r.screenUp, 'it accelerates to top speed along its nose; W/A/S/D drive up/left/down/right on the screen');
+    check(r.brake && r.rev, 'pushing the other way swings the rover round and drives that way (no reverse gear)');
     check(r.drift, 'the handbrake keeps sideways speed: it drifts');
     check(r.board && r.soak, 'E boards it; hits land on the rover and only a share reaches the driver');
     check(r.slow && r.runOver, 'slow bumps shove a skitter, a fast hit runs it over');
@@ -328,6 +329,24 @@ try {
     check(r.crash, 'a fast rock hit bounces it off and dents it');
     check(r.exit && r.eject, 'E gets out; a wrecked rover ejects the driver alive and explodes');
     check(r.blast, 'an empty rover takes blast damage');
+    { // aim zoom + walker steering
+      const z = await page.evaluate(() => {
+        const o = {}; startMission(3); G.state = 'play'; G.aliens.length = 0; G.tut = null; const p = G.player; p.dropT = 0; G.intro = null;
+        const run = () => { for (let i = 0; i < 200; i++) updateZoom(0.05); return G.zoom; };
+        p.weapons[1] = makeWeapon('ccannon'); p.cur = 1; o.cc = run();
+        p.cur = 0; o.rifle = run();
+        p.weapons[1] = makeWeapon('rail'); p.cur = 1; o.rail = run();
+        p.emp = { d: EMP_DEF.atnest }; o.cannon = run(); p.emp = { d: EMP_DEF.hmgnest }; o.hmg = run(); p.emp = null;
+        p.cur = 0; run();
+        // walker: W walks up the screen with the legs swung round quickly
+        const wk = spawnWalker(p.x, p.y); wk.deploy = 0; wk.legA = 0; const y0 = wk.y; boardWalker(p, wk); p.weapons[1] = null;
+        keys.KeyW = true; for (let i = 0; i < 40; i++) pilotWalker(p, 0.05); keys.KeyW = false;
+        o.up = wk.y < y0 - 20 && Math.abs(wk.legA + Math.PI / 2) < 0.05 && wk.vy < -60 && Math.abs(wk.vx) < 20;
+        return o;
+      });
+      check(z.cc < 0.5 && z.rail < 0.5 && z.cannon <= 0.42 && z.hmg < 0.55 && z.rifle > 0.99, 'long-range guns and manned emplacements pull the camera far out, the rifle does not');
+      check(z.up, 'the walker walks up the screen on W with its legs swung round');
+    }
     check(r.limit && r.clean, 'three per mission, nothing carries over');
   }
 
