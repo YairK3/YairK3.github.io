@@ -234,11 +234,13 @@ function machDeath(a, kx, ky) {
 
 /* ---------- drops: a Collector dropship brings the reinforcements ---------- */
 /* replaces startBreach on machine maps: red landing ring and alarm, the dropship sweeps in (2.2 s), units fall one by one, it leaves */
-const DROP_ARRIVE = 2.2;
+const DROP_ARRIVE = 3, DROP_GAP = 0.5, DROP_LINGER = 3.5, SHIP_HP = 1600, SHIP_R = 54, SHIP_FALL = 1.5;
+/* the dropship can be shot down: armoured (hits scale with the weapon's pen), so rockets, the railgun and big blasts bring it down while a rifle only scratches it.
+   Down, it spirals out of the sky, crashes in a blast that kills what it carried and anyone under it. */
 function machDrop(x, y, n) {
   const th = G.level >= 3 && !G.tut && Math.random() < 0.6 ? ['squad', 'heavy', 'artillery', 'blades'][(Math.random() * 4) | 0] : null;
   const mul = th === 'blades' ? 1.3 : th === 'heavy' ? 0.55 : 1, a = Math.random() * TAU;
-  G.machDrops.push({ x, y, t: 0, n: Math.max(4, Math.round(n * 0.65 * mul)), spawned: 0, next: 0, th, dx: Math.cos(a), dy: Math.sin(a), end: 0 });
+  G.machDrops.push({ x, y, t: 0, n: Math.max(4, Math.round(n * 0.65 * mul)), spawned: 0, next: 0, th, dx: Math.cos(a), dy: Math.sin(a), end: 0, hp: SHIP_HP * (G.diff && G.diff.hp || 1), maxHp: SHIP_HP * (G.diff && G.diff.hp || 1), flash: 0, down: 0 });
   G.breachName = th ? { squad: 'SQUAD DROP', heavy: 'HEAVY DROP', artillery: 'ARTILLERY DROP', blades: 'SHEAR DROP' }[th] : 'TITHE DROP';
   msg(G.breachName, '#ff5a48'); AU.play('dropalarm'); AU.play('dropship', 0, x, y); G.breachBanner = 2.5;
 }
@@ -255,9 +257,36 @@ function machDropType(d) {
 function dropShip(d) {
   let f, x, y, h;
   if (d.t < DROP_ARRIVE) { f = 1 - Math.pow(1 - d.t / DROP_ARRIVE, 2); x = d.x - d.dx * (1 - f) * 1500; y = d.y - d.dy * (1 - f) * 1500; h = 90 + (1 - f) * 200; }
+  else if (d.down) { const e = d.t - d.downT, f = Math.min(1, e / SHIP_FALL); x = d.fx + d.dx * e * 150; y = d.fy + d.dy * e * 150; h = d.fh * (1 - f * f); return { x, y, h, spin: e * e * 4 }; }
   else if (!d.end || d.t < d.end) { x = d.x; y = d.y; h = 90 + Math.sin(d.t * 3) * 4; }
   else { const e = d.t - d.end; x = d.x + d.dx * e * e * 700; y = d.y + d.dy * e * e * 700; h = 90 + e * 160; }
-  return { x, y, h };
+  return { x, y, h, spin: 0 };
+}
+const PEN_MUL = pen => pen == null ? 0.05 : pen >= 4 ? 1 : pen >= 3 ? 0.6 : pen >= 2 ? 0.3 : 0.1;
+/* where its hull is on the screen (the ship is drawn raised) */
+function shipPos(d) { const s = dropShip(d); return { x: s.x, y: s.y - s.h * 0.35, h: s.h }; }
+/* damage in raw units, scaled by the weapon's armour penetration; returns true if the hit landed */
+function damageShip(d, dmg, pen) {
+  if (d.down || d.hp <= 0) return false;
+  d.hp -= dmg * PEN_MUL(pen); d.flash = 0.1;
+  if (PEN_MUL(pen) < 0.5) { const q = shipPos(d); sparkHit(q.x, q.y, rand(-100, 100), rand(-100, 100), 3); AU.play('ping', 0, q.x, q.y); }
+  if (d.hp <= 0) shipDown(d);
+  return true;
+}
+function shipDown(d) {
+  const q = shipPos(d), s = dropShip(d);
+  d.down = 1; d.downT = d.t; d.fx = s.x; d.fy = s.y; d.fh = Math.max(40, s.h); d.n = d.spawned; // the troops still aboard go down with it
+  blastFx(q.x, q.y, 60); AU.play('bigboom', 0, q.x, q.y); G.shake = Math.max(G.shake, 8);
+  msg('DROPSHIP SHOT DOWN', '#ffd34a'); bark('fab');
+}
+function shipCrash(d) {
+  const s = dropShip(d); // h is 0 now: x, y is the crash site
+  G.boomSnd = 'bigboom'; explode(s.x, s.y, 120, 420, true, false, 0.8); G.boomSnd = null;
+  blastFx(s.x, s.y, 140); G.shake = Math.max(G.shake, 14);
+  G.fires.push({ x: s.x, y: s.y, r: 95, life: 8, max: 8 });
+  for (let i = 0; i < 26; i++) { const a = Math.random() * TAU, sp = rand(90, 300); const q = part(s.x, s.y, Math.cos(a) * sp, Math.sin(a) * sp, rand(1.2, 2.2), rand(2, 4), i % 3 ? '#4a4f55' : '#ff7a3a', 0.97); q.kind = 1; q.h = 6; q.vh = rand(260, 560); }
+  for (let i = 0; i < 8; i++) { const q = part(s.x, s.y, rand(-40, 40), rand(-40, 40), rand(2, 3.5), 18, 'rgba(40,40,40,.5)', 0.96, 24); q.kind = 3; }
+  decal(s.x, s.y, 80, '', 4);
 }
 
 /* ---------- per frame (from updateMission) ---------- */
@@ -282,18 +311,25 @@ function updateMachines(dt) {
   }
   // Collector drops
   for (let i = G.machDrops.length - 1; i >= 0; i--) {
-    const d = G.machDrops[i]; d.t += dt;
+    const d = G.machDrops[i]; d.t += dt; d.flash = Math.max(0, d.flash - dt);
+    if (d.down) { // falling: fire and smoke trail, then the crash
+      const s = dropShip(d), q = { x: s.x, y: s.y - s.h * 0.35 };
+      if (Math.random() < 0.9) { const p2 = part(q.x + rand(-20, 20), q.y + rand(-10, 10), rand(-20, 20), rand(-20, 20), rand(0.7, 1.3), rand(10, 16), Math.random() < 0.5 ? 'rgba(30,30,30,.55)' : 'rgba(255,120,40,.6)', 0.95, 16); p2.kind = 3; }
+      if (d.t - d.downT >= SHIP_FALL) { shipCrash(d); G.machDrops.splice(i, 1); }
+      continue;
+    }
+    if (d.hp < d.maxHp * 0.5 && Math.random() < 0.5) { const q = shipPos(d), p2 = part(q.x + rand(-25, 25), q.y + rand(-15, 15), rand(-15, 15), rand(-15, 15), rand(0.6, 1.1), rand(8, 12), 'rgba(40,40,40,.5)', 0.95, 12); p2.kind = 3; } // trailing smoke when hurt
     if (d.t >= DROP_ARRIVE && d.spawned < d.n) {
       d.next -= dt;
       if (d.next <= 0) {
-        d.next = 0.22;
+        d.next = DROP_GAP;
         const a = spawnAlien(machDropType(d), d.x + rand(-45, 45), d.y + rand(-45, 45), true, true);
         if (a) { a.emerge = 0.55; a.dropIn = true; pushOut(a, a.r); }
         d.spawned++;
       }
     }
-    if (d.spawned >= d.n && !d.end) d.end = d.t + 0.5;
-    if (d.end && d.t > d.end + 1.8) G.machDrops.splice(i, 1);
+    if (d.spawned >= d.n && !d.end) d.end = d.t + DROP_LINGER;
+    if (d.end && d.t > d.end + 2.6) G.machDrops.splice(i, 1);
   }
   // Levy rockets
   for (let i = G.machRockets.length - 1; i >= 0; i--) {
@@ -545,8 +581,8 @@ function drawMachAir(vis) {
   for (const d of G.machDrops) { // Collector dropship
     const s = dropShip(d); if (!vis(s.x, s.y, 300)) continue;
     const ang = Math.atan2(d.dy, d.dx), k = 1 + s.h / 500;
-    ctx.save(); ctx.globalAlpha = 0.35; ctx.translate(s.x + s.h * 0.45, s.y + s.h * 0.7); ctx.rotate(ang); ctx.fillStyle = '#000'; collectorShape(1); ctx.fill(); ctx.restore(); // shadow
-    ctx.save(); ctx.translate(s.x, s.y - s.h * 0.35); ctx.rotate(ang); ctx.scale(k, k);
+    ctx.save(); ctx.globalAlpha = 0.35; ctx.translate(s.x + s.h * 0.45, s.y + s.h * 0.7); ctx.rotate(ang + s.spin); ctx.fillStyle = '#000'; collectorShape(1); ctx.fill(); ctx.restore(); // shadow
+    ctx.save(); ctx.translate(s.x, s.y - s.h * 0.35); ctx.rotate(ang + s.spin); ctx.scale(k, k);
     const la = Math.atan2(LIGHT_Y, LIGHT_X) - ang, lx = Math.cos(la), ly = Math.sin(la);
     collectorShape(1); ctx.fillStyle = mGrad(70, lx, ly, '#9aa4ae', '#2a3036'); ctx.fill(); ctx.strokeStyle = MP.ink; ctx.lineWidth = 1.5; ctx.stroke();
     ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(-40, -6, 70, 12); ctx.fillStyle = '#1a1d20'; ctx.fillRect(-26, -14, 30, 28); // cargo bay (open while dropping)
@@ -556,7 +592,12 @@ function drawMachAir(vis) {
       ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,120,60,' + (0.55 + 0.25 * Math.sin(G.t * 30 + ex)) + ')'; bE(ctx, ex, ey, 6, 5); ctx.fill(); ctx.globalCompositeOperation = go;
     }
     mEye(58, 0, 4, 5, MP, 1.5);
+    if (d.flash > 0) { collectorShape(1); ctx.fillStyle = 'rgba(255,255,255,' + Math.min(0.7, d.flash * 7) + ')'; ctx.fill(); }
     ctx.restore();
+    if (!d.down && d.hp < d.maxHp && d.t > 0.5 && d.t < (d.end || 1e9) + 1.5) { // hull bar
+      const bx = s.x, by = s.y - s.h * 0.35 - 62 * k, f = Math.max(0, d.hp / d.maxHp);
+      ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillRect(bx - 32, by, 64, 6); ctx.fillStyle = f > 0.5 ? '#ffd34a' : '#ff5a48'; ctx.fillRect(bx - 31, by + 1, 62 * f, 4);
+    }
   }
 }
 function collectorShape() { // top view: a blunt arrowhead hull with swept stub wings
@@ -596,4 +637,24 @@ function drawBolt(b) {
   ctx.strokeStyle = big ? '#ffc080' : '#ff8a70'; ctx.lineWidth = big ? 3.5 : 2.5; ctx.beginPath(); ctx.moveTo(b.x - ux * L * 0.6, b.y - uy * L * 0.6); ctx.lineTo(b.x, b.y); ctx.stroke();
   ctx.fillStyle = '#fff0e0'; ctx.beginPath(); ctx.arc(b.x, b.y, big ? 2.6 : 2, 0, TAU); ctx.fill();
   ctx.globalCompositeOperation = go; ctx.lineCap = 'butt';
+}
+
+/* player shots and blasts against the dropships */
+function bulletShip(b) {
+  for (const d of G.machDrops) {
+    if (d.down) continue;
+    const q = shipPos(d); if (d2(b.x, b.y, q.x, q.y) > SHIP_R * SHIP_R) continue;
+    if (b.pierce) { if (b.shipHit === d) return false; b.shipHit = d; damageShip(d, b.dmg, b.pen); return false; }
+    damageShip(d, b.blast ? (b.impact || 0) : b.dmg, b.blast ? (b.ipen || 5) : b.pen);
+    return true;
+  }
+  return false;
+}
+function shipBlast(x, y, r, dmg) {
+  const pen = r < 60 ? 3 : r < 100 ? 4 : 5;
+  for (const d of G.machDrops) {
+    if (d.down) continue;
+    const q = shipPos(d), dd = Math.sqrt(d2(x, y, q.x, q.y));
+    if (dd < r + SHIP_R) damageShip(d, dmg * (1 - 0.5 * dd / (r + SHIP_R)), pen);
+  }
 }

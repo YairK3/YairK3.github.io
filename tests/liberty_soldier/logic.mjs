@@ -621,6 +621,14 @@ try {
       G.aliens.length = 0; startBreach(p.x + 500, p.y, 12); o.drop = G.machDrops.length === 1 && G.breaches.length === 0 && G.breachEv.length === 0;
       for (let i = 0; i < 360; i++) { buildAlienGrid(); updateMachines(1 / 60); updateAliens(1 / 60); }
       o.dropped = G.aliens.length >= 4 && G.aliens.every(a => a.d.mach && a.dropIn);
+      // the dropship hangs around and can be shot down: rifle rounds barely scratch it, a rocket blast hurts, and the crash cancels the rest of the drop
+      G.aliens.length = 0; G.machDrops.length = 0; startBreach(p.x + 500, p.y, 20); { const d = G.machDrops[0]; d.th = null; const n0 = d.n;
+        for (let i = 0; i < 200; i++) { buildAlienGrid(); updateMachines(1 / 60); } const h0 = d.hp, q = shipPos(d);
+        damageShip(d, 22, 1); const rifle = h0 - d.hp; shipBlast(q.x, q.y, 85, 320); const blast = h0 - rifle - d.hp;
+        o.shipHover = d.spawned > 0 && d.spawned < d.n && !d.down; o.shipArmour = rifle > 0 && rifle < 5 && blast > 150;
+        const aliveBefore = G.aliens.length; damageShip(d, 99999, 5); o.shipDown = d.down === 1 && d.n === d.spawned && d.spawned < n0;
+        for (let i = 0; i < 120; i++) { buildAlienGrid(); updateMachines(1 / 60); } o.shipCrash = G.machDrops.length === 0; o.shipInfo = { rifle, blast, n0, sp: d.spawned, aliveBefore }; }
+      G.machDrops.length = 0; G.aliens.length = 0;
       // AI: every unit type acts and fires (bolts, rockets) without NaN
       G.aliens.length = 0; p.hp = 1e9;
       for (let i = 0; i < 15; i++) { const a = spawnAlien(MACH_TYPES[i % 5], p.x + Math.cos(i) * 350, p.y + Math.sin(i) * 350, true, true); a.emerge = 0; }
@@ -645,6 +653,8 @@ try {
     check(r.mix, 'the Tithe unit mix uses all 5 machine types and nothing else');
     check(r.front && r.rear, 'Assessor: front plate bounces medium rounds, the rear core takes crits');
     check(r.drop && r.dropped, 'a breach becomes a Collector drop that lands machines');
+    check(r.shipHover && r.shipArmour, 'the dropship hovers while it drops units, is armoured against rifles and hurt by blasts');
+    check(r.shipDown && r.shipCrash, 'a shot-down dropship stops its drop and crashes');
     check(r.ai, 'every machine type moves and fires bolts and rockets with no NaN (' + JSON.stringify(r.aiInfo) + ')');
     check(r.fab && r.nestWord, 'explosives in the vents destroy a fabricator, which counts as a nest');
     check(r.bugsBack, 'the next bug mission is back to normal');

@@ -1037,6 +1037,7 @@ function updateBullets(dt) {
       if (b.blast && Math.random() < 0.6) part(b.x, b.y, rand(-20, 20), rand(-20, 20), 0.5, 4, 'rgba(200,200,200,.5)', 0.9, 10);
       if (b.x < 0 || b.y < 0 || b.x > w.W || b.y > w.H || rockHit(b.x, b.y, 0)) { dead = true; if (!b.blast && !b.flame) sparkHit(b.x, b.y, b.vx, b.vy, 4); break; }
       if (G.faction === MACH_ID && bulletFab(b)) { dead = true; break; } // fabricator walls
+      if (G.faction === MACH_ID && b.from !== 1 && G.machDrops.length && bulletShip(b)) { dead = true; break; } // Tithe dropship hull
       if (G.faction === CODA_ID && bulletSpire(b)) { dead = true; break; } // spire crystal
       if (b.from !== 1) {
         hitA = bulletAlienAt(b, b.x, b.y);
@@ -1136,6 +1137,7 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
   if (G.world.clutch) damageEggs(x, y, r, dmg);
   if (G.world.evac) m2Blast(x, y, r, dmg); // colonists, 06c
   if (G.world.pois) poiBlast(x, y, r, dmg); // strongbox doors, 06d
+  if (G.machDrops.length) shipBlast(x, y, r, dmg);
   walkerBlast(x, y, r, dmg);
   roverBlast(x, y, r, dmg);
   empBlast(x, y, r, dmg); // walls and emplacements (05c)
