@@ -6,7 +6,7 @@
 const ROVER = {
   hp: 650, r: 17, half: 15, // two collision circles of r 17, 15 ahead of and behind the centre; drawn about 70 × 42
   accel: 360, maxSpd: 400, rev: 170, brake: 900, roll: 120, // units/s and units/s²
-  turn: 2.6, turnSpd: 150, grip: 7, slide: 1.4, ice: 0.55, // heading rad/s at full speed (less below turnSpd); lateral grip, Shift handbrake, frost worlds
+  turn: 5.2, turnSpd: 150, grip: 7, slide: 1.4, ice: 0.55, // heading rad/s (a bit slower from a stop); lateral grip, Shift handbrake, frost worlds
   gun: { rate: 0.075, dmg: 28, pen: 2, speed: 1150, range: 640, turn: 7, heat: 4, cool: 0.6, lock: 2.2 }, // roof gun: 4 s of fire to overheat
   ram: 110, // below this speed bugs are just shoved aside
   expose: 0.2, // share of the hits on the rover that reach the driver (open top)
@@ -52,7 +52,7 @@ function boardRover(p, c) {
   p.car = c; c.driver = true; p.x = c.x; p.y = c.y; p.r = ROVER.r; p.vx = c.vx; p.vy = c.vy;
   p.reloadT = 0; p.sprint = false; p.diveT = p.proneT = p.jumpT = 0; p.swing = 0;
   c.fireT = 0.3; c.gunA = p.ang;
-  msg('Dustjack: WASD drive, Shift drift, E out', '#4fc3ff');
+  msg('Dustjack: WASD drive (screen directions), Shift drift, E out', '#4fc3ff');
   AU.play('roverstart', 0, c.x, c.y);
 }
 /* climb out on the left (or wherever there is room); eject = thrown clear of a wreck */
@@ -114,35 +114,28 @@ function roverBlast(x, y, r, dmg) { // explode() hook: empty rovers take blast d
 }
 
 /* ---------- physics (pure: tested in logic.mjs) ----------
-   mx, my = the stick in screen directions. The rover turns toward it at a rate that grows with speed and accelerates
-   along its nose; pushing the other way brakes, then reverses. Sideways speed bleeds off by grip (Shift = handbrake: less grip, drift). */
+   Top-down arcade steering: mx, my = the stick in screen directions (W up the screen, D right...). The rover turns toward the
+   stick, always drives toward it (pushing the opposite way is a U-turn, not a reverse) and slows a little while the nose is off.
+   Sideways speed bleeds off by grip (Shift = handbrake: less grip, so it drifts through the turn). */
 function roverStep(c, mx, my, hand, dt, gripMul) {
   const len = Math.min(1, Math.hypot(mx, my));
-  let want = null, mode = 'coast';
-  { const vf0 = c.vx * Math.cos(c.a) + c.vy * Math.sin(c.a);
-    if (len > 0.1) {
-      const dir = Math.atan2(my, mx), off = Math.abs(angDiff(c.a, dir));
-      if (off > 2.2 && vf0 > 40) mode = 'brake';
-      else if (off > 2.2 || (vf0 < -20 && off > 1.4)) { mode = 'rev'; want = dir + Math.PI; }
-      else { mode = 'go'; want = dir; }
-    }
-    if (want != null) { // steering: no turning on the spot
-      const k = clamp(Math.abs(vf0) / ROVER.turnSpd, 0.18, 1) * (hand ? 1.4 : 1), d = angDiff(c.a, want);
-      c.a += clamp(d, -ROVER.turn * k * dt, ROVER.turn * k * dt);
-      c.steer = lerp(c.steer, clamp(d, -0.5, 0.5) * (mode === 'rev' ? -1 : 1), 1 - Math.exp(-dt * 10));
-    } else c.steer = lerp(c.steer, 0, 1 - Math.exp(-dt * 6));
-  }
+  let mode = 'coast', align = 1;
+  if (len > 0.1) {
+    const dir = Math.atan2(my, mx), d = angDiff(c.a, dir), off = Math.abs(d), vf0 = c.vx * Math.cos(c.a) + c.vy * Math.sin(c.a);
+    mode = 'go'; align = clamp(1 - off / 2.2, 0.3, 1); // a sharp turn eases off the throttle
+    const k = clamp(0.55 + Math.abs(vf0) / ROVER.turnSpd, 0.55, 1) * (hand ? 1.5 : 1); // can pivot a little from a stop, quicker while rolling
+    c.a += clamp(d, -ROVER.turn * k * dt, ROVER.turn * k * dt);
+    c.steer = lerp(c.steer, clamp(d, -0.5, 0.5), 1 - Math.exp(-dt * 10));
+  } else c.steer = lerp(c.steer, 0, 1 - Math.exp(-dt * 6));
   const ca = Math.cos(c.a), sa = Math.sin(c.a);
   let vf = c.vx * ca + c.vy * sa, vr = -c.vx * sa + c.vy * ca; // the old velocity in the new heading: what's left over sideways is the drift
   const toward = (v, t, r) => v < t ? Math.min(t, v + r) : Math.max(t, v - r);
-  if (mode === 'go') vf = vf < 0 ? vf + ROVER.brake * dt : vf < ROVER.maxSpd * len ? Math.min(ROVER.maxSpd * len, vf + ROVER.accel * len * dt * (1 - 0.5 * vf / ROVER.maxSpd)) : toward(vf, ROVER.maxSpd * len, ROVER.roll * dt);
-  else if (mode === 'rev') vf = vf > 0 ? vf - ROVER.brake * dt : Math.max(-ROVER.rev * len, vf - ROVER.accel * 0.7 * dt);
-  else if (mode === 'brake') vf = toward(vf, 0, ROVER.brake * dt);
+  if (mode === 'go') { const top = ROVER.maxSpd * len * align; vf = vf < 0 ? vf + ROVER.brake * dt : vf < top ? Math.min(top, vf + ROVER.accel * len * dt * (1 - 0.5 * vf / ROVER.maxSpd)) : toward(vf, top, ROVER.brake * 0.5 * dt); }
   else vf = toward(vf, 0, ROVER.roll * dt);
   if (hand) vf = toward(vf, 0, ROVER.brake * 0.3 * dt);
   vr *= Math.exp(-(hand ? ROVER.slide : ROVER.grip) * (gripMul || 1) * dt);
   c.vx = ca * vf - sa * vr; c.vy = sa * vf + ca * vr;
-  c.thr = mode === 'go' ? len : mode === 'rev' ? -len : 0; c.slip = Math.abs(vr);
+  c.thr = mode === 'go' ? len : 0; c.slip = Math.abs(vr);
   return mode;
 }
 /* rocks: two circles along the body; a hard hit bounces the rover off and dents it. Returns the impact speed (0 = none) */
