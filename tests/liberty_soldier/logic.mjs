@@ -712,6 +712,62 @@ try {
     check(r.code && r.hit && r.killsInside, 'a charge in reach breaks the heart, completes the objective and kills the soldier inside the blast');
   }
 
+  // ===== Points of interest (06d-poi.js) =====
+  console.log('Points of interest');
+  {
+    const r = await page.evaluate(() => {
+      const o = { gen: [], free: true };
+      for (let L = 1; L <= 40; L++) {
+        const w = genWorld(L), w2 = genWorld(L), ks = w.pois.map(q => q.k); G.world = w;
+        if (!['battery', 'mast', 'vault'].every(k => ks.includes(k)) || JSON.stringify(w.pois) !== JSON.stringify(w2.pois)) o.gen.push(L);
+        for (const q of w.pois) { if (!freeSpot(q.x, q.y, 40)) o.free = false; if (q.shells && (q.shells.length !== SHELLS || q.shells.some(s => !freeSpot(s.x, s.y, 12)))) o.free = false; }
+      }
+      const sc = SALVO.code; o.code = CALLINS.every(c => c.id === 'salvo' || (!c.code.startsWith(sc) && !sc.startsWith(c.code)));
+      startMission(4); G.state = 'play'; G.result = null;
+      const p = G.player, w = G.world, P = w.pois, bat = P.find(q => q.k === 'battery'), mast = P.find(q => q.k === 'mast'), vault = P.find(q => q.k === 'vault');
+      p.dropT = 0; p.dead = false; p.inv = 999; p.diveT = 0; p.ragT = 0;
+      o.hidden = P.every(q => !q.found && !q.done) && !G.poiScan && G.poiDone === 0;
+      const at = (x, y) => { p.x = x; p.y = y; buildAlienGrid(); updatePoi(0.016, true); };
+      at(bat.x + 300, bat.y); o.found = bat.found && !vault.found;
+      // battery: carry shells one at a time to the gun
+      const s0 = bat.shells[0]; at(s0.x, s0.y); o.carry = carrying() === s0;
+      at(bat.shells[1].x, bat.shells[1].y); o.oneAtATime = !bat.shells[1].carried;
+      at(bat.x + 60, bat.y); o.load1 = bat.loaded === 1 && !carrying();
+      for (const s of bat.shells.slice(1)) { at(s.x, s.y); at(bat.x + 60, bat.y); }
+      o.armed = bat.done && G.bonus.salvo === 2 && G.active.some(c => c.id === 'salvo');
+      const n0 = G.strikes.length; triggerCallin({ c: SALVO, x: bat.x + 900, y: bat.y, ang: 0 });
+      o.salvo = G.strikes.length - n0 === SALVO_N && bat.salvo.length === SALVO_N && Math.abs(bat.aimTo) < 0.01 && !!strikeShape(SALVO);
+      // strongbox: sealed without a mast, a grenade-sized blast breaks it and spills samples
+      at(vault.x + 70, vault.y); G.termPanel = null; poiInteract(p); o.sealed = !G.termPanel && !vault.open;
+      const ns = w.samples.length; p.x = vault.x + 3000; buildAlienGrid(); explode(vault.x + 40, vault.y, 110, 260, true);
+      o.blast = vault.open && w.samples.length === ns + 3 && w.samples.slice(-3).some(sm => sm.rare);
+      // mast: E starts it, holding near it finishes the scan and reveals every site
+      at(mast.x + 50, mast.y); poiInteract(p); o.mastOn = mast.on;
+      for (let i = 0; i < 1000 && !mast.done; i++) updatePoi(0.05, true);
+      o.scan = mast.done && G.poiScan && P.every(q => q.found);
+      o.rows = poiRows()[0][1] === G.poiDone && G.poiDone === 3;
+      // with a mast online the strongbox takes its code
+      startMission(4); G.state = 'play'; G.result = null; G.poiScan = true;
+      const p2 = G.player, v2 = G.world.pois.find(q => q.k === 'vault'); p2.dropT = 0; p2.x = v2.x + 70; p2.y = v2.y; poiInteract(p2);
+      o.code6 = G.termPanel && G.termPanel.t === v2 && v2.code.length === 6;
+      for (const d of v2.code) termArrow(d); updatePoi(0.016, true); o.codeOpen = v2.open;
+      // Tithe maps get sites too
+      window.__faction = 'tithe'; startMission(5); o.tithe = G.faction === MACH_ID && G.world.pois.length >= 3; delete window.__faction;
+      G.result = null; startMission(1); G.state = 'menu';
+      return o;
+    });
+    check(r.gen.length === 0 && r.free, 'every map has a gun battery, a sounding mast and a strongbox on free ground, the same each time' + (r.gen.length ? ' ' + r.gen : ''));
+    check(r.code, 'the Battery Salvo code is unique and no other code is a prefix of it, or it of them');
+    check(r.hidden && r.found, 'sites start hidden and are found by walking near them');
+    check(r.carry && r.oneAtATime && r.load1, 'shells are carried one at a time and load into the gun');
+    check(r.armed && r.salvo, 'a fully loaded battery grants two Battery Salvos and the gun fires at the beacon');
+    check(r.sealed && r.blast, 'the strongbox stays sealed without a code and a blast breaks it open for samples');
+    check(r.mastOn && r.scan, 'powering the sounding mast reveals every site');
+    check(r.rows, 'cleared sites are counted for the results screen');
+    check(r.code6 && r.codeOpen, 'with a mast online the strongbox opens with its code');
+    check(r.tithe, 'Tithe maps get points of interest too');
+  }
+
   // ===== Sector war map (10b-warmap.js) =====
   console.log('Sector war map');
   {

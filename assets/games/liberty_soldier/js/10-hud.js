@@ -115,6 +115,7 @@ const objIcon = k => '<svg viewBox="0 0 48 48">' + (OBJ_ICON[k] || OBJ_ICON.orde
 function ocIcon(cls, text) {
   if (/\bhz\b/.test(cls)) return 'hazard';
   if (/\benv\b/.test(cls)) return envIconKey(); // 08b-daynight
+  if (/\bpoi\b/.test(cls)) return poiIconKey(text); // 06d
   const t = text.toUpperCase();
   for (const [re, k] of [[/FABRICATOR|DROP/, 'fab'], [/EVACUATE|COLONIST/, 'evac'], [/HEART|SUNDER/, 'heart'], [/UPLOAD/, 'uplink'], [/NEST|BREACH|BROOD|HIVE/, t.includes('BROOD') ? 'eggs' : 'nest'], [/RELAY|CORE/, 'relay'], [/CANTOR/, 'cantor'], [/TOWER/, 'tower'], [/BLACK BOX/, 'blackbox'], [/POST/, 'post'], [/BELFRY/, 'roost'], [/EXTRACT|HERON|PAD/, 'extract'], [/ORDER/, 'order'], [/SAMPLE/, 'samples']]) if (re.test(t)) return k;
   return 'order';
@@ -227,6 +228,7 @@ function updateHUD(dt) {
     else if (w.blackbox) obj += card('y opt' + (G.optDone ? ' ok' : ''), 'BLACK BOX', G.optDone ? '✔' : w.blackbox.carried ? 'CARRYING' : '', '');
     else obj += extraOptCard(card);
     obj += roostCard(card);
+    obj += poiCard(card); // 06d: shell carry, mast, wreck
   } else if (G.result === 'win') obj += card('y ok', 'EXTRACTED', '');
   else if (G.shuttle && G.shuttle.state === 'wait') obj += card('y act', 'BOARD THE HERON', '', 'Stand on the ramp', G.shuttle.board || 0);
   else if (G.shuttle) obj += card('y act', 'HOLD THE PAD', '', 'The Heron is landing');
@@ -336,6 +338,7 @@ function compassMarks(p, w, head, span, px) {
   if (w.tower && !w.tower.dead) add(w.tower.x, w.tower.y, '#ff6a3a', 1);
   if (w.blackbox && !w.blackbox.delivered && !w.blackbox.carried) add(w.blackbox.x, w.blackbox.y, 'rgba(255,210,60,.8)', 1);
   for (const q of objPoints()) add(q[0], q[1], q[2], q[4]);
+  poiCompass(add); // 06d: found sites
   for (const sd of G.sampleDrops) add(sd.x, sd.y, '#7dff8a', 1);
   let near = null; for (const m of CMP_MARKS) if (m.pri > 0 && (!near || m.dist < near.dist)) near = m;
   CMP_MARKS.sort((a, b) => a.sx - b.sx);
@@ -981,7 +984,7 @@ function showResult(win) {
   G.state = 'over'; input.active = false; clearKeys();
   const acc = G.shots ? Math.round(G.hits / G.shots * 100) : 0, w = G.world, di = G.diffIdx;
   const rows = [['Bugs killed', G.kills, ''], ['Accuracy', Math.min(100, acc), '%'], ['Stratagems used', G.stratUsed, ''], ['Reinforcements used', G.deaths, ''], ['Killed by own fire', G.ffDeaths || 0, ''],
-    win ? ['Samples extracted', G.earn ? G.earn.c + G.earn.r : 0, ''] : ['Samples lost', G.samples || 0, ''], ['Mission time', Math.round(G.clock || 0), 'time']].filter(r => r[0] !== 'Killed by own fire' || r[1]); // only show friendly-fire deaths when there were some
+    win ? ['Samples extracted', G.earn ? G.earn.c + G.earn.r : 0, ''] : ['Samples lost', G.samples || 0, ''], ...poiRows(), ['Mission time', Math.round(G.clock || 0), 'time']].filter(r => r[0] !== 'Killed by own fire' || r[1]); // only show friendly-fire deaths when there were some
   const medal = G.medal || '';
   const why = win ? '<p class="lib-res' + (G.earn && G.earn.mult > 1 ? ' up' : '') + '">' + (G.earn && G.earn.mult !== 1 ? 'Pay ×' + G.earn.mult + ' · ' : '') + (G.dayScore ? 'Daily score ' + G.dayScore.score + (G.dayScore.best ? ' (best today)' : '') + ' · ' : '') + 'Bank <i class="smp"></i>' + SAVE.samples.c + ' <i class="smp r"></i>' + SAVE.samples.r + '</p>'
     : '<p class="lib-res down">' + (G.dayScore ? 'Daily score ' + G.dayScore.score + (G.dayScore.best ? ' (best today)' : '') + ' · ' : '') + (G.failWhy || 'Mission failed') + (G.lastCause ? ' · last killed by ' + G.lastCause : '') + (G.salvage ? ' · ' + G.salvage + ' samples salvaged' : G.samples ? ' · samples lost' : '') + '</p>';
