@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-10
+- Briefing: switching mission or planet (the ◀ ▶ picker, the War tab, Daily Op) no longer rebuilds the whole screen. The frame, tabs, footer, planet projector and war map stay put; only the planet name, objectives, chips, Major Order and war info update, and the globe fades to the new surface without restarting its spin.
 - Stratagem tooltips no longer get cut off at the right edge of the loadout panel. The tooltip now sits above the panel, follows the hovered card, flips to the card's right edge near the right side and above it near the bottom, and stays inside the war table.
 - Tithe dropships can be shot down. They now arrive slower and hang over the drop zone for several seconds while units roll out (one every half second). The hull is armoured: rifle rounds barely scratch it, but rockets, the railgun and big blasts (airstrikes, grenades) bring it down. A bar shows its hull once damaged, and it smokes when hurt. Shot down, it spirals out of the sky and crashes in a big explosion that kills whatever it dropped nearby and cancels the troops still aboard.
 - Briefing artwork: the war table now stands on a real Super Destroyer bridge, behind a frosted gunmetal frame with rivets. The planet floats over a holographic projector with light rays, a scanning grid and an orbital ring. Ship modules show cyan blueprints, objectives sit in tactical brackets, primaries have detailed metal renders, armour sets show their helmet and plate, and HOLD TO DEPLOY has a bold hazard-stripe frame.
