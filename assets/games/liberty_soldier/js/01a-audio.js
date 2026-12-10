@@ -358,6 +358,13 @@ const AU = (() => {
     mechstep() { thump(55, 0.35, 0.7); tone(38, 0.3, 'sine', 0.35, 0.6); clank(320, 0.06, 0.03); hiss(0.18, 0.12, 900, 1, 0.4, 0.02); }, // heavy foot down, servo clank
     mechgun() { gun(0.7, 1900, 1200, 55, 1.6, 0.6, 3.5); tone(70, 0.18, 'sine', 0.3, 0.5); }, // autocannon: deeper and fatter than the MG
     mechboot() { tone(90, 0.6, 'sawtooth', 0.06, 2.2, 0, null, 0.2); [330, 440, 660].forEach((f, i) => tone(f, 0.12, 'square', 0.04, 1, 0.3 + i * 0.1)); clank(500, 0.06, 0.05); }, // hatch, servo spin-up, three chirps
+    /* the Dustjack rover (05c-rover) */
+    roverstart() { [0, 0.12, 0.24].forEach(d => { tone(48, 0.1, 'sawtooth', 0.12, 1.3, d); hiss(0.08, 0.08, 400, 1, 1, d); }); tone(70, 0.5, 'sawtooth', 0.1, 1.6, 0.36, null, 0.05); thump(55, 0.25, 0.4, 0.36); }, // starter cranks, the engine catches
+    rovergun() { gun(0.45, 2800, 1700, 95, 0.8, 0.3, 2.4); clank(900, 0.03, 0.01); }, // light roof gun
+    roverhot() { hiss(1.2, 0.2, 3000, 1.5, 0.4, 0, 'highpass', null, 0.05); tone(700, 0.25, 'square', 0.05, 0.5); }, // the gun overheats: steam
+    crash(v) { const k = clamp(v || 0.5, 0.2, 1); clank(rand(140, 200), 0.25 * k, 0); thump(48, 0.4, 0.8 * k); hiss(0.35, 0.3 * k, 1400, 1, 0.3, 0, 'lowpass', grit(2.5)); clank(rand(420, 520), 0.12 * k, 0.04); }, // metal into rock
+    ram(big) { thump(big ? 60 : 90, 0.22, big ? 0.8 : 0.5); hiss(0.12, 0.25, 900, 1, 0.3, 0, 'lowpass', grit(2)); if (big) clank(170, 0.2, 0.02); }, // a bug under the bumper
+    skid() { hiss(0.22, 0.07, rand(2200, 2800), 7, 0.85, 0, 'bandpass', null, 0.03); }, // tyres sliding
     heron() { tone(90, 4, 'sawtooth', 0.05, 1.4, 0, null, 2); hiss(4, 0.25, 1200, 1.5, 1.8, 0, 'bandpass', null, 2); const o = tone(46, 4, 'square', 0.04, 1, 0, null, 2); }, // dropship turbines spooling in
   };
   /* ---- loops ---- */
@@ -386,6 +393,10 @@ const AU = (() => {
     const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; const fg = ctx.createGain(); fg.gain.value = 0.6; f.connect(fg); fg.connect(g); lfo(fg.gain, 13, 0.25); const os = [];
     for (const fr of [95, 190.6]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = fr; o.connect(f); o.start(); os.push([o, fr]); }
     TUNE.beam = k => { const now = ctx.currentTime; for (const [o, fr] of os) o.frequency.setTargetAtTime(fr * (1 + k * 0.5), now, 0.05); b.frequency.setTargetAtTime(2200 + k * 1800, now, 0.05); }; }, vol: 0.2 };
+  LOOP_DEF.engine = { make(g) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 500; f.Q.value = 2; f.connect(g); const t = ctx.createGain(); t.gain.value = 0.9; t.connect(f); lfo(t.gain, 18, 0.25); const os = []; // the rover's engine: a rough two-stroke growl, pitch follows speed
+    for (const [fr, ty] of [[38, 'sawtooth'], [57.3, 'square'], [76.5, 'sawtooth']]) { const o = ctx.createOscillator(); o.type = ty; o.frequency.value = fr; o.connect(t); o.start(); os.push([o, fr]); }
+    const n = src(true); const b = ctx.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = 180; b.Q.value = 1.5; const ng = ctx.createGain(); ng.gain.value = 0.6; n.connect(b); b.connect(ng); ng.connect(g);
+    TUNE.engine = k => { const now = ctx.currentTime; for (const [o, fr] of os) o.frequency.setTargetAtTime(fr * (1 + k * 1.8), now, 0.08); f.frequency.setTargetAtTime(500 + k * 1300, now, 0.1); b.frequency.setTargetAtTime(180 + k * 500, now, 0.1); }; }, vol: 0.16 };
   function tune(name, k) { if (ctx && TUNE[name]) TUNE[name](k); }
   const LOOPS = Object.create(null);
   function src(loop) { const s = ctx.createBufferSource(); s.buffer = noise; s.loop = true; s.start(0, Math.random()); return s; }

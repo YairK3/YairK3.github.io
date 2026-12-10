@@ -209,6 +209,7 @@ function updateCallins(dt) {
   for (let i = G.jets.length - 1; i >= 0; i--) { const j = G.jets[i]; j.t += dt; if (j.t > j.max) G.jets.splice(i, 1); }
   updatePods(dt);
   updateWalkers(dt);
+  updateRovers(dt);
   updateTurrets(dt);
   updateAreaEffects(dt);
 }
@@ -330,6 +331,8 @@ function updatePods(dt) {
           G.pods.splice(i, 1);
         } else if (pod.kind === 'walker') {
           spawnWalker(pod.x, pod.y); G.pods.splice(i, 1);
+        } else if (pod.kind === 'rover') {
+          spawnRover(pod.x, pod.y); G.pods.splice(i, 1);
         } else if (pod.kind === 'shield') {
           const sl = 30 * (hasModule('robotics') ? 1.5 : 1);
           G.shields.push({ x: pod.x, y: pod.y, r: 115, life: sl, max: sl });
@@ -347,7 +350,7 @@ function updatePods(dt) {
     }
     pod.life += dt;
     if (pod.used) { if (pod.life > 20) G.pods.splice(i, 1); continue; }
-    if (p.dead || p.dropT > 0 || p.mech) continue;
+    if (p.dead || p.dropT > 0 || p.mech || p.car) continue;
     const near = d2(p.x, p.y, pod.x, pod.y) < 42 * 42;
     pod.near = near;
     if (!near) continue;
@@ -391,6 +394,7 @@ function interact() {
   if (p.dead) return;
   { const c = carrying(); if (c) { dropCarried(p, true); msg(c === G.world.blackbox ? 'Black box dropped' : 'Power cell dropped'); return; } }
   if (walkerInteract(p)) return;
+  if (roverInteract(p)) return;
   if (objInteract(p)) return;
   for (const c of G.world.caches) if (!c.open && d2(p.x, p.y, c.x, c.y) < 40 * 40) { openCache(c); return; }
   for (const t of G.world.terminals) if (t.inside && !t.unlocked && !t.done) { G.termPanel = { t, input: '', err: 0 }; AU.play('beep', 0); return; } // uplink code panel

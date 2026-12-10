@@ -278,6 +278,59 @@ try {
     check(r.clean, 'walkers and uses do not carry over to the next mission');
   }
 
+  console.log('Dustjack rover (05c-rover)');
+  {
+    const r = await page.evaluate(() => {
+      const o = {};
+      startMission(3); G.state = 'play'; G.aliens.length = 0; G.tut = null; const p = G.player; p.dropT = 0; G.cd = {}; p.inv = 0;
+      const c = CALLIN_BY_ID.rover; o.icon = !!ICON[c.icon] && !!WSIL.rover; o.uses = usesLeft(c) === 3 && callinReady(c) && !!UNLOCK_COST.rover && CALLINS.indexOf(c) === CALLINS.indexOf(CALLIN_BY_ID.walker) + 1;
+      // physics (pure step): accelerates along the nose up to top speed, can't turn on the spot, brakes then reverses, drifts with the handbrake
+      const t = { x: 0, y: 0, a: 0, vx: 0, vy: 0, steer: 0 };
+      roverStep(t, 1, 0, false, 0.5, 1); const v1 = t.vx; for (let i = 0; i < 200; i++) roverStep(t, 1, 0, false, 0.05, 1);
+      o.accel = v1 > 50 && v1 < ROVER.maxSpd && Math.abs(t.vx - ROVER.maxSpd) < 1 && Math.abs(t.vy) < 1e-6;
+      const s0 = { x: 0, y: 0, a: 0, vx: 0, vy: 0, steer: 0 }; roverStep(s0, 0, 1, false, 0.1, 1); o.noSpin = Math.abs(s0.a) < ROVER.turn * 0.1 * 0.2 + 1e-9;
+      roverStep(t, 0, 1, false, 0.1, 1); o.turn = t.a > 0.2; // fast: turns quickly toward the stick
+      const b = { x: 0, y: 0, a: 0, vx: 300, vy: 0, steer: 0 }; o.brake = roverStep(b, -1, 0, false, 0.1, 1) === 'brake' && b.vx < 300 - ROVER.brake * 0.1 + 1;
+      for (let i = 0; i < 40; i++) roverStep(b, -1, 0, false, 0.05, 1); o.rev = b.vx < -50 && b.vx >= -ROVER.rev - 1e-6;
+      const g1 = { x: 0, y: 0, a: 0, vx: 0, vy: 300, steer: 0 }, g2 = { x: 0, y: 0, a: 0, vx: 0, vy: 300, steer: 0 };
+      roverStep(g1, 0, 0, false, 0.1, 1); roverStep(g2, 0, 0, true, 0.1, 1); o.drift = Math.abs(g2.vy) > Math.abs(g1.vy) * 1.5;
+      // board, soak, ram, crash, exit
+      const rv = spawnRover(p.x + 30, p.y); rv.deploy = 0;
+      o.board = roverInteract(p) && p.car === rv && rv.driver && p.r === ROVER.r;
+      const hp0 = p.hp, rh0 = rv.hp; hurtPlayer(50, false, p.x + 30, p.y); o.soak = rv.hp < rh0 && p.hp < hp0 && hp0 - p.hp <= (rh0 - rv.hp) * 0.5;
+      rv.a = 0; rv.x = p.x; rv.y = p.y;
+      const sk = spawnAlien('skitter', rv.x + 30, rv.y, true, true); sk.emerge = 0; sk.d = ALIENS.skitter;
+      rv.vx = 60; rv.vy = 0; buildAlienGrid(); roverRam(rv, 0.016); o.slow = sk.hp > 0;
+      sk.ramT = 0; sk.x = rv.x + 30; sk.y = rv.y; rv.vx = 350; buildAlienGrid(); roverRam(rv, 0.016); o.runOver = sk.hp <= 0;
+      G.aliens.length = 0;
+      const br = spawnAlien('brute', rv.x + 40, rv.y, true, true); br.emerge = 0; br.x = rv.x + 40; br.y = rv.y; const bh = br.hp, ch = rv.hp;
+      rv.vx = 350; buildAlienGrid(); roverRam(rv, 0.016); o.heavy = br.hp < bh && rv.hp < ch && rv.vx < 100;
+      G.aliens.length = 0;
+      const rk = { x: rv.x + 60, y: rv.y, r: 30 }; const keep = rocksAt; rocksAt = () => [rk]; rv.vx = 380; rv.vy = 0; const ch2 = rv.hp;
+      rv.x += 30; roverCollide(rv); rocksAt = keep; o.crash = rv.vx < 0 && rv.hp < ch2 && Math.hypot(rv.x - rk.x, rv.y - rk.y) >= 30 * 0.95 + ROVER.r - 0.01;
+      rv.vx = rv.vy = 0; roverKey('KeyE'); o.exit = !p.car && p.r === 13 && !rv.driver;
+      // destroyed with the driver inside: ejected (alive), the rover is gone and blew up
+      roverInteract(p); p.hp = 100; p.inv = 0; G.booms.length = 0; hurtPlayer(1e4 / G.diff.dmg, false); buildAlienGrid(); updateRovers(0.016);
+      o.eject = !p.car && !G.rovers.includes(rv) && rv.dead && G.booms.length > 0;
+      // empty rovers take blast damage; uses and rovers reset per mission
+      const r2 = spawnRover(p.x + 300, p.y); r2.deploy = 0; buildAlienGrid(); explode(r2.x, r2.y, 60, 200, true, true); o.blast = r2.hp < r2.maxHp;
+      G.uses.rover = 3; o.limit = !callinReady(c) && notReadyReason(c) === 'no uses left';
+      startMission(4); o.clean = G.rovers.length === 0 && !G.player.car && !(G.uses.rover);
+      return o;
+    });
+    check(r.icon && r.uses, 'the rover stratagem has an icon, 3 uses, an unlock cost and sits after the walker');
+    check(r.accel && r.noSpin && r.turn, 'it accelerates to top speed along its nose and only turns while moving');
+    check(r.brake && r.rev, 'pushing back brakes first, then reverses (slower)');
+    check(r.drift, 'the handbrake keeps sideways speed: it drifts');
+    check(r.board && r.soak, 'E boards it; hits land on the rover and only a share reaches the driver');
+    check(r.slow && r.runOver, 'slow bumps shove a skitter, a fast hit runs it over');
+    check(r.heavy, 'ramming a brute hurts both and stops the rover');
+    check(r.crash, 'a fast rock hit bounces it off and dents it');
+    check(r.exit && r.eject, 'E gets out; a wrecked rover ejects the driver alive and explodes');
+    check(r.blast, 'an empty rover takes blast damage');
+    check(r.limit && r.clean, 'three per mission, nothing carries over');
+  }
+
   console.log('Descants, Belfry and Undertones');
   {
     const r = await page.evaluate(() => {
