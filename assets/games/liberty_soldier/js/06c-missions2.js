@@ -57,7 +57,8 @@ function genEvac(w, slots, rnd, clear, around) {
 }
 function genDemo(w, slots, rnd) {
   slots.sort((a, b) => d2(b.x, b.y, w.start.x, w.start.y) - d2(a.x, a.y, w.start.x, w.start.y)); // farthest from the landing zone
-  const s = slots.find(q => d2(q.x, q.y, w.extract.x, w.extract.y) > (SUNDER_R + 500) ** 2) || slots[0];
+  const m = SUNDER_R + 200, inside = q => q.x > m && q.y > m && q.x < w.W - m && q.y < w.H - m, far = q => d2(q.x, q.y, w.extract.x, w.extract.y) > (SUNDER_R + 500) ** 2; // room for the whole blast inside the map
+  const s = slots.find(q => far(q) && inside(q)) || slots.find(far) || slots[0];
   w.heart = { x: s.x, y: s.y, r: 46, dead: false, ph: rnd() * TAU };
   w.terminals = [];
 }
@@ -218,7 +219,7 @@ function updateEvac(dt, alive) {
   const w = G.world, E = w.evac, p = G.player; if (!E || G.tut) return;
   const L = lvlScale(G.level);
   solidRing(E.x, E.y, 46);
-  if (!E.seen && alive && d2(p.x, p.y, E.x, E.y) < 700 * 700) { E.seen = true; msg('Shelter ahead: open it at the console', '#4fc3ff'); }
+  if (!E.seen && alive && d2(p.x, p.y, E.x, E.y) < 700 * 700) { E.seen = true; if (!E.open) msg('Shelter ahead: open it at the console', '#4fc3ff'); }
   if (G.termPanel && G.termPanel.t === E && (!alive || d2(p.x, p.y, E.con.x, E.con.y) > 70 * 70)) G.termPanel = null;
   if (!E.open) {
     if (!E.unlocked) return;
