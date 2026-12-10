@@ -264,6 +264,18 @@ const AU = (() => {
     stim() { hiss(0.08, 0.15, 5000, 2, 1, 0, 'bandpass'); hiss(0.3, 0.18, 6000, 1, 0.3, 0.05); tone(700, 0.3, 'sine', 0.15, 1.5, 0.05); },
     heart() { tone(55, 0.14, 'sine', 0.5, 0.7); tone(55, 0.12, 'sine', 0.38, 0.7, 0.2); },
     injury() { hiss(0.04, 0.3, 2600, 3, 0.5, 0, 'bandpass'); tone(120, 0.28, 'triangle', 0.28, 0.55); tone(380, 0.18, 'sine', 0.07, 0.6, 0.07); }, // a limb takes a bad hit: crack and a dull thud
+    // the Tithe (04f-machines): bolts, servos, metal feet, the drop alarm and the Collector's engines
+    bolt() { tone(rand(980, 1150), 0.09, 'sawtooth', 0.09, 0.3); hiss(0.05, 0.22, 3200, 2, 0.5, 0, 'bandpass', grit(2)); tone(rand(180, 220), 0.06, 'square', 0.08, 0.5); },
+    hbolt() { tone(rand(520, 600), 0.14, 'sawtooth', 0.12, 0.35); hiss(0.08, 0.32, 1600, 1.5, 0.4, 0, 'bandpass', grit(3)); tone(90, 0.12, 'sine', 0.3, 0.5); },
+    spinup() { tone(220, 0.7, 'sawtooth', 0.05, 4, 0, null, 0.3); tone(110, 0.7, 'square', 0.025, 3, 0, null, 0.3); },
+    servo(n) { const k = Math.min(3, 1 + ((n || 1) / 5) | 0); for (let i = 0; i < k; i++) { const t = i * 0.07 + Math.random() * 0.05; tone(rand(340, 520), 0.16, 'sawtooth', 0.022, rand(1.3, 1.7), t); tone(rand(1400, 1800), 0.1, 'sine', 0.012, 0.8, t); } },
+    mstep(n) { const v = n || 1; clank(rand(170, 230), 0.05 * v); tone(rand(55, 70), 0.12, 'sine', 0.14 * v, 0.6); hiss(0.05, 0.05 * v, 900, 2, 0.6, 0, 'bandpass'); },
+    mdie(big) { clank(rand(280, 380), big ? 0.22 : 0.14); hiss(0.35, big ? 0.35 : 0.22, 2600, 3, 0.25, 0, 'bandpass'); tone(rand(700, 900), 0.3, 'square', 0.035, 0.15, 0.03); tone(rand(70, 90), 0.25, 'sine', big ? 0.4 : 0.2, 0.5); },
+    dropalarm() { for (let i = 0; i < 3; i++) { tone(330, 0.28, 'square', 0.07, 2.6, i * 0.34, null, 0.02); tone(165, 0.28, 'sawtooth', 0.05, 2.6, i * 0.34, null, 0.02); } }, // three rising whoops
+    dropship() { hiss(2.6, 0.28, 320, 1, 2.2, 0, 'lowpass', null, 0.8); tone(58, 2.6, 'sawtooth', 0.05, 1.5, 0, null, 0.8); tone(116, 2.2, 'square', 0.015, 1.4, 0.3, null, 0.6); },
+    rlaunch() { tone(150, 0.12, 'square', 0.12, 0.5); hiss(0.6, 0.35, 1500, 1, 0.35, 0, 'lowpass', grit(2)); tone(90, 0.5, 'sawtooth', 0.06, 2, 0.05); },
+    lockon() { tone(1760, 0.05, 'square', 0.05); },
+    fabpress() { tone(72, 0.3, 'sine', 0.25, 0.5); clank(240, 0.08, 0.05); hiss(0.25, 0.1, 700, 1, 0.5, 0.05); },
     pdeath() { tone(140, 0.7, 'sawtooth', 0.3, 0.3); tone(55, 1, 'sine', 0.5, 0.5, 0.1); },
     /* ---- interface ---- */
     beep(n) { tone(520 + (n || 0) * 80, 0.06, 'square', 0.12); },

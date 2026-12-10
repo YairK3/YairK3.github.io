@@ -187,7 +187,7 @@ function buildWorldArt(w) {
   buildSprites(pal);
   ART.world = w; GT.w = null; RS.list.length = 0; // baked ground tiles and rock sprites are stale
   for (const n of w.nests) {
-    if (!pal.creep) bakeNestDirt(n, pal); else bakeCreep(n, pal);
+    if (n.fab) bakeFabPad(n, pal); else if (!pal.creep) bakeNestDirt(n, pal); else bakeCreep(n, pal);
   }
   for (const rk of w.rocks) { // facet colours from the light direction
     const n = rk.out.length / 2; rk.faces = [];
@@ -551,7 +551,7 @@ function drawGround(w, vis, L, T, R, B) {
     ctx.globalAlpha = n.dead ? 0.55 : 1;
     ctx.drawImage(n.creepCv, n.x - n.creepS / 2, n.y - n.creepS / 2, n.creepS, n.creepS);
     ctx.globalAlpha = 1;
-    if (n.dead || !w.pal.creep) continue;
+    if (n.dead || !w.pal.creep || n.fab) continue;
     for (const s of n.spores) {
       const x = n.x + s.x + Math.sin(G.t * 0.6 + s.ph) * 8, y = n.y + s.y + Math.cos(G.t * 0.5 + s.ph) * 6, a = G.t * 0.8 + s.ph;
       ctx.strokeStyle = 'rgba(120,255,235,.55)'; ctx.lineWidth = 1.2; ctx.beginPath();
@@ -627,6 +627,7 @@ function drawMaw(m) {
 
 /* ---------- bug nest: holes on raised dirt mounds + spore stalks ---------- */
 function drawNest(n) {
+  if (n.fab) { drawFab(n); return; } // a Tithe fabricator (04f-machines)
   for (const s of n.stalks) { // veined bulb on a fleshy stalk, breathing
     const pu = 0.6 + 0.4 * Math.sin(G.t * 3 + s.ph), sway = Math.sin(G.t * 1.2 + s.ph) * 2, bx = s.x + sway * 1.5, by = s.y - 16, br = 9 + pu * 1.5;
     ctx.fillStyle = 'rgba(0,0,0,.32)'; ctx.beginPath(); ctx.ellipse(s.x + 9, s.y + 6, 13, 6, 0.4, 0, TAU); ctx.fill();
@@ -963,6 +964,7 @@ function bugJaws(a, R, open, dark) { // animated mandibles (and antennae on the 
   }
 }
 function drawAlien(a) {
+  if (a.d && a.d.mach) { drawMachine(a); return; }
   if (a.type === 'flyer') { drawFlyerShadow(a); drawFlyer(a); return; }
   if (a.under) { drawMound(a); return; }
   bugCheck();
@@ -1134,6 +1136,7 @@ function bugCorpse(type, R) {
 function drawCorpse(d) {
   const age = G.t - d.t0;
   if (age > 20) { d.on = false; return; }
+  if (ALIENS[d.type] && ALIENS[d.type].mach) { drawMachWreck(d); return; }
   if (!BUG_ART[d.type]) return;
   bugCheck();
   const c = bugCorpse(d.type, d.r), vs = BUG_VS[d.type], sink = 1 - Math.min(1, age / 20) * 0.12; // slowly settles

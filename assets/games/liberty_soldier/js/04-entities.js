@@ -228,7 +228,7 @@ function hurtPlayer(dmg, quiet, sx, sy) {
     if (dmg <= 0) { if (!quiet) AU.play('shieldhit'); return; }
   }
   const hpBefore = p.hp;
-  p.hp -= dmg; p.calmT = 0; G.lastHit = G.hitBy || 'the bugs';
+  p.hp -= dmg; p.calmT = 0; G.lastHit = G.hitBy || (G.faction === MACH_ID ? 'the Tithe' : 'the bugs');
   if (hpBefore >= 35 && p.hp < 35 && p.hp > 0) bark('lowhp'); p.hurtT = Math.max(p.hurtT, quiet ? 0.12 : 0.3);
   if (!quiet) { G.shake = Math.max(G.shake, clamp(4 + dmg * 0.25, 3, 14)); AU.play('hurt'); burst(p.x, p.y, 6, '#d33', 90, 0.4, 3); if (dmg >= 30) AU.muffle(0.4); }
   if (sx != null) { const h = HITDIR[hitIdx]; hitIdx = (hitIdx + 1) % HITDIR.length; h.ang = Math.atan2(sy - p.y, sx - p.x); h.t = 0.8; }
@@ -558,6 +558,7 @@ function queryAliens(x, y, rad) {
 
 function spawnAlien(type, x, y, aggro, force) {
   if (G.aliens.length >= (force ? G.maxAliens * 2 : G.maxAliens)) return null; // forced spawns (breaches, the titan) may pass the cap, but not without end
+  const was = type; if (G.faction === MACH_ID) type = machSwap(type); // Tithe maps: bug types become machines (04f-machines)
   const d = ALIENS[type];
   const hp = d.hp * (1 + (lvlScale(G.level) - 1) * 0.08) * G.diff.hp;
   const a = {
@@ -572,6 +573,7 @@ function spawnAlien(type, x, y, aggro, force) {
   }
   if (d.fly) { a.h = 0; a.orbR = rand(150, 210); a.stT = rand(1.5, 3); }
   if (d.under) { a.under = true; a.stT = 1.5; }
+  if (d.mach) machInit(a, was);
   G.aliens.push(a);
   return a;
 }
@@ -579,6 +581,7 @@ function spawnAlien(type, x, y, aggro, force) {
 function stalkerSeen(a) { const p = G.player; return a.reveal > 0 || a.burn > 0 || a.slow > 0 || a.stun > 0 || d2(a.x, a.y, p.x, p.y) < 110 * 110; }
 /* bug mix: relative weights that are normalised, so the odds always add up to 100% and skitters stay part of the swarm */
 function alienType() {
+  if (G.faction === MACH_ID) return machType();
   const L = G.level;
   const w = [
     ['skitter', Math.max(30, 60 - L * 3)],
@@ -623,11 +626,12 @@ function alertPatrol(pt, spotter) {
   for (const m of pt.members) if (m.hp > 0) m.aggro = true;
   const caller = pt.members.find(m => m.hp > 0 && (m.type === 'skitter' || m.type === 'hunter')) || spotter;
   caller.calling = 3; caller.callMax = 3;
-  msg('A bug is calling for help: kill it!', '#ff9a3a'); AU.play('roar');
+  if (G.faction === MACH_ID) { msg('A ' + caller.d.name + ' is calling a drop: kill it!', '#ff5a48'); AU.play('lockon'); } else { msg('A bug is calling for help: kill it!', '#ff9a3a'); AU.play('roar'); }
 }
 /* bug breach: the ground cracks open with an orange glow, then 10-20 bugs climb out one after another */
 function startBreach(x, y, n) {
   for (let k = 0; k < 10 && !freeSpot(x, y, 40); k++) { x += rand(-40, 40); y += rand(-40, 40); }
+  if (G.faction === MACH_ID) return machDrop(x, y, n); // the Tithe drops in from a Collector instead
   const th = G.level >= 3 && !G.tut && Math.random() < 0.6 ? ['swarm', 'pack', 'heavy', 'artillery'][(Math.random() * 4) | 0] : null; // themed breaches: a clear threat to answer
   const mul = th === 'swarm' ? 1.4 : th === 'heavy' ? 0.5 : 1;
   G.breachEv.push({ x, y, t: 0, n: Math.max(4, Math.round(n * 0.65 * mul)), spawned: 0, next: 0, th }); // breaches were too big: 65%, at least 4
@@ -666,7 +670,7 @@ const HEAVY_TURN = 1.1;
 function heavyTurn(a, dx, dy, dt, rate) { const d = angDiff(a.ang, Math.atan2(dy, dx)); a.ang += clamp(d, -rate * dt, rate * dt); }
 function bugHit(dmg, a) { const p = G.player; if (p.diveT > 0.2 || p.jumpT > 0) return; for (const sh of G.shields) if (d2(p.x, p.y, sh.x, sh.y) < sh.r * sh.r && d2(a.x, a.y, sh.x, sh.y) >= sh.r * sh.r) return;
   const hp0 = p.hp; hurtPlayer(dmg, false, a.x, a.y);
-  if (!p.dead) injHit(hp0 - p.hp, a.type === 'brute' || a.type === 'charger' || a.type === 'titan' ? 'heavy' : Math.abs(angDiff(p.ang, Math.atan2(a.y - p.y, a.x - p.x))) < 1 ? 'front' : 'side'); } // heavy hits can injure a limb
+  if (!p.dead) injHit(hp0 - p.hp, a.type === 'brute' || a.type === 'charger' || a.type === 'titan' || a.d.hvy ? 'heavy' : Math.abs(angDiff(p.ang, Math.atan2(a.y - p.y, a.x - p.x))) < 1 ? 'front' : 'side'); } // heavy hits can injure a limb
 /* Descant (flyer): ignores rocks, circles you, then screeches, hovers 0.6 s (its dive spot shows as a growing shadow) and dives
    through that spot; one hit, then it climbs away. Only one Descant starts a dive every 0.5 s. a.h = drawn height. Writes FLY. */
 const FLY = { x: 0, y: 0, s: 0 };
@@ -761,9 +765,10 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
     if (pen === arm) { dmg *= 0.5; kind = 'half'; }
   }
   a.hp -= dmg; if (!quiet) a.flash = 0.08; a.aggro = true; if (a.stalk && !quiet) a.reveal = 1.5;
-  const kb = a.type === 'brute' || a.type === 'charger' || a.type === 'titan' ? 0.02 : a.type === 'spewer' ? 0.06 : 0.12;
+  const kb = a.type === 'brute' || a.type === 'charger' || a.type === 'titan' || a.d.hvy ? 0.02 : a.type === 'spewer' ? 0.06 : 0.12;
   a.vx += kx * kb; a.vy += ky * kb;
-  if (!quiet) { const kl = Math.hypot(kx, ky) || 1; ichor(a.x + kx / kl * a.r * 0.4, a.y + ky / kl * a.r * 0.4, kx, ky, 3, Math.random() < 0.5 ? '#d8901e' : '#a8620e', 170); } // bile spray
+  if (!quiet && a.d.mach) machHitFx(a, kx, ky);
+  else if (!quiet) { const kl = Math.hypot(kx, ky) || 1; ichor(a.x + kx / kl * a.r * 0.4, a.y + ky / kl * a.r * 0.4, kx, ky, 3, Math.random() < 0.5 ? '#d8901e' : '#a8620e', 170); } // bile spray
   if (a.hp <= 0) {
     G.kills++; if (!a.tut) orderTick(a.type, 1);
     if (a.type === 'titan') { G.booms.push({ x: a.x, y: a.y, r: 160, t: 0, max: 1 }); burst(a.x, a.y, 60, '#ffb21e', 260, 1.2, 5); G.shake = Math.max(G.shake, 18); AU.play('bigboom', 0, a.x, a.y); msg('Bile Titan down!', '#ffb21e'); }
@@ -771,14 +776,15 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
     if (mine) { G.streak = G.t - (G.lastKillT || 0) < 3 ? (G.streak || 0) + 1 : 1; G.lastKillT = G.t; }
     const chain = G.streak; // kill confirm: a tick that climbs with the chain, and a 2-frame hitstop for kills near you
     if (!quiet && !a.tut && mine) { AU.play('killtick', chain); if (kind === 'crit') AU.play('crit'); const pp = G.player; if (SAVE.acc.stop && G.stop < 0.02 && d2(a.x, a.y, pp.x, pp.y) < 450 * 450) G.stop = 0.02; }
-    if (mine && G.streak >= 5) { bark('kills'); G.streak = 0; }
+    if (mine && G.streak >= 5) { bark(a.d.mach ? 'killsM' : 'kills'); G.streak = 0; }
+    if (a.d.mach) machDeath(a, kx, ky); else {
     burst(a.x, a.y, a.type === 'brute' ? 26 : 12, a.d.color, 140, 0.6, 3.5);
     burst(a.x, a.y, 6, a.d.dark, 80, 0.8, 4);
     ichor(a.x, a.y, kx || 1, ky, a.r > 16 ? 16 : 9, '#e09a24', 260); ichor(a.x, a.y, -(kx || 1), -ky, 5, '#9a5a10', 140); // gush of ichor
     decal(a.x, a.y, a.r * 1.5, 'rgba(230,160,30,.45)', 1); // bile splat
     const cd = decal(a.x, a.y, a.r, '', 3); cd.type = a.type; cd.rot = a.ang; // corpse, stays 20 s
-    AU.play('die', 0, a.x, a.y);
-    if (a.type === 'brute' || a.type === 'charger' || a.type === 'spewer' || a.type === 'titan') { G.stop = 0.06; G.shake = Math.max(G.shake, 8); } // a beat of hitstop on heavy kills
+    AU.play('die', 0, a.x, a.y); }
+    if (a.type === 'brute' || a.type === 'charger' || a.type === 'spewer' || a.type === 'titan' || a.d.hvy) { G.stop = 0.06; G.shake = Math.max(G.shake, 8); } // a beat of hitstop on heavy kills
   } else if (!quiet) AU.play(kind === 'crit' ? 'crit' : 'hit', 0, a.x, a.y);
   return kind;
 }
@@ -826,8 +832,11 @@ function updateAliens(dt) {
     if (dist < 400) nearN2++;
     if (a.calling > 0) { // calling for help: stands still in an orange spore plume
       a.calling -= dt; spd = 0;
-      if (Math.random() < dt * 20) { const q = part(a.x + rand(-8, 8), a.y + rand(-8, 8), rand(-15, 15), -rand(30, 60), rand(1, 1.6), rand(6, 10), 'rgba(255,140,40,.45)', 0.96, 14); q.kind = 3; }
+      if (Math.random() < dt * 20) { const q = part(a.x + rand(-8, 8), a.y + rand(-8, 8), rand(-15, 15), -rand(30, 60), rand(1, 1.6), rand(6, 10), a.d.mach ? 'rgba(255,70,50,.4)' : 'rgba(255,140,40,.45)', 0.96, 14); q.kind = 3; }
       if (a.calling <= 0) { startBreach(a.x, a.y, Math.round((10 + lvlScale(G.level) * 1.5) * hiveFactor() * G.diff.group)); }
+    } else if (a.d.mach && (a.aggro || a.d.fly)) { // Tithe machines: their own AI (04f-machines), writes FLY
+      updateMachine(a, dt, p, dx, dy, dist, pAlive);
+      wantX = FLY.x; wantY = FLY.y; spd = FLY.s;
     } else if (a.d.fly || a.d.under) { // Descant / Undertone: their own movers (below), write FLY
       if (a.d.fly) updateFlyer(a, dt, p, dx, dy, dist, pAlive); else updateBurrower(a, dt, p, dx, dy, dist, pAlive);
       wantX = FLY.x; wantY = FLY.y; spd = FLY.s;
@@ -961,12 +970,13 @@ function updateAliens(dt) {
     }
     const sp = a.vx * a.vx + a.vy * a.vy;
     if (a.aggro && (a.type === 'brute' || a.type === 'charger')) { if (a.state === 2) a.ang = Math.atan2(a.chy, a.chx); }
+    else if (a.aggro && a.d.mach) machFace(a, dt, dx, dy);
     else if (sp > 25) { const ta = Math.atan2(a.vy, a.vx); a.ang += angDiff(a.ang, a.aggro && a.state !== 2 && (a.type === 'spitter' || a.type === 'spewer') ? Math.atan2(dy, dx) : ta) * Math.min(1, dt * 10); }
     else if (a.aggro) a.ang += angDiff(a.ang, Math.atan2(dy, dx)) * Math.min(1, dt * 6);
   }
   G.aggroN = aggroN; // drives the music
   G.chitT = (G.chitT || 0) - dt;
-  if (nearN2 > 0 && G.chitT <= 0) { AU.play('chitter', nearN2); G.chitT = rand(0.2, 0.55) / Math.sqrt(nearN2); } // chittering scales with how many are close
+  if (nearN2 > 0 && G.chitT <= 0) { AU.play(G.faction === MACH_ID ? 'servo' : 'chitter', nearN2); G.chitT = rand(0.2, 0.55) / Math.sqrt(nearN2); } // chittering scales with how many are close
   // compact dead
   let j = 0;
   for (let i = 0; i < A.length; i++) if (A[i].hp > 0) A[j++] = A[i];
@@ -1005,6 +1015,7 @@ function updateBullets(dt) {
       b.x += b.vx * sdt; b.y += b.vy * sdt;
       if (b.blast && Math.random() < 0.6) part(b.x, b.y, rand(-20, 20), rand(-20, 20), 0.5, 4, 'rgba(200,200,200,.5)', 0.9, 10);
       if (b.x < 0 || b.y < 0 || b.x > w.W || b.y > w.H || rockHit(b.x, b.y, 0)) { dead = true; if (!b.blast && !b.flame) sparkHit(b.x, b.y, b.vx, b.vy, 4); break; }
+      if (G.faction === MACH_ID && bulletFab(b)) { dead = true; break; } // fabricator walls
       if (b.from !== 1) {
         hitA = bulletAlienAt(b, b.x, b.y);
         if (hitA) { dead = true; break; }
@@ -1052,12 +1063,12 @@ function killHole(n, h) {
   decal(h.x, h.y, 32, '', 4);
   G.shake = Math.max(G.shake, 5);
   const left = n.holes.filter(o => !o.dead).length;
-  if (left) { msg('Bug hole sealed (' + left + ' left)', '#d59cff'); AU.play('boom'); return; }
+  if (left) { msg((n.fab ? 'Vent sealed (' : 'Bug hole sealed (') + left + ' left)', '#d59cff'); AU.play('boom'); return; }
   n.dead = true;
   G.booms.push({ x: n.x, y: n.y, r: 110, t: 0, max: 0.7 });
   const nl = G.world.nests.filter(x => !x.dead).length;
-  msg(nl ? 'Nest destroyed (' + nl + ' left)' : 'All nests destroyed', '#d59cff');
-  bark('nest');
+  if (n.fab) { fabDown(n); msg(nl ? 'Fabricator destroyed (' + nl + ' left)' : 'All fabricators destroyed', '#d59cff'); bark('fab'); }
+  else { msg(nl ? 'Nest destroyed (' + nl + ' left)' : 'All nests destroyed', '#d59cff'); bark('nest'); }
   AU.play('sting');
   checkObjectives();
 }
