@@ -2,7 +2,7 @@
 function startMission(level) {
   G.level = level;
   G.world = genWorld(level);
-  const w = G.world;
+  const w = G.world; G.faction = w.faction || 'bugs';
   G.aliens.length = 0; G.beacons.length = 0; G.pods.length = 0; G.turrets.length = 0; G.strikes.length = 0; G.zones = [];
   G.booms.length = 0; G.nades.length = 0; G.jets.length = 0; G.breaches.length = 0;
   G.smokes.length = 0; // smoke grenade clouds
@@ -74,7 +74,7 @@ function startMission(level) {
       break;
     }
   }
-  objStart();
+  objStart(); machStart();
   buildMinimapBase();
 }
 
@@ -88,13 +88,12 @@ function spawnGroup(cx, cy, n, minR, maxR, aggro) {
     const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
     if (!freeSpot(x, y, 30)) continue;
     if (d2(x, y, p.x, p.y) < 380 * 380) continue;
-    G.breaches.push({ x, y, t: 1.2 });
-    decal(x, y, 34, 'rgba(50,35,20,.5)', 2);
+    if (G.faction === MACH_ID) { decal(x, y, 30, '', 4); } else { G.breaches.push({ x, y, t: 1.2 }); decal(x, y, 34, 'rgba(50,35,20,.5)', 2); } // machines fall from above instead of digging out
     const t0 = alienType(), pack = t0 === 'hunter'; // hunters come in packs of 3-5
     const k = Math.min(n - spawned, pack ? 3 + ((Math.random() * 3) | 0) : 2 + ((Math.random() * 3) | 0));
     for (let i = 0; i < k; i++) {
       const al = spawnAlien(pack ? 'hunter' : i === 0 ? t0 : alienType(), x + rand(-25, 25), y + rand(-25, 25), aggro, true); // objective waves may pass the cap (up to 2x), sleeping bugs must not starve them
-      if (al) { al.emerge = 0.4 + i * 0.25; pushOut(al, al.r); spawned++; }
+      if (al) { al.emerge = 0.4 + i * 0.25; if (al.d.mach) { al.dropIn = true; al.emerge = Math.min(0.55, 0.3 + i * 0.08); } pushOut(al, al.r); spawned++; }
     }
   }
   return spawned;
@@ -159,7 +158,7 @@ function updateMission(dt) {
       n.spawnT = Math.max(2.5, 6 - lvlScale(G.level) * 0.4) * rand(0.8, 1.2) * G.diff.nest;
       const live = n.holes.filter(h => !h.dead), h = live[(Math.random() * live.length) | 0]; // bugs crawl out of a random living hole
       const al = h && spawnAlien(Math.random() < 0.15 + lvlScale(G.level) * 0.03 ? 'spitter' : 'skitter', h.x + rand(-4, 4), h.y + rand(-4, 4), dd < 650 * 650);
-      if (al) { al.emerge = 0.5; burst(al.x, al.y, 6, '#5a4028', 60, 0.4, 3); }
+      if (al) { al.emerge = 0.5; if (n.fab) fabSpawned(n, h, al); else burst(al.x, al.y, 6, '#5a4028', 60, 0.4, 3); }
     }
   }
   // roaming breaches
@@ -187,6 +186,7 @@ function updateMission(dt) {
   if (G.shuttle) updateHeron(dt);
   updateObjectives(dt);
   updateBreaches(dt);
+  updateMachines(dt); // Tithe drops, rockets, fabricators (04f-machines)
   if (w.tower && !w.tower.dead && Math.random() < dt * 5) { const q = part(w.tower.x + 12 + rand(-6, 6), w.tower.y - 46, rand(-15, 15), -rand(20, 45), rand(1.5, 2.5), rand(5, 9), 'rgba(255,140,40,.35)', 0.97, 12); q.kind = 3; }
   // patrols pick a new point when they reach theirs
   for (const pt of G.patrols) {

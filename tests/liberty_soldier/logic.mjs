@@ -409,6 +409,85 @@ try {
     check(r.stimCures, 'a stim at full health cures injuries');
     check(r.bleedSafe, 'bleeding stops and never kills');
   }
+  console.log('Second faction: the Tithe (04f-machines)');
+  {
+    const r = await page.evaluate(() => {
+      const o = {}; window.__faction = null;
+      o.early = factionFor(1) === 'bugs' && factionFor(2) === 'bugs';
+      let m = 0; for (let L = 3; L < 403; L++) { const f = factionFor(L); if (f !== factionFor(L)) o.notDet = true; if (f === MACH_ID) m++; else if (f !== 'bugs') o.badId = true; }
+      o.share = m / 400;
+      window.__faction = 'tithe'; o.ovr = factionFor(1) === MACH_ID; window.__faction = 'bugs'; o.ovrB = false;
+      for (let L = 3; L < 60; L++) if (factionFor(L) === MACH_ID) { window.__faction = null; o.ovrB = factionFor(L) === MACH_ID; window.__faction = 'bugs'; o.ovrB = o.ovrB && factionFor(L) === 'bugs'; break; }
+      window.__faction = 'tithe';
+      o.worlds = true;
+      for (let L = 3; L <= 14; L++) { const w = genWorld(L); if (w.faction !== MACH_ID || w.main === 'alpha' || w.roost || w.optional === 'eggs' || w.optional === 'tower' || !w.nests.length || w.nests.some(n => !n.fab || n.holes.length < 2 || n.holes.length > 4 || n.eggs.length)) o.worlds = false; }
+      startMission(6); G.state = 'play'; G.tut = null; G.diff = Object.assign({ speed: 1 }, DIFFS[2]); G.maxAliens = 2000; G.aliens.length = 0;
+      o.gFac = G.faction === MACH_ID;
+      const p = G.player; p.dropT = 0; p.dead = false;
+      const sw = {}; for (const t of ['skitter', 'hunter', 'spitter', 'brute', 'charger', 'spewer', 'flyer', 'burrower']) { const a = spawnAlien(t, p.x + 600, p.y, false, true); sw[t] = a && a.type; }
+      o.swapped = Object.values(sw).every(t => ALIENS[t] && ALIENS[t].mach) && sw.flyer === 'lien' && sw.brute === 'assessor' && sw.spewer === 'levy';
+      const ti = spawnAlien('titan', p.x + 700, p.y, true, true); o.prime = ti.type === 'assessor' && ti.big && ti.hp > 2000;
+      const mix = {}; G.level = 8; for (let i = 0; i < 3000; i++) { const t = alienType(); mix[t] = 1; } o.mix = MACH_TYPES.every(t => mix[t]) && Object.keys(mix).every(t => ALIENS[t].mach);
+      // armour: the Assessor's front plate bounces medium rounds, its rear core takes crits
+      G.aliens.length = 0; const as = spawnAlien('brute', p.x + 400, p.y, true, true); as.ang = 0; as.hp = as.max = 5000;
+      o.front = damageAlien(as, 50, -1, 0, true, 2) === 'bounce'; o.rear = damageAlien(as, 50, 1, 0, true, 2) === 'crit' && as.hp < 5000;
+      // a drop: telegraphed, then units fall in
+      G.aliens.length = 0; startBreach(p.x + 500, p.y, 12); o.drop = G.machDrops.length === 1 && G.breaches.length === 0 && G.breachEv.length === 0;
+      for (let i = 0; i < 360; i++) { buildAlienGrid(); updateMachines(1 / 60); updateAliens(1 / 60); }
+      o.dropped = G.aliens.length >= 4 && G.aliens.every(a => a.d.mach && a.dropIn);
+      // AI: every unit type acts and fires (bolts, rockets) without NaN
+      G.aliens.length = 0; p.hp = 1e9;
+      for (let i = 0; i < 15; i++) { const a = spawnAlien(MACH_TYPES[i % 5], p.x + Math.cos(i) * 350, p.y + Math.sin(i) * 350, true, true); a.emerge = 0; }
+      let bad = 0, bolts = 0, rockets = 0;
+      for (let i = 0; i < 600; i++) { buildAlienGrid(); updateAliens(1 / 60); updateBullets(1 / 60); updateMachines(1 / 60); bolts = Math.max(bolts, BULLETS.filter(b => b.on && b.from === 1 && isBolt(b)).length); rockets = Math.max(rockets, G.machRockets.length);
+        for (const a of G.aliens) if (![a.x, a.y, a.hp, a.vx, a.vy, a.ang].every(Number.isFinite)) bad++; if (![p.x, p.y].every(Number.isFinite)) bad++; }
+      o.ai = bad === 0 && bolts > 0 && rockets > 0; o.aiInfo = { bad, bolts, rockets };
+      // fabricators: explosives seal vents, a dead fabricator counts as a nest
+      const n = G.world.nests[0], n0 = nestsLeft(), hf0 = hiveFactor();
+      for (const h of n.holes) explode(h.x, h.y, 60, 2000, false);
+      o.fab = n.dead && nestsLeft() === n0 - 1 && hiveFactor() < hf0;
+      o.nestWord = nestWord(G.world, 2) === 'Fabricators' && enemyChip(G.world).includes('TITHE');
+      window.__faction = null;
+      startMission(1); o.bugsBack = G.faction === 'bugs' && G.world.nests.every(n => !n.fab) && spawnAlien('skitter', G.player.x + 600, G.player.y, false, true).type === 'skitter';
+      return o;
+    });
+    check(r.early && !r.notDet && !r.badId, 'factionFor: missions 1-2 are always bugs, later ones are fixed per level');
+    check(r.share > 0.25 && r.share < 0.45, 'about 35% of later missions are Tithe (' + (r.share * 100).toFixed(1) + '%)');
+    check(r.ovr && r.ovrB, 'window.__faction overrides the pick');
+    check(r.worlds, 'Tithe maps: fabricators with 2-4 vents, no Cantor, Belfry, brood farm or spore tower');
+    check(r.gFac && r.swapped && r.prime, 'bug spawns become machines on Tithe maps (the extraction titan becomes an Assessor Prime)');
+    check(r.mix, 'the Tithe unit mix uses all 5 machine types and nothing else');
+    check(r.front && r.rear, 'Assessor: front plate bounces medium rounds, the rear core takes crits');
+    check(r.drop && r.dropped, 'a breach becomes a Collector drop that lands machines');
+    check(r.ai, 'every machine type moves and fires bolts and rockets with no NaN (' + JSON.stringify(r.aiInfo) + ')');
+    check(r.fab && r.nestWord, 'explosives in the vents destroy a fabricator, which counts as a nest');
+    check(r.bugsBack, 'the next bug mission is back to normal');
+  }
+
+  console.log('Full Tithe mission in the real loop');
+  {
+    const r = await page.evaluate(async () => {
+      window.__faction = 'tithe'; SAVE.level = 5; SAVE.best = Math.max(SAVE.best, 5);
+      deploy(); __g.god();
+      await new Promise(res => { const t0 = performance.now(), iv = setInterval(() => { if ((G.state === 'play' && G.player.dropT <= 0 && !G.intro) || performance.now() - t0 > 15000) { clearInterval(iv); res(); } }, 100); });
+      const p = G.player, o = { fac: G.faction, hud: (document.getElementById('mission') || {}).textContent || '' };
+      for (let i = 0; i < 20; i++) { const t = Math.random() * 6.28; spawnAlien(MACH_TYPES[i % 5], p.x + Math.cos(t) * 360, p.y + Math.sin(t) * 360, true, true); }
+      startBreach(p.x + 300, p.y + 200, 10);
+      let bad = 0;
+      const tick = async n => { for (let f = 0; f < n; f++) { await new Promise(r => setTimeout(r, 16)); if (![p.x, p.y, p.hp].every(Number.isFinite)) bad++; for (const a of G.aliens) if (![a.x, a.y, a.hp, a.vx, a.vy].every(Number.isFinite)) bad++; } };
+      await tick(200);
+      for (const n of G.world.nests) for (const h of n.holes) killHole(n, h);
+      __g.win(); await tick(60);
+      o.phase = G.phase; o.nests = nestsLeft();
+      startExtraction(); await tick(120);
+      o.bad = bad; o.n = G.aliens.length; o.prime = G.aliens.some(a => a.big) || G.level < 4;
+      window.__faction = null;
+      return o;
+    });
+    check(r.fac === 'tithe' && /TITHE/.test(r.hud), 'the HUD names the Tithe on a machine mission');
+    check(r.bad === 0 && r.n > 0, 'a Tithe firefight, drop and extraction stay finite (' + JSON.stringify(r) + ')');
+    check(r.nests === 0 && r.phase !== 'obj', 'clearing the fabricators and objectives moves on to extraction (' + r.phase + ')');
+  }
 } catch (e) {
   failures.push('crashed: ' + (e && e.message || e));
   console.log('  FAIL crashed: ' + (e && e.stack || e));

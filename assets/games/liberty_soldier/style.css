@@ -605,6 +605,7 @@ button[data-tip], .lo-card[data-tip], input[data-tip] { cursor: pointer; }
 .br-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
 .chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.04); font-size: 14px; font-weight: 700; letter-spacing: .12em; color: #dfe4ea; }
 .chip.hz { border-color: var(--hz); color: var(--hz); }
+.chip.fac { border-color: var(--hz); color: var(--hz); background: rgba(255,60,40,.06); } /* enemy faction (04f-machines enemyChip) */
 .br-stats { display: inline-flex; gap: 12px; font-size: 14px; font-weight: 700; color: #aab4c0; letter-spacing: .05em; }
 .br-stats span { display: inline-flex; align-items: center; gap: 4px; }
 .br-stats svg { width: 14px; height: 14px; fill: #aab4c0; }

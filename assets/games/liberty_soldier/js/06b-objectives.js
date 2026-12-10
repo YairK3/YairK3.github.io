@@ -8,7 +8,7 @@ const MAINS = ['uplink', 'cells', 'alpha'];
 /* the main objective for a level: never the same as the level before */
 function mainFor(level) {
   let m = 'uplink';
-  for (let L = 2; L <= level; L++) { const opts = MAINS.filter(x => x !== m); m = opts[(mulberry32((L * 7919) ^ 0x0b1ec7)() * opts.length) | 0]; }
+  for (let L = 2; L <= level; L++) { const opts = MAINS.filter(x => x !== m && !(x === 'alpha' && factionFor(L) !== 'bugs')); /* no Cantor on Tithe maps */ m = opts[(mulberry32((L * 7919) ^ 0x0b1ec7)() * opts.length) | 0]; }
   return m;
 }
 function genObjectives(w, level) {
@@ -38,6 +38,7 @@ function genObjectives(w, level) {
   let opt = w.optional;
   const swap = rnd() < 0.5;
   if (level >= 2 && (swap || (w.main === 'cells' && opt === 'blackbox'))) opt = rnd() < 0.5 ? 'eggs' : 'post';
+  if (w.faction && w.faction !== 'bugs' && (opt === 'eggs' || opt === 'tower')) opt = 'post'; // Tithe maps: no brood farm or spore tower
   if (opt !== w.optional) { delete w.tower; delete w.blackbox; w.optional = opt; }
   const keys = () => [w.start, w.extract].concat(slots, w.nests);
   const spot = (minStart, pad) => {
@@ -391,6 +392,7 @@ function objLights(L, E) {
    900; only blasts and pen 3+ rounds hurt it. Its idle Descants loop round the spire top (a.home). Own RNG: the layout never shifts. ---------- */
 const ROOST_R = 900;
 function genRoost(w, level, clear) {
+  if (w.faction && w.faction !== 'bugs') return; // no Belfry on Tithe maps
   const rnd = mulberry32((level * 26189) ^ 0x500575);
   if (level < 3 || rnd() > 0.45) return;
   const keys = [w.start, w.extract, w.tower, w.gen, w.den, w.clutch, w.post].concat(w.terminals, w.cells || [], w.nests).filter(Boolean);
