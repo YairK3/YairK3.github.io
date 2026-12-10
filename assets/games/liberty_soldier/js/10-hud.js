@@ -387,13 +387,14 @@ function loadoutHtml() {
     }
     h += '</div>';
   }
-  h += '<div id="lo-tip" class="hidden"></div>';
   return h;
 }
 function briefCdMul() { return DIFFS[clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1)].cd / ((G.diff && G.diff.cd) || 1); } // the slider may differ from the running mission
 function bindLoadout() {
   const box = $('loadout');
   box.innerHTML = loadoutHtml();
+  // the tooltip lives on <body>: .panel.brief has a backdrop-filter, which would make it the containing block and clip the box at the panel edge
+  if (!$('lo-tip')) { const t = document.createElement('div'); t.id = 'lo-tip'; t.className = 'hidden'; document.body.appendChild(t); }
   const tray = $('loTray'); if (tray) tray.innerHTML = loadoutTrayHtml();
   $('playBtn').disabled = SAVE.loadout.length === 0;
   { const bs = $('bfSlots'); // the deploy bar mirrors your picks; the sample count lives only in the header
@@ -406,10 +407,17 @@ function bindLoadout() {
     const cost = UNLOCK_COST[c.id], locked = !isUnlocked(c.id);
     tip.innerHTML = '<b>' + c.name + '</b><span class="code">' + arrowsHtml(c.code) + '</span><small>' + c.desc + '</small><small>' + (c.falcon ? 'Falcon-1: ' + falconMax(c) + ' uses, then a ' + Math.round(falconRearm() * briefCdMul()) + ' s rearm' : (c.uses ? c.uses + ' per mission, ' : '') + Math.round(callinCd(c) * briefCdMul()) + ' s cooldown') + '</small>' + (locked ? '<small class="lk">Locked · click to unlock for ' + cost.c + ' samples' + (cost.r ? ' + ' + cost.r + ' rare' : '') + '</small>' : '') + (c.pod && WEAPONS[c.pod] ? weaponPreviewHtml(c.pod, false) : '');
     tip.classList.remove('hidden');
-    // fixed to the window, so it never changes the tab's scroll height (that made the cards jump under the cursor); below the card, or above it when there's no room
+    // fixed to the window, so it never changes the tab's scroll height (that made the cards jump under the cursor).
+    // Keep it inside the war-table panel (and the window): below the card, flipping above near the bottom;
+    // aligned to the card's left edge, flipping to its right edge near the right side.
     const r = b.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
-    tip.style.left = clamp(r.left, 8, innerWidth - tw - 8) + 'px';
-    tip.style.top = (r.bottom + 6 + th <= innerHeight - 8 ? r.bottom + 6 : Math.max(8, r.top - 6 - th)) + 'px';
+    const pn = b.closest('.panel') || document.body, pr = pn.getBoundingClientRect();
+    const L = Math.max(8, pr.left + 8), R = Math.min(innerWidth - 8, pr.right - 8);
+    const T = Math.max(8, pr.top + 8), B = Math.min(innerHeight - 8, pr.bottom - 8);
+    let x = r.left; if (x + tw > R) x = r.right - tw; // flip left when it would run off the right edge
+    tip.style.left = clamp(x, L, Math.max(L, R - tw)) + 'px';
+    let y = r.bottom + 6; if (y + th > B) y = r.top - 6 - th; // flip above near the bottom
+    tip.style.top = clamp(y, T, Math.max(T, B - th)) + 'px';
   };
   box.onmouseleave = () => $('lo-tip').classList.add('hidden');
   { const tab = box.closest('.br-tab'); if (tab) tab.onscroll = () => $('lo-tip').classList.add('hidden'); } // a fixed tooltip would drift off its card while scrolling
