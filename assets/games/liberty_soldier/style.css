@@ -818,40 +818,30 @@ button[data-tip], .lo-card[data-tip], input[data-tip] { cursor: pointer; }
    gunmetal frame, holographic planet projector, orbital bridge backdrop; one sample readout (header),
    one hazard readout (planet column); the stratagem tray docks above the deploy bar */
 :root { --gm0: #0c0f13; --gm1: #161a20; --gm2: #1f252d; --gm3: #2b323b; --gm4: #4a535e; --gmhi: rgba(255,255,255,.07); --holo: 255,196,90; }
-/* backdrop: bridge bulkheads, two viewports onto orbit, console glow along the floor */
-#screen.war-bg {
-  background:
-    radial-gradient(ellipse 60% 18% at 50% 100%, rgba(255,170,60,.10), transparent 70%),
-    radial-gradient(140% 70% at -18% 120%, rgba(110,170,255,.55) 0 37%, rgba(60,110,200,.25) 38.5%, transparent 41%),
-    radial-gradient(140% 70% at 118% 120%, rgba(110,170,255,.55) 0 37%, rgba(60,110,200,.25) 38.5%, transparent 41%),
-    radial-gradient(1px 1px at 7% 22%, #fff, transparent), radial-gradient(1px 1px at 13% 48%, #cfe, transparent), radial-gradient(1.5px 1.5px at 4% 63%, #fff, transparent),
-    radial-gradient(1px 1px at 17% 31%, #fff, transparent), radial-gradient(1px 1px at 91% 27%, #fff, transparent), radial-gradient(1.5px 1.5px at 86% 52%, #dff, transparent),
-    radial-gradient(1px 1px at 95% 40%, #fff, transparent), radial-gradient(1px 1px at 83% 18%, #fff, transparent),
-    linear-gradient(90deg, #090c11 0, #10161f 4%, #050810 5%, #070b14 19%, #0f141b 20%, #151a21 21%, transparent 22%, transparent 78%, #151a21 79%, #0f141b 80%, #070b14 81%, #050810 95%, #10161f 96%, #090c11 100%),
-    linear-gradient(#0b0e13 0, #141920 7%, #0a0d12 9%, #04070d 12%, #04070d 82%, #10141a 88%, #07090d 100%);
+/* backdrop: the Super Destroyer bridge (assets/bridge-bg.webp, .jpg fallback), darkened so the table text stays crisp */
+#screen.war-bg { background: linear-gradient(rgba(7,10,15,.45), rgba(7,10,15,.65)), url('assets/bridge-bg.jpg') center/cover no-repeat #05080d; }
+@supports (background-image: image-set(url('a.webp') type('image/webp'))) {
+  #screen.war-bg { background: linear-gradient(rgba(7,10,15,.45), rgba(7,10,15,.65)), image-set(url('assets/bridge-bg.webp') type('image/webp'), url('assets/bridge-bg.jpg') type('image/jpeg')) center/cover no-repeat #05080d; }
 }
-#screen.war-bg::before { content: ''; position: fixed; inset: 0; pointer-events: none; background: repeating-linear-gradient(90deg, transparent 0 46px, rgba(255,255,255,.025) 46px 47px), linear-gradient(transparent 0 86%, rgba(255,190,90,.05) 92%, transparent); }
 /* the gunmetal war-table frame */
 .panel.brief {
   position: relative; border: 3px solid var(--gm4); padding: 16px 26px 20px;
-  background: linear-gradient(180deg, rgba(31,37,45,.98), rgba(17,21,26,.98) 18%, rgba(14,17,22,.98));
-  box-shadow: inset 0 0 0 2px #07090c, inset 0 0 0 6px #22282f, inset 0 0 0 7px #07090c, 0 30px 80px rgba(0,0,0,.7);
+  --rv: radial-gradient(circle, #9aa4ae 0 1.6px, #3a424b 2.2px, #07090c 3px, transparent 3.6px);
+  background: var(--rv) 12px 12px / 8px 8px no-repeat, var(--rv) calc(100% - 12px) 12px / 8px 8px no-repeat, var(--rv) 12px calc(100% - 12px) / 8px 8px no-repeat, var(--rv) calc(100% - 12px) calc(100% - 12px) / 8px 8px no-repeat,
+    repeating-linear-gradient(90deg, rgba(255,255,255,.012) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, rgba(30,36,44,.80), rgba(15,19,24,.74) 18%, rgba(12,15,20,.80));
+  backdrop-filter: blur(12px) saturate(1.1); -webkit-backdrop-filter: blur(12px) saturate(1.1);
+  border-image: linear-gradient(135deg, #8a949f, #3a424b 30%, #5d6772 55%, #2b323b 80%, #7a848f) 3;
+  box-shadow: inset 0 0 0 2px #07090c, inset 0 0 0 6px rgba(34,40,47,.85), inset 0 0 0 7px #07090c, 0 30px 80px rgba(0,0,0,.7);
   outline: 1px solid #000;
 }
 .panel.brief::before, .panel.brief::after { content: ''; position: absolute; top: 22%; bottom: 22%; width: 4px; pointer-events: none; background: repeating-linear-gradient(180deg, rgba(255,210,60,.55) 0 10px, transparent 10px 22px); }
 .panel.brief::before { left: 7px; } .panel.brief::after { right: 7px; }
 .brief .br-head { margin: -16px -26px 12px; padding: 14px 26px 12px; background: linear-gradient(100deg, rgba(255,200,70,.16), rgba(255,200,70,.04) 38%, rgba(0,0,0,0) 60%), linear-gradient(#232931, #171b21); border-bottom: 1px solid #000; box-shadow: inset 0 -1px 0 var(--gmhi), 0 2px 0 rgba(0,0,0,.35); }
 .br-bank .lo-samples { font-size: 24px; }
-/* holographic planet projector */
-.brief .war-l { position: relative; padding-top: 0; }
-.brief .war-l > canvas#planet { position: relative; z-index: 1; margin-bottom: 50px; filter: drop-shadow(0 0 18px rgba(var(--holo),.28)); }
-.brief .war-l::before { content: ''; position: absolute; z-index: 0; left: 50%; top: 150px; width: 170px; height: 112px; transform: translateX(-50%); pointer-events: none;
-  background: linear-gradient(to top, rgba(var(--holo),.42), rgba(var(--holo),.10) 60%, transparent); clip-path: polygon(30% 100%, 70% 100%, 100% 0, 0 0); filter: blur(2px); animation: holoFlicker 3.2s ease-in-out infinite; }
-.brief .war-l::after { content: ''; position: absolute; z-index: 0; left: 50%; top: 252px; width: 190px; height: 32px; transform: translateX(-50%); pointer-events: none; border-radius: 50%;
-  background: radial-gradient(ellipse at 50% 40%, rgba(var(--holo),.95) 0 14%, rgba(var(--holo),.35) 26%, transparent 30%), radial-gradient(ellipse, #3a424c 0 50%, #1a1f25 64%, transparent 70%);
-  box-shadow: 0 6px 0 -2px #0b0d10, 0 0 30px rgba(var(--holo),.18); }
-@keyframes holoFlicker { 0%, 100% { opacity: .85; } 47% { opacity: 1; } 50% { opacity: .65; } 53% { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .brief .war-l::before { animation: none; } }
+/* planet column: the projector pedestal is drawn into the planet canvas (startPlanet) */
+.brief .war-l { padding-top: 0; }
+.brief .war-l > canvas#planet { width: 240px; height: 300px; margin: -6px 0 -2px; }
 .brief .pl-name { margin-top: 0; font-size: 30px; letter-spacing: .14em; text-shadow: 0 2px 0 #000; }
 .brief .msel-row { padding: 2px; background: var(--gm1); border: 1px solid var(--gm3); }
 .brief .daily { background: linear-gradient(#232931, #191d23); border-color: var(--gm4); }
@@ -891,7 +881,7 @@ button[data-tip], .lo-card[data-tip], input[data-tip] { cursor: pointer; }
 .brief #primPrev .wp-stats { gap: 1px; margin-top: 4px; }
 .brief #primPrev .wp-stats div { grid-template-columns: 74px 1fr 92px; font-size: 11px; line-height: 13px; }
 .brief #primPrev .wp-tag { margin-top: 2px; }
-.brief #attPanel { margin-top: 6px; padding-top: 5px; }
+.brief #attPanel { margin-top: 3px; padding-top: 3px; }
 .brief .att-h { margin-bottom: 3px; }
 .brief .att-slots { gap: 2px; }
 .brief .att-row > span { width: 66px; font-size: 10px; }
@@ -934,3 +924,39 @@ button[data-tip], .lo-card[data-tip], input[data-tip] { cursor: pointer; }
 #wpn { background: linear-gradient(100deg, rgba(24,29,36,.9), rgba(13,16,21,.72)); }
 #strat { background: linear-gradient(180deg, rgba(24,29,36,.82), rgba(13,16,21,.62)); }
 #objectives .oc { background: linear-gradient(90deg, rgba(24,29,36,.9), rgba(12,15,20,.86)); }
+
+/* ---------- war-table artwork (Dec 2026, pass 2) ---------- */
+/* translucent plates so the frosted frame reads through */
+.brief .set, .brief .vetbox, .brief .ctl-g { background: linear-gradient(rgba(27,32,39,.82), rgba(20,24,29,.82)); }
+.brief .ship-card { background: linear-gradient(rgba(29,34,41,.84), rgba(20,24,29,.84)); }
+/* HOLD TO DEPLOY: bold yellow/black hazard frame */
+.brief button.deploy { border-width: 7px; border-image: repeating-linear-gradient(-45deg, #ffd23c 0 11px, #0d0f12 11px 22px) 7; background: linear-gradient(#20252c, #12151a); padding: 10px 46px; box-shadow: 0 0 0 1px #000, 0 0 22px rgba(255,210,60,.28); }
+.brief button.deploy:not(:disabled):hover { box-shadow: 0 0 0 1px #000, 0 0 30px rgba(255,210,60,.5); }
+/* MISSION objectives: corner-bracketed tactical frames around an emblem */
+.brief .br-obj { --bk: color-mix(in srgb, var(--oc) 75%, transparent);
+  background: linear-gradient(var(--bk), var(--bk)) left 0 top 0 / 12px 2px, linear-gradient(var(--bk), var(--bk)) left 0 top 0 / 2px 12px, linear-gradient(var(--bk), var(--bk)) right 0 top 0 / 12px 2px, linear-gradient(var(--bk), var(--bk)) right 0 top 0 / 2px 12px,
+    linear-gradient(var(--bk), var(--bk)) left 0 bottom 0 / 12px 2px, linear-gradient(var(--bk), var(--bk)) left 0 bottom 0 / 2px 12px, linear-gradient(var(--bk), var(--bk)) right 0 bottom 0 / 12px 2px, linear-gradient(var(--bk), var(--bk)) right 0 bottom 0 / 2px 12px,
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--oc) 5%, transparent) 0 1px, transparent 1px 4px),
+    radial-gradient(ellipse at 50% 38%, color-mix(in srgb, var(--oc) 16%, transparent), transparent 62%), linear-gradient(rgba(28,33,40,.85), rgba(18,22,27,.85));
+  background-repeat: no-repeat; border-left-width: 0; box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
+.brief .br-obj.opt { border-left: 0; --bk: color-mix(in srgb, var(--oc) 45%, transparent); }
+.brief .br-obj i { position: relative; width: 52px; height: 52px; border: 2px solid var(--oc); outline: 1px solid color-mix(in srgb, var(--oc) 35%, transparent); outline-offset: 3px; clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
+  background: radial-gradient(circle, color-mix(in srgb, var(--oc) 22%, #0d0f12) 0 45%, #0d0f12 75%); box-shadow: inset 0 0 10px color-mix(in srgb, var(--oc) 40%, transparent); }
+.brief .br-obj i::before { content: ''; position: absolute; inset: 4px; border: 1px dashed color-mix(in srgb, var(--oc) 40%, transparent); border-radius: 50%; }
+.brief .br-obj i svg { position: relative; width: 32px; height: 32px; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--oc) 55%, transparent)); }
+/* LOADOUT: metallic weapon render and armour plates */
+.wp-art { width: 136px; height: 42px; flex: none; filter: drop-shadow(0 2px 2px rgba(0,0,0,.6)); }
+.brief #primPrev .wp-top { background: linear-gradient(rgba(79,195,255,.05), rgba(0,0,0,.3)), repeating-linear-gradient(90deg, rgba(79,195,255,.06) 0 1px, transparent 1px 12px); }
+.brief #primPrev .wp-cv { height: 32px; }
+#lo-tip .wp-art { width: 120px; height: 38px; }
+.brief .arm-grid .arm { grid-template-columns: 26px 1fr auto; padding-left: 8px; }
+.brief .arm-grid .arm .arm-art { grid-row: 1 / 3; grid-column: 1; width: 26px; height: 26px; align-self: center; filter: drop-shadow(0 1px 1px rgba(0,0,0,.7)); }
+.brief .arm-grid .arm b { grid-column: 2 / -1; } .brief .arm-grid .arm em { grid-column: 2; } .brief .arm-grid .arm .arm-w { grid-column: 3; }
+.brief .arm-grid .arm.locked .arm-art { filter: grayscale(1) brightness(.7); }
+/* SHIP: cyan holographic blueprints on a technical grid */
+.brief .ship-card { overflow: hidden; background-image: linear-gradient(rgba(56,189,248,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(56,189,248,.05) 1px, transparent 1px), linear-gradient(rgba(29,34,41,.84), rgba(20,24,29,.84)); background-size: 12px 12px, 12px 12px, auto; }
+.brief .ship-card .ship-bp { position: absolute; right: 8px; top: 30px; width: 74px; height: 56px; fill: none; stroke: #38bdf8; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; opacity: .45; filter: drop-shadow(0 0 3px rgba(56,189,248,.6)); pointer-events: none; }
+.brief .ship-card.own .ship-bp { opacity: .32; }
+.brief .ship-card:hover .ship-bp { opacity: .7; }
+.brief .ship-card small { max-width: calc(100% - 70px); position: relative; }
+.brief .ship-card b, .brief .ship-card .sc-foot { position: relative; }
