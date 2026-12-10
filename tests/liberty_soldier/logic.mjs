@@ -603,6 +603,61 @@ try {
     check(r.tut === 1, 'the tutorial ignores time of day and weather');
     check(r.flareCode && r.flareIcon, 'the Lantern Flare code is unique (no prefix either way) and has an icon');
   }
+
+  // ---- Colonist evacuation and the brood heart (06c-missions2.js, added 2026-12-10) ----
+  console.log('Evacuation and brood heart');
+  {
+    const r = await page.evaluate(() => {
+      const o = {}, seen = {};
+      let prev = mainFor(1); o.rot = prev === 'uplink';
+      for (let L = 2; L <= 40; L++) { const m = mainFor(L); if (m === prev) o.rot = false; prev = m; if (L <= 30) seen[m] = (seen[m] || 0) + 1; }
+      o.seen = seen;
+      const sc = CALLIN_BY_ID.sunder.code; o.codeOk = CALLINS.every(c => c.id === 'sunder' || (!c.code.startsWith(sc) && !sc.startsWith(c.code))) && !['DRLUR', 'DLLRU', 'DLDRL', 'DRRLD'].some(k => k.startsWith(sc) || sc.startsWith(k));
+      o.need = [0, 1, 2, 3].map(evacNeed); o.loss = [0, 1, 2, 3].map(evacLossMax);
+      const lvl = k => { for (let L = 2; L <= 40; L++) if (mainFor(L) === k) return L; };
+      const Le = lvl('evac'), Ld = lvl('demo');
+      { const w = genWorld(Le); const E = w.evac; o.evacGen = !!E && w.terminals.length === 0 && E.path.length >= 2 && freeSpot(E.pad.x, E.pad.y, 30) && Math.hypot(E.pad.x - E.x, E.pad.y - E.y) > 500; }
+      // completion: the goal is met when enough colonists reach the pad
+      startMission(Le); G.state = 'play'; G.result = null; SAVE.difficulty = 1;
+      let E = G.world.evac;
+      o.startCount = E.left === EVAC_TOTAL && E.saved === 0 && E.dead === 0 && !mainDone() && !G.active.some(c => c.id === 'sunder');
+      E.unlocked = true; E.open = true; E.doorT = 1;
+      for (let i = 0; i < E.need; i++) { const c = newColonist(E); E.cols.push(c); E.left--; evacSave(c); }
+      o.done = E.done && mainDone() && doneCount() === 3 && G.result == null;
+      const c0 = G.carried.c, x = newColonist(E); E.cols.push(x); evacSave(x); o.extraPays = G.carried.c === c0 + 1;
+      // friendly fire counts and too many losses fail the mission
+      startMission(Le); G.state = 'play'; G.result = null; E = G.world.evac; E.open = true; E.doorT = 1;
+      const c = newColonist(E); E.cols.push(c); G.player.x = c.x + 2000; buildAlienGrid(); explode(c.x, c.y, 60, 500, true);
+      o.blastKills = c.st === 'dead' && E.dead === 1 && G.evacFF === 1;
+      const b = newColonist(E); E.cols.push(b); o.bullet = m2Bullet({ x: b.x, y: b.y, dmg: 20, from: 0 }) && b.hp === 30;
+      for (let i = 0; E.dead <= evacLossMax(G.diffIdx) && i < 40; i++) { const q = newColonist(E); E.cols.push(q); hurtCol(q, 999, 'bug'); }
+      o.fail = E.failed && G.result === 'lose' && /colonists/i.test(G.failWhy || '');
+      // brood heart: the Sunder Charge is given only here; a miss refunds it, a hit completes the objective
+      G.result = null; startMission(Ld); G.state = 'play'; G.result = null;
+      const H = G.world.heart;
+      o.sunder = G.active.some(c => c.id === 'sunder') && G.bonus.sunder === 1 && !!H;
+      o.heartTough = m2Bullet({ x: H.x, y: H.y, vx: 1, vy: 0, dmg: 999, from: 2 }) && !H.dead;
+      G.player.x = H.x + 3000; G.player.y = H.y;
+      G.bonus.sunder = 0; buildActive(); buildAlienGrid(); chargeLand(H.x + SUNDER_R + 400, H.y); o.farFlag = G.charge && !G.charge.reach;
+      buildAlienGrid(); chargeBlast(G.charge); o.refund = !H.dead && G.bonus.sunder === 1 && G.active.some(c => c.id === 'sunder');
+      G.player.x = H.x + 150; G.player.y = H.y; G.player.dead = false; G.player.dropT = 0; G.player.inv = 0;
+      buildAlienGrid(); chargeLand(H.x + 120, H.y); o.code = G.charge.code.length === 6 && /^[UDLR]+$/.test(G.charge.code);
+      buildAlienGrid(); chargeBlast(G.charge); o.hit = H.dead && mainDone() && !G.charge; o.killsInside = G.player.dead;
+      G.result = null; startMission(1); G.state = 'menu';
+      return o;
+    });
+    check(r.rot && r.seen.evac >= 3 && r.seen.demo >= 3, 'evacuation and brood heart are in the main objective rotation, never twice in a row (' + JSON.stringify(r.seen) + ')');
+    check(r.codeOk, 'the Sunder Charge code is unique and no other code is a prefix of it, or it of them');
+    check(JSON.stringify(r.need) === '[10,12,14,15]' && r.loss.every((l, i) => l === 20 - r.need[i]), 'colonists needed rise with difficulty and losses allowed match (' + r.need + ')');
+    check(r.evacGen, 'an evacuation map has a shelter, a route and a free lifter pad away from the shelter');
+    check(r.startCount, 'an evacuation starts with 20 colonists in the shelter and no Sunder Charge');
+    check(r.done && r.extraPays, 'getting the needed colonists out completes it; extra colonists pay a sample');
+    check(r.blastKills && r.bullet, 'blasts and bullets hurt colonists and count as friendly fire');
+    check(r.fail, 'losing too many colonists fails the mission');
+    check(r.sunder && r.heartTough, 'a brood heart map hands out one Sunder Charge and the heart shrugs off bullets');
+    check(r.farFlag && r.refund, 'a charge that blows up out of reach refunds the stratagem');
+    check(r.code && r.hit && r.killsInside, 'a charge in reach breaks the heart, completes the objective and kills the soldier inside the blast');
+  }
 } catch (e) {
   failures.push('crashed: ' + (e && e.message || e));
   console.log('  FAIL crashed: ' + (e && e.stack || e));

@@ -14,7 +14,7 @@ function cleanLoadout(list) {
 }
 function buildActive() {
   SAVE.loadout = cleanLoadout(SAVE.loadout);
-  const bonus = ['napalm2', 'nuke'].filter(id => (G.bonus[id] || 0) > 0).map(id => CALLIN_BY_ID[id]);
+  const bonus = CALLINS.filter(c => c.bonus && (G.bonus[c.id] || 0) > 0); // uplink rewards and objective stratagems (Sunder Charge, 06c)
   G.active = SAVE.loadout.map(id => CALLIN_BY_ID[id]).concat(bonus, [CALLIN_BY_ID.extract]);
 }
 /* uplink rewards */

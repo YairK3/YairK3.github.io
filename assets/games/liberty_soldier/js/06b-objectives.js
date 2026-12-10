@@ -4,11 +4,11 @@
    Extra optionals (w.optional): 'eggs' (destroy an egg clutch before it hatches into a breach) and 'post' (plant a listening post
    near a nest without being hunted; reward: every bug shows on the minimap). Mission 1 is always uplinks. Placement uses its own RNG,
    so the seeded layout in genWorld never shifts. Nests stay on every map (hiveFactor and the breach pacing depend on them). */
-const MAINS = ['uplink', 'cells', 'alpha'];
+const MAINS = ['uplink', 'cells', 'alpha', 'evac', 'demo']; // evac and demo: 06c-missions2.js
 /* the main objective for a level: never the same as the level before */
 function mainFor(level) {
   let m = 'uplink';
-  for (let L = 2; L <= level; L++) { const opts = MAINS.filter(x => x !== m && !(x === 'alpha' && factionFor(L) !== 'bugs')); /* no Cantor on Tithe maps */ m = opts[(mulberry32((L * 7919) ^ 0x0b1ec7)() * opts.length) | 0]; }
+  for (let L = 2; L <= level; L++) { const opts = MAINS.filter(x => x !== m && !((x === 'alpha' || x === 'demo') && factionFor(L) !== 'bugs')); /* no Cantor or brood heart on Tithe maps */ m = opts[(mulberry32((L * 7919) ^ 0x0b1ec7)() * opts.length) | 0]; }
   return m;
 }
 function genObjectives(w, level) {
@@ -33,14 +33,15 @@ function genObjectives(w, level) {
     slots.sort((a, b) => d2(b.x, b.y, w.start.x, w.start.y) - d2(a.x, a.y, w.start.x, w.start.y));
     w.den = { x: slots[0].x, y: slots[0].y };
     w.terminals = [];
-  }
+  } else if (w.main === 'evac') genEvac(w, slots, rnd, clear, around); // 06c: the shelter, the route and the lifter pad
+  else if (w.main === 'demo') genDemo(w, slots, rnd); // 06c: the brood heart
   // optionals: from mission 2, half the maps swap the tower / black box for one of the new ones (and power-cell maps never get the black box)
   let opt = w.optional;
   const swap = rnd() < 0.5;
-  if (level >= 2 && (swap || (w.main === 'cells' && opt === 'blackbox'))) opt = rnd() < 0.5 ? 'eggs' : 'post';
+  if (level >= 2 && (swap || (w.main === 'cells' && opt === 'blackbox') || (w.main === 'demo' && opt === 'tower'))) opt = rnd() < 0.5 ? 'eggs' : 'post';
   if (w.faction && w.faction !== 'bugs' && (opt === 'eggs' || opt === 'tower')) opt = 'post'; // Tithe maps: no brood farm or spore tower
   if (opt !== w.optional) { delete w.tower; delete w.blackbox; w.optional = opt; }
-  const keys = () => [w.start, w.extract].concat(slots, w.nests);
+  const keys = () => [w.start, w.extract].concat(slots, w.nests, w.evac ? [w.evac.pad] : []);
   const spot = (minStart, pad) => {
     for (let i = 0; i < 400; i++) {
       const x = 300 + rnd() * (W - 600), y = 300 + rnd() * (H - 600);
@@ -69,8 +70,9 @@ function storyLine(t) { if (t) (G.storyQ = G.storyQ || []).push({ t, at: (G.time
 function objStart() {
   const w = G.world;
   G.alpha = null; G.alphaPing = null; G.alphaPingT = 3; G.alphaSeen = false; G.intel = false;
+  roostStart(w); // first: its flock fills the room startMission kept for it under the idle cap
   if (w.main === 'alpha') spawnAlphaPack(w);
-  roostStart(w);
+  m2Start(w); // 06c: evac and brood heart (after the Belfry flock, whose spawns respect the idle cap)
 }
 function spawnAlphaPack(w) {
   const pt = { wx: w.den.x, wy: w.den.y, members: [], alerted: false };
@@ -88,6 +90,7 @@ function mainDone() {
   const w = G.world;
   if (w.main === 'cells') return w.gen.done;
   if (w.main === 'alpha') return !!w.alphaDead;
+  if (w.main === 'evac' || w.main === 'demo') return m2MainDone(w);
   return w.terminals.every(t => t.done);
 }
 /* what the soldier is carrying with both hands (black box or a power cell), or null */
@@ -104,6 +107,7 @@ function dropCarried(p, cool) {
 }
 /* E near the listening post starts planting it */
 function objInteract(p) {
+  if (m2Interact(p)) return true; // 06c: shelter console, Sunder Charge
   const po = G.world.post;
   if (po && !po.done && !po.planting && d2(p.x, p.y, po.x, po.y) < 40 * 40) { po.planting = true; po.prog = 0; msg('Planting the listening post: stay unseen', '#9fd0ff'); AU.play('beep', 0); return true; }
   return false;
@@ -187,7 +191,9 @@ function updateObjectives(dt) {
       if (((before * 10) | 0) !== ((po.prog * 10) | 0)) AU.play('upload');
       if (po.prog >= 1) { po.done = true; po.planting = false; G.optDone = true; G.intel = true; G.carried.c += 2; msg('Listening post online: Oath Actual tracks every bug (+2 samples)', '#7dff8a'); AU.play('sting'); storyLine('Oath Actual: "I can hear all of them now. I wish I could not."'); }
     }
-  }  updateRoost(dt, alive);
+  }
+  updateMissions2(dt, alive); // 06c
+  updateRoost(dt, alive);
 }
 function alphaDown(a) {
   const w = G.world; w.alphaDead = true;
@@ -220,6 +226,7 @@ function bulletEgg(b) {
 /* ---------- HUD text ---------- */
 function mainCards(card, pips) {
   const w = G.world;
+  if (w.main === 'evac' || w.main === 'demo') return m2Cards(card, pips);
   if (w.main === 'cells') {
     const g = w.gen, c = carrying(), held = c && c !== w.blackbox;
     let h = card('b' + (g.done ? ' ok' : ''), 'WAKE THE RELAY', g.cells + '/3', held ? 'Carry the core to the relay' : pips(g.cells, 3));
@@ -244,18 +251,21 @@ function extraOptCard(card) {
 }
 function mainShort() { // tactical map header
   const w = G.world;
+  if (w.main === 'evac' || w.main === 'demo') return m2Short();
   if (w.main === 'cells') return 'CORES ' + w.gen.cells + '/3';
   if (w.main === 'alpha') return 'CANTOR ' + (w.alphaDead ? '✓' : 'AT LARGE');
   return 'UPLINKS ' + doneCount() + '/3';
 }
 function mainStat() { // pause screen tile: [label, value]
   const w = G.world;
+  if (w.main === 'evac' || w.main === 'demo') return m2Stat();
   if (w.main === 'cells') return ['Cores', w.gen.cells + '/3'];
   if (w.main === 'alpha') return ['Cantor', w.alphaDead ? 'DOWN' : 'ALIVE'];
   return ['Uplinks', doneCount() + '/3'];
 }
 function mainBrief(objRow) {
   const w = G.world;
+  if (w.main === 'evac' || w.main === 'demo') return m2Brief(objRow);
   if (w.main === 'cells') return objRow('b', 'relay', 'Warden relay', 'Carry 3 Warden cores to the old relay, then hold it while it wakes. You can\'t shoot while carrying a core.');
   if (w.main === 'alpha') return objRow('o', 'cantor', 'The Cantor', 'Kill the Cantor, the huge brute that leads the Chorus here. Follow its song on the map and hit its back.');
   return objRow('b', 'uplink', '3 Uplinks', 'Upload data at 3 uplinks: type each one\'s code, then hold it for 16 s.');
@@ -282,6 +292,7 @@ function objPoints() {
       else if (G.alphaPing) out.push([G.alphaPing.x, G.alphaPing.y, '#ff6a3a', 'CHORUS SIGNAL', 2, 'ping']);
     }
   }
+  m2Points(out); // 06c
   const cl = w.clutch; if (cl && !cl.done && !cl.hatched) out.push([cl.x, cl.y, '#c8ff6a', 'BROOD FARM', 1, 'eggs']);
   const po = w.post; if (po && !po.done) out.push([po.x, po.y, '#9fd0ff', 'LISTENING POST', 1, 'post']);
   const ro = w.roost; if (ro && !ro.dead) out.push([ro.x, ro.y, '#ff8a5a', 'BELFRY', 1, 'roost']);
@@ -290,6 +301,7 @@ function objPoints() {
 function objMini(c, k, pulse) {
   const pg = G.alphaPing;
   if (G.world.main === 'alpha' && !G.world.alphaDead && !G.alphaSeen && pg) { const f = clamp(pg.t / 15, 0, 1); c.strokeStyle = 'rgba(255,106,58,' + (0.9 - f * 0.6) + ')'; c.lineWidth = 1.2; c.beginPath(); c.arc(pg.x * k, pg.y * k, Math.max(3, pg.r * k), 0, TAU); c.stroke(); }
+  m2Mini(c, k, pulse); // 06c: colonists, the evac route, the blast zone
   for (const q of objPoints()) {
     if (q[5] === 'ping') continue;
     const x = q[0] * k, y = q[1] * k; c.fillStyle = q[2];
@@ -351,6 +363,7 @@ function drawObjectives(vis) {
     }
   }
   if (w.roost && vis(w.roost.x, w.roost.y - 60, 160)) drawRoost(w.roost);
+  drawMissions2(vis); // 06c
 }
 function drawCell(x, y, s) {
   ctx.fillStyle = '#1c2228'; ctx.fillRect(x - 6 * s, y - 9 * s, 12 * s, 18 * s);
@@ -385,6 +398,7 @@ function objLights(L, E) {
   const cl = w.clutch; if (cl && !cl.done && !cl.hatched) { L(cl.x, cl.y, 140, '170,230,80', 0.35 + 0.1 * Math.sin(t * 3)); E(cl.x, cl.y, 24, '170,230,80', 0.4); }
   const po = w.post; if (po) E(po.x, po.y - (po.done ? 30 : 0), 6, '160,210,255', po.done ? (Math.sin(t * 6) > 0 ? 1 : 0.1) : 0.5);
   if (G.alpha && G.alpha.hp > 0) L(G.alpha.x, G.alpha.y, 110, '255,70,40', 0.35);
+  m2Lights(L, E); // 06c
   const ro = w.roost; if (ro && !ro.dead) { const pu = 0.75 + 0.25 * Math.sin(t * 2.6 + ro.ph); L(ro.x, ro.y - 40, 190, '255,120,70', 0.5 * pu); E(ro.x + 4, ro.y - 92, 18, '255,150,90', pu); E(ro.x - 6, ro.y - 52, 9, '255,130,70', 0.6 * pu); }
 }
 
@@ -395,7 +409,7 @@ function genRoost(w, level, clear) {
   if (w.faction && w.faction !== 'bugs') return; // no Belfry on Tithe maps
   const rnd = mulberry32((level * 26189) ^ 0x500575);
   if (level < 3 || rnd() > 0.45) return;
-  const keys = [w.start, w.extract, w.tower, w.gen, w.den, w.clutch, w.post].concat(w.terminals, w.cells || [], w.nests).filter(Boolean);
+  const keys = [w.start, w.extract, w.tower, w.gen, w.den, w.clutch, w.post, w.evac, w.evac && w.evac.pad, w.heart].concat(w.terminals, w.cells || [], w.nests).filter(Boolean);
   for (let i = 0; i < 400; i++) {
     const x = 300 + rnd() * (w.W - 600), y = 300 + rnd() * (w.H - 600);
     if (d2(x, y, w.start.x, w.start.y) < 1200 * 1200 || d2(x, y, w.extract.x, w.extract.y) < 700 * 700) continue;
