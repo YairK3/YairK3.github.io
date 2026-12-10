@@ -168,6 +168,7 @@ function genWorld(level) {
     for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) w.grid[gx + gy * w.gw].push(rk);
   });
   genDeco(w, level);
+  genEnv(w, level); // time of day and weather (08b-daynight, own RNG)
   genObjectives(w, level); // main objective rotation and extra optionals (06b), own RNG
   return w;
 }

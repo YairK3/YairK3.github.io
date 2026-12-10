@@ -33,6 +33,7 @@ function startMission(level) {
   G.kills = 0; G.deaths = 0; G.ffDeaths = 0; G.lastHit = G.lastCause = G.failWhy = null; G.medal = ''; G.breachName = null; G.stop = 0; G.lives = G.maxLives = G.diff.lives + (hasBooster('budget') ? 2 : 0); G.time = 0;
   G.clock = 0; G.departed = false; G.warned = 0; G.reinfT = 0; G.ord = 0; ensureOrder(); // mission timer: the destroyer leaves orbit at MISSION_LIMIT
   G.hz = w.hazard ? { k: w.hazard, t: w.hazard === 'meteor' ? 20 : rand(45, 70), on: 0, quake: 0 } : null;
+  envStart(); // day/night and weather (08b-daynight)
   G.phase = 'obj'; G.waveT = Math.max(28, 55 - lvlScale(level) * 3) * G.diff.wave; G.extractT = -1; G.shuttle = null; G.overT = -1; G.result = null;
   G.cd = {}; CM.open = false; CM.ready = null; CM.input = ''; G.tut = null;
   G.maxAliens = Math.round((50 + lvlScale(level) * 7) * G.diff.cap);
@@ -118,6 +119,7 @@ function updateMission(dt) {
   const w = G.world, p = G.player;
   const alive = !p.dead && p.dropT <= 0;
   G.time += dt;
+  updateEnv(dt); // weather gusts, wind, flares (08b-daynight)
   if (G.tut) updateTutorial(dt);
   else if (!G.intro && G.result == null) { updateClock(dt); if (G.hz) updateHazard(dt); updateReinforce(dt); }
   // terminals

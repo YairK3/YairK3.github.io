@@ -313,6 +313,7 @@ function draw(dt) {
     ctx.save(); ctx.translate(VW / 2 + sx, VH / 2 + sy); ctx.scale(SCALE, SCALE); ctx.translate(-cx, -cy); drawParticles(vis, true); drawBooms(vis); ctx.restore();
     drawAtmosphere(sx, sy, dt); fxChroma(dt); }
   else { for (const l of LIGHTS) if (l.life > 0) l.life -= dt; G.ca = 0; }
+  drawEnvOverlay(dt, hi); // night (low gfx), fog, snow, storms, flares (08b-daynight)
   if (G.flash > 0) { ctx.fillStyle = 'rgba(255,238,215,' + Math.min(0.9, G.flash) * SAVE.acc.flash + ')'; ctx.fillRect(0, 0, VW, VH); G.flash = Math.max(0, G.flash - dt * 2.2); }
 
   // screen space overlays
