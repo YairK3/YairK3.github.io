@@ -24,18 +24,30 @@ function resize() {
   hudDpr();
 }
 addEventListener('resize', resize);
-/* zoom: pulls out while sprinting, extracting or aiming a stratagem */
+/* zoom: pulls out while sprinting, extracting, aiming a stratagem, or holding / manning a long-range gun */
+const ZOOM_GUN = { ccannon: 0.42, rail: 0.45, dmr: 0.5, tube: 0.5, rocket: 0.55, acannon: 0.55, gl: 0.65, mg: 0.7, beam: 0.8 }; // weapon id → camera zoom (smaller = further out)
+const ZOOM_EMP = { cannon: 0.4, gun: 0.5 }; // by emplacement kind: Anchor Cannon, HMG nest
+/* the zoom the equipped gun or manned emplacement asks for (1 = none) */
+function gunZoom(p) {
+  if (p.emp) return (p.emp.d && ZOOM_EMP[p.emp.d.kind]) || 1;
+  if (p.mech || p.car) return 1;
+  const w = p.weapons && (p.weapons[p.cur] || null);
+  return (w && ZOOM_GUN[w.id]) || 1;
+}
 function updateZoom(dt) {
   const p = G.player;
   let target = 1;
   if (G.state === 'play' && p) {
     if (G.intro) target = p.dropT > 0 ? 0.7 : 1;
-    else if (G.menu.ready) target = throwRange(G.menu.ready) > 400 ? 0.65 : 0.8;
-    else if (p.sprint || G.extractT >= 0 || G.shuttle) target = 0.88;
-    else if (p.mech || p.emp) target = 0.85; // see more around the walker or a manned gun
-    else if (p.car) target = 0.88 - Math.min(0.08, roverSpeed(p.car) / 4000); // and further at the wheel
+    else {
+      if (G.menu.ready) target = throwRange(G.menu.ready) > 400 ? 0.65 : 0.8;
+      else if (p.sprint || G.extractT >= 0 || G.shuttle) target = 0.88;
+      else if (p.mech || p.emp) target = 0.78; // see more around the walker or a manned gun
+      else if (p.car) target = 0.88 - Math.min(0.08, roverSpeed(p.car) / 4000); // and further at the wheel
+      if (!p.dead) target = Math.min(target, gunZoom(p));
+    }
   }
-  G.zoom = lerp(G.zoom || 1, target, 1 - Math.exp(-dt * 3));
+  G.zoom = lerp(G.zoom || 1, target, 1 - Math.exp(-dt * 3.5));
   SCALE = BASE_SCALE * G.zoom;
 }
 

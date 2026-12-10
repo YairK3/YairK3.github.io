@@ -1,6 +1,6 @@
 /* ===================== Oathkeeper walker: a pilotable stratagem mech (call-in, board with E, two weapons, own armour) ===================== */
 const WALKER = {
-  hp: 1000, r: 24, speed: 105, legTurn: 2.2, torsoTurn: 4.5, stride: 44,
+  hp: 1000, r: 24, speed: 105, legTurn: 6, torsoTurn: 8, stride: 44,
   ammo: 260, rate: 0.12, dmg: 40, range: 650, // autocannon arm, pen 3
   rockets: 12, salvo: 4, gap: 0.14, salvoCd: 1.5, blast: { r: 62, dmg: 220 }, impact: 450, // rocket pod: 3 salvos of 4, pen 4 blast / 5 direct
   doom: 1.8, // seconds from breach to blast
@@ -98,7 +98,7 @@ function pilotWalker(p, dt) {
   // torso follows the mouse at a capped rate
   { const m = screenToWorld(mouse.sx, mouse.sy), want = Math.atan2(m.y - wk.y, m.x - wk.x); wk.torsoA += clamp(angDiff(wk.torsoA, want), -WALKER.torsoTurn * dt, WALKER.torsoTurn * dt); }
   p.ang = wk.torsoA;
-  // legs: turn toward the stick at a capped rate, walk along the legs (backs up when you push the other way)
+  // legs: turn toward the stick (screen directions) quickly and walk that way
   let mx = 0, my = 0;
   const mu = CM.mute || {}, kd = k => keys[k] && !mu[k], typingArrows = G.menu.open && CM.via === 'arrows';
   if ((!G.menu.open || typingArrows) && !G.termPanel) {
@@ -109,11 +109,11 @@ function pilotWalker(p, dt) {
   }
   const len = Math.min(1, Math.hypot(mx, my)), la0 = wk.legA;
   let spd = 0;
-  if (len > 0.1) {
-    const dir = Math.atan2(my, mx), back = Math.abs(angDiff(wk.legA, dir)) > 2.1, tgt = back ? dir + Math.PI : dir;
-    wk.legA += clamp(angDiff(wk.legA, tgt), -WALKER.legTurn * dt, WALKER.legTurn * dt);
-    const f = Math.max(0, Math.cos(angDiff(wk.legA, tgt)));
-    spd = WALKER.speed * f * f * len * (back ? -0.6 : 1) * (G.hz && G.hz.quake > 0 ? 0.7 : 1);
+  if (len > 0.1) { // top-down: the legs swing to face the stick (W up the screen...) and it walks that way; the torso aims with the mouse
+    const dir = Math.atan2(my, mx);
+    wk.legA += clamp(angDiff(wk.legA, dir), -WALKER.legTurn * dt, WALKER.legTurn * dt);
+    const f = Math.max(0.35, Math.cos(angDiff(wk.legA, dir))); // a sharp turn slows it, but it never stalls
+    spd = WALKER.speed * f * len * (G.hz && G.hz.quake > 0 ? 0.7 : 1);
   }
   const k = 1 - Math.exp(-dt * 5), ox = wk.x, oy = wk.y;
   wk.vx = lerp(wk.vx, Math.cos(wk.legA) * spd, k); wk.vy = lerp(wk.vy, Math.sin(wk.legA) * spd, k);
