@@ -783,7 +783,6 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
   else if (!quiet && a.d.coda) codaHitFx(a, kx, ky);
   else if (!quiet) { const kl = Math.hypot(kx, ky) || 1; ichor(a.x + kx / kl * a.r * 0.4, a.y + ky / kl * a.r * 0.4, kx, ky, 3, Math.random() < 0.5 ? '#d8901e' : '#a8620e', 170); } // bile spray
   if (a.hp <= 0) {
-    G.kills++; if (!a.tut) orderTick(a.type, 1);
     if (G.attB && !a.tut) { G.attB = false; attKill(); } // primary kills level the weapon (04g)
     G.kills++; if (!a.tut) orderTick(a.d.ord || a.type, 1); // ord: a Coda unit counts as its bug counterpart for Major Orders
     if (a.type === 'titan') { G.booms.push({ x: a.x, y: a.y, r: 160, t: 0, max: 1 }); burst(a.x, a.y, 60, '#ffb21e', 260, 1.2, 5); G.shake = Math.max(G.shake, 18); AU.play('bigboom', 0, a.x, a.y); msg('Bile Titan down!', '#ffb21e'); }
@@ -1063,8 +1062,6 @@ function updateBullets(dt) {
       b.on = false;
       if (b.blast) { if (hitA && b.impact) damageAlien(hitA, b.impact, b.vx, b.vy, false, b.ipen || 5); if (b.src) G.blastSrc = b.src; explode(b.x, b.y, b.blast.r, b.blast.dmg, true, false, b.ff); G.blastSrc = null; } // rockets: a direct hit first
       else if (hitA) { G.attB = b.att; const hk = damageAlien(hitA, b.dmg, b.vx, b.vy, false, b.pen); G.attB = false; if ((b.inc || b.flame) && b.from === 0 && hitA.hp > 0) hitA.burn = Math.max(hitA.burn || 0, b.inc ? 3 : 2); /* set on fire */ if (b.from === 0) { if (!b.flame) G.hits++; G.hitMark.t = 0.18; G.hitMark.kill = hitA.hp <= 0; G.hitMark.kind = hk; } }
-      else if (b.from === 1) burst(b.x, b.y, 5, '#c8ff3a', 50, 0.3, 2.5);
-      else if (hitA) { const hk = damageAlien(hitA, b.dmg, b.vx, b.vy, false, b.pen); if ((b.inc || b.flame) && b.from === 0 && hitA.hp > 0) hitA.burn = Math.max(hitA.burn || 0, b.inc ? 3 : 2); /* set on fire */ if (b.from === 0) { if (!b.flame) G.hits++; G.hitMark.t = 0.18; G.hitMark.kill = hitA.hp <= 0; G.hitMark.kind = hk; } }
       else if (b.from === 1) burst(b.x, b.y, 5, isOrb(b) ? '#e2b8ff' : '#c8ff3a', 50, 0.3, 2.5);
     }
   }

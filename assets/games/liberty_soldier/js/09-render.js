@@ -32,9 +32,8 @@ function updateZoom(dt) {
     if (G.intro) target = p.dropT > 0 ? 0.7 : 1;
     else if (G.menu.ready) target = throwRange(G.menu.ready) > 400 ? 0.65 : 0.8;
     else if (p.sprint || G.extractT >= 0 || G.shuttle) target = 0.88;
-    else if (p.mech) target = 0.85; // see more around the walker
-    else if (p.car) target = 0.88 - Math.min(0.08, roverSpeed(p.car) / 4000); // and further at the wheel
     else if (p.mech || p.emp) target = 0.85; // see more around the walker or a manned gun
+    else if (p.car) target = 0.88 - Math.min(0.08, roverSpeed(p.car) / 4000); // and further at the wheel
   }
   G.zoom = lerp(G.zoom || 1, target, 1 - Math.exp(-dt * 3));
   SCALE = BASE_SCALE * G.zoom;

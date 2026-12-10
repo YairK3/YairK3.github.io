@@ -329,6 +329,8 @@ try {
     check(r.exit && r.eject, 'E gets out; a wrecked rover ejects the driver alive and explodes');
     check(r.blast, 'an empty rover takes blast damage');
     check(r.limit && r.clean, 'three per mission, nothing carries over');
+  }
+
   console.log('Emplacements, barrier wall and pings (05c-emplace)');
   {
     const r = await page.evaluate(() => {

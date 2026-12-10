@@ -43,8 +43,7 @@ cv.addEventListener('mousedown', e => {
   mouse.sx = e.clientX; mouse.sy = e.clientY;
   if (G.state !== 'play') return;
   if (e.button === 2) { if (!CM.ready && G.player.mech) mouse.rdown = true; cancelReady(); return; } // RMB: walker rockets
-  if (e.button === 1) { e.preventDefault(); if (!G.player.mech && !G.player.car) meleeAttack(); return; }
-  if (e.button === 1) { e.preventDefault(); if (!G.player.mech && !G.player.emp) meleeAttack(); return; }
+  if (e.button === 1) { e.preventDefault(); if (!G.player.mech && !G.player.car && !G.player.emp) meleeAttack(); return; }
   if (e.button !== 0) return;
   if (CM.ready) { throwBeacon(); mouse.down = true; mouse.consumed = true; return; }
   mouse.down = true; mouse.consumed = false;
