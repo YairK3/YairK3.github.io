@@ -364,12 +364,18 @@ function isUnlocked(id) {
   if (!SAVE.unlocked) SAVE.unlocked = START_UNLOCKED.concat((SAVE.loadout || []).filter(x => !START_UNLOCKED.includes(x))); // old saves keep what they had equipped
   return SAVE.unlocked.includes(id) || !UNLOCK_COST[id];
 }
+/* the 5-slot tray docks at the bottom of the Loadout tab (sticky), so it is always on screen above the deploy bar */
+function loadoutTrayHtml() {
+  const sel = SAVE.loadout;
+  let h = '<div class="lo-head"><h3>Choose your stratagems</h3><span class="lo-count' + (sel.length === MAX_LOADOUT ? ' full' : '') + '">' + sel.length + '/' + MAX_LOADOUT + '</span></div>';
+  h += '<div class="lo-slots">';
+  for (let i = 0; i < MAX_LOADOUT; i++) { const c = CALLIN_BY_ID[sel[i]]; h += c ? '<button class="lo-slot" data-id="' + c.id + '" title="Remove ' + c.name + '">' + iconBox(c.icon, c.cat) + '<span>' + c.name + '</span></button>' : '<div class="lo-slot empty"><span>Empty</span></div>'; }
+  h += '</div>';
+  return h;
+}
 function loadoutHtml() {
   const sel = SAVE.loadout;
-  let h = '<div class="lo-head"><h3>Choose your stratagems</h3><span class="lo-samples"><i class="smp"></i>' + SAVE.samples.c + ' <i class="smp r"></i>' + SAVE.samples.r + '</span><span class="lo-count' + (sel.length === MAX_LOADOUT ? ' full' : '') + '">' + sel.length + '/' + MAX_LOADOUT + '</span></div>';
-  h += '<div class="lo-slots">';
-  for (let i = 0; i < MAX_LOADOUT; i++) { const c = CALLIN_BY_ID[sel[i]]; h += c ? '<button class="lo-slot" data-id="' + c.id + '" title="Remove">' + iconBox(c.icon, c.cat) + '</button>' : '<div class="lo-slot empty"></div>'; }
-  h += '</div>';
+  let h = '';
   for (const cat of Object.keys(CAT_NAME)) {
     h += '<div class="lo-cat">' + CAT_NAME[cat] + '</div><div class="lo-grid">';
     for (const c of CALLINS) {
@@ -388,11 +394,10 @@ function briefCdMul() { return DIFFS[clamp(SAVE.difficulty | 0, 0, DIFFS.length 
 function bindLoadout() {
   const box = $('loadout');
   box.innerHTML = loadoutHtml();
+  const tray = $('loTray'); if (tray) tray.innerHTML = loadoutTrayHtml();
   $('playBtn').disabled = SAVE.loadout.length === 0;
-  { const ss = document.querySelector('#ship .lo-samples'); if (ss) ss.innerHTML = '<i class="smp"></i>' + SAVE.samples.c + ' <i class="smp r"></i>' + SAVE.samples.r; } // keep the ship panel's sample count in step
-  { const bs = $('bfSlots'), bm = $('bfSamples'); // the sticky deploy bar mirrors your picks and samples
+  { const bs = $('bfSlots'); // the deploy bar mirrors your picks; the sample count lives only in the header
     if (bs) bs.innerHTML = SAVE.loadout.map(id => { const c = CALLIN_BY_ID[id]; return c ? iconBox(c.icon, c.cat) : ''; }).join('') || '<small>No stratagems picked</small>';
-    if (bm) bm.innerHTML = '<i class="smp"></i>' + SAVE.samples.c + ' <i class="smp r"></i>' + SAVE.samples.r;
     const bk = $('bankSamples'); if (bk) bk.innerHTML = '<i class="smp"></i>' + SAVE.samples.c + ' <i class="smp r"></i>' + SAVE.samples.r;
     const lc = $('loCount'); if (lc) { lc.textContent = SAVE.loadout.length + '/' + MAX_LOADOUT; lc.className = SAVE.loadout.length === MAX_LOADOUT ? 'full' : ''; } }
   box.onmouseover = e => { // tooltip: name, code, what it does, cooldown
@@ -419,10 +424,11 @@ function bindLoadout() {
     }
     if (i >= 0) sel.splice(i, 1);
     else if (sel.length < MAX_LOADOUT) sel.push(id);
-    else { box.querySelector('.lo-count').classList.remove('shake'); void box.offsetWidth; box.querySelector('.lo-count').classList.add('shake'); AU.init(); AU.play('err'); return; }
+    else { const lc = document.querySelector('#loTray .lo-count'); if (lc) { lc.classList.remove('shake'); void lc.offsetWidth; lc.classList.add('shake'); } AU.init(); AU.play('err'); return; }
     AU.init(); AU.play('beep', sel.length);
     saveGame(); buildActive(); bindLoadout();
   };
+  if (tray) tray.onclick = box.onclick; // clicking a tray slot removes that stratagem
 }
 function controlsHtml() { // grouped key cards: Move, Fight, Stratagems & more
   const k = (...keys) => keys.map(x => '<kbd>' + x + '</kbd>').join('');
@@ -487,7 +493,7 @@ function showStart() {
       '<div class="war-l">' +
         '<canvas id="planet" width="240" height="240"></canvas>' +
         '<div class="pl-name">' + w.name.toUpperCase() + '</div>' +
-        '<div class="pl-biome">' + w.pal.name + (w.hazard ? ' · <b style="color:' + HAZARDS[w.hazard].col + '">⚠ ' + HAZARDS[w.hazard].name + '</b>' : '') + envTag(w) + '</div>' +
+        '<div class="pl-biome">' + w.pal.name + (w.hazard ? ' · <b style="color:' + HAZARDS[w.hazard].col + '" data-tip="' + HAZARDS[w.hazard].desc + '">⚠ ' + HAZARDS[w.hazard].name + '</b>' : '') + envTag(w) + '</div>' +
         '<div class="msel-row"><button class="msel" id="mPrev" title="Previous mission"' + (!G.daily && SAVE.level > 1 ? '' : ' disabled') + '>◀</button><span>' + (G.daily ? 'DAILY OP' : 'MISSION ' + SAVE.level) + '</span>' +
           '<button class="msel" id="mNext" title="Next mission"' + (!G.daily && SAVE.level < SAVE.best ? '' : ' disabled') + '>▶</button></div>' +
         dailyHtml() + (med ? '<div><span class="mmed ' + med + '" title="Best medal on this mission">' + med.toUpperCase() + ' MEDAL</span></div>' : '') +
@@ -505,20 +511,19 @@ function showStart() {
             objRow('y', 'extract', 'Extract', 'Call the Heron at the pad and hold for 60 s.') +
           '</div>' +
           '<div class="br-chips"><span class="chip" data-tip="The Super Destroyer leaves orbit after ' + (MISSION_LIMIT / 60) + ' minutes. After that: no stratagems, and dying ends the mission.">⏱ ' + (MISSION_LIMIT / 60) + ' MIN</span>' +
-            (w.hazard ? '<span class="chip hz" style="--hz:' + HAZARDS[w.hazard].col + '" data-tip="' + HAZARDS[w.hazard].desc + '">⚠ ' + HAZARDS[w.hazard].name.toUpperCase() + '</span>' : '') + enemyChip(w) + envChips(w) + '</div>' +
+            enemyChip(w) + envChips(w) + '</div>' +
           setupMissionHtml() +
           (rookie ? '' : '<div class="intel"><b>' + chapter().sub.toUpperCase() + ' · ' + chapter().title.toUpperCase() + '</b><span>' + (w.faction === MACH_ID ? titheIntel(SAVE.level) : w.faction === CODA_ID ? codaIntel(SAVE.level) : storyIntel()) + '</span></div>') +
           (rookie ? '' : orderHtml()) +
-          (rookie ? '' : '<button class="restart" id="restartBtn">Restart campaign</button>') +
         '</section>' +
         '<section class="br-tab" data-tab="war">' + (typeof warTabHtml === 'function' ? warTabHtml() : '') + '</section>' +
-        '<section class="br-tab" data-tab="loadout">' + setupLoadoutHtml() + '<div id="loadout"></div></section>' +
+        '<section class="br-tab" data-tab="loadout">' + setupLoadoutHtml() + '<div id="loTray" class="lo-tray"></div><div id="loadout"></div></section>' +
         '<section class="br-tab" data-tab="ship">' + (rookie ? '<h3 class="br-h">Super Destroyer modules</h3><p class="br-time">🔒 Extract with samples to unlock.</p>' : '<div id="ship"></div>') + '</section>' +
         '<section class="br-tab" data-tab="controls">' + controlsHtml() + '</section>' +
-        '<section class="br-tab" data-tab="settings">' + settingsHtml() + '</section>' +
+        '<section class="br-tab" data-tab="settings">' + settingsHtml(rookie) + '</section>' +
       '</div>' +
     '</div>' +
-    '<div class="brief-foot"><div class="bf-slots" id="bfSlots"></div><span class="bf-kit" id="bfKit"></span><span class="bf-arm" id="bfArm"></span><span class="bf-diff" id="bfDiff"></span><span class="lo-samples" id="bfSamples"></span><button class="deploy" id="playBtn"><span class="fill"></span><b>HOLD TO DEPLOY</b></button></div>'
+    '<div class="brief-foot"><div class="bf-slots" id="bfSlots"></div><span class="bf-kit" id="bfKit"></span><span class="bf-arm" id="bfArm"></span><span class="bf-diff" id="bfDiff"></span><button class="deploy" id="playBtn"><span class="fill"></span><b>HOLD TO DEPLOY</b></button></div>'
   , 'wide brief', 'war-bg');
   document.querySelector('.br-tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; AU.init(); AU.play('beep', 1); setBriefTab(b.dataset.tab); };
   bindLoadout();
@@ -538,7 +543,7 @@ function showStart() {
     if (!armed) { armed = setTimeout(() => { armed = 0; b.textContent = 'Restart campaign'; b.classList.remove('armed'); }, 4000); b.textContent = 'Click again: wipes missions, samples and unlocks'; b.classList.add('armed'); AU.init(); AU.play('err'); return; }
     clearTimeout(armed);
     Object.assign(SAVE, { level: 1, best: 1, wins: 0, kills: 0, deaths: 0, samples: { c: 0, r: 0 }, unlocked: null, loadout: DEFAULT_LOADOUT.slice(), primary: 'rifle', lib: 0, sector: 1, ship: {}, order: null, medals: {}, war: null });
-    saveGame(); startMission(1); showStart();
+    saveGame(); G.briefTab = 'mission'; startMission(1); showStart();
   };
 }
 /* number keys 1-4 switch briefing tabs */
@@ -548,7 +553,7 @@ addEventListener('keydown', e => {
 });
 function orderHtml() {
   ensureOrder(); const o = SAVE.order;
-  return '<div class="mo-card"' + (ORDER_FLAVOR[o.k] ? ' data-tip="' + ORDER_FLAVOR[o.k].replace(/"/g, '&quot;') + '"' : '') + '><div class="mo-h">' + objIcon('order') + 'MAJOR ORDER #' + o.n + '</div><div class="mo-t">' + orderText(o) + '</div><p class="mo-why">A campaign goal from Liberty Command. Progress carries over between missions.</p><div class="lib-bar"><i style="width:' + Math.round(o.prog / o.goal * 100) + '%"></i></div><small>' + o.prog + '/' + o.goal + ' · Reward ' + o.reward.c + '<i class="smp"></i>' + o.reward.r + '<i class="smp r"></i></small></div>';
+  return '<div class="mo-card"' + (ORDER_FLAVOR[o.k] ? ' data-tip="' + ORDER_FLAVOR[o.k].replace(/"/g, '&quot;') + '"' : '') + '><div class="mo-h">' + objIcon('order') + 'MAJOR ORDER #' + o.n + '</div><div class="mo-t">' + orderText(o) + '</div><div class="lib-bar"><i style="width:' + Math.round(o.prog / o.goal * 100) + '%"></i></div><small>' + o.prog + '/' + o.goal + ' · Reward ' + o.reward.c + '<i class="smp"></i>' + o.reward.r + '<i class="smp r"></i></small></div>';
 }
 /* Super Destroyer modules: permanent upgrades bought with samples */
 function bindShip() {
@@ -556,13 +561,14 @@ function bindShip() {
   const tiers = SHIP_MODULES.reduce((n, m) => n + moduleLvl(m.id), 0), all = SHIP_MODULES.length * 3;
   { const sc = $('shipCount'), up = SHIP_MODULES.some(m => moduleLvl(m.id) < 3 && SAVE.samples.c >= SHIP_TIER_COST[moduleLvl(m.id)].c && SAVE.samples.r >= SHIP_TIER_COST[moduleLvl(m.id)].r);
     if (sc) { sc.textContent = tiers + '/' + all; sc.className = up ? 'up' : ''; sc.title = up ? 'Upgrade available' : ''; } }
-  box.innerHTML = '<div class="lo-head"><h3>Super Destroyer modules <small>' + tiers + '/' + all + '</small></h3><span class="lo-samples"><i class="smp"></i>' + SAVE.samples.c + ' <i class="smp r"></i>' + SAVE.samples.r + '</span></div><div class="ship-grid">' +
+  box.innerHTML = '<div class="lo-head"><h3>Super Destroyer modules <small>' + tiers + '/' + all + '</small></h3></div><div class="ship-grid">' +
     SHIP_MODULES.map(m => {
       const L = moduleLvl(m.id), max = L >= 3, cost = SHIP_TIER_COST[L], afford = !max && SAVE.samples.c >= cost.c && SAVE.samples.r >= cost.r;
       const tip = m.tiers.map((d, i) => (i < L ? '✔ ' : '') + ['I', 'II', 'III'][i] + ' · ' + d).join('&#10;');
-      return '<button class="ship-card' + (max ? ' own' : '') + (afford ? ' can' : '') + '" data-mod="' + m.id + '" data-tip="' + tip + '"><b>' + m.name + '<span class="tp">' + [0, 1, 2].map(i => '<i' + (i < L ? ' class="on"' : '') + '></i>').join('') + '</span></b>' +
+      return '<button class="ship-card' + (max ? ' own' : '') + (afford ? ' can' : '') + '" data-mod="' + m.id + '" data-tip="' + tip + '"><b>' + m.name + '</b>' +
         '<small class="' + (max ? 'got' : 'next') + '">' + m.tiers[max ? 2 : L] + '</small>' +
-        '<em>' + (max ? 'MAXED' : (L ? 'UPGRADE ' : 'INSTALL ') + cost.c + '<i class="smp"></i>' + (cost.r ? cost.r + '<i class="smp r"></i>' : '')) + '</em></button>';
+        '<span class="sc-foot"><span class="sc-tier"><span class="tp">' + [0, 1, 2].map(i => '<i' + (i < L ? ' class="on"' : '') + '></i>').join('') + '</span>' + (max ? 'MAXED' : 'TIER ' + L + '/3') + '</span>' +
+        (max ? '' : '<em class="sc-cost">' + (L ? 'UPGRADE ' : 'INSTALL ') + cost.c + '<i class="smp"></i>' + (cost.r ? cost.r + '<i class="smp r"></i>' : '') + '</em>') + '</span></button>';
     }).join('') + '</div>';
   box.onclick = e => {
     const b = e.target.closest('[data-mod]'); if (!b) return; const m = SHIP_MODULES.find(x => x.id === b.dataset.mod); AU.init();
@@ -714,12 +720,11 @@ function showPrimaryPreview(id) {
 }
 /* briefing: difficulty slider, melee choice, tutorial toggle */
 function setupMissionHtml() {
-  if (G.wantTut == null) G.wantTut = !SAVE.tutDone;
   return '<div class="setup">' +
     '<div class="set"><div class="set-h">Difficulty <b id="diffName"></b></div>' +
     '<input type="range" id="diff" min="0" max="' + (DIFFS.length - 1) + '" step="1" value="' + clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1) + '">' +
     '<div class="ticks">' + DIFFS.map(d => '<span>' + d.name + '</span>').join('') + '</div></div>' +
-    '<div class="set-col">' + modsHtml() + '<label class="chk"><input type="checkbox" id="tutChk"' + (G.wantTut ? ' checked' : '') + '> Play the tutorial</label></div>' +
+    '<div class="set-col">' + modsHtml() + '</div>' +
     '</div>';
 }
 /* Daily Op and mission modifiers (Mission tab) */
@@ -757,12 +762,14 @@ function bindAccess() {
   };
 }
 /* Settings tab: accessibility, volume, save tools (export, import, reset) */
-function settingsHtml() {
-  return '<div class="setcols"><div><h3 class="br-h">Accessibility</h3>' + accessHtml() + '<p class="note">Players whose system asks for reduced motion start with half shake and flashes and no hitstop.</p>' +
+function settingsHtml(rookie) {
+  if (G.wantTut == null) G.wantTut = !SAVE.tutDone;
+  return '<div class="setcols"><div><h3 class="br-h">Training</h3><label class="chk set-tut"><input type="checkbox" id="tutChk"' + (G.wantTut ? ' checked' : '') + '> Play the tutorial on the next drop</label>' +
+    '<h3 class="br-h">Accessibility</h3>' + accessHtml() + '<p class="note">Players whose system asks for reduced motion start with half shake and flashes and no hitstop.</p>' +
     '<h3 class="br-h">Sound</h3>' + volHtml() + '</div>' +
     '<div>' + vetHtml() + '<h3 class="br-h">Save data</h3><p class="note">Your progress lives in this browser. Export it to keep a copy or move it to another computer.</p>' +
     '<div class="savebtns"><button class="big alt" id="svExport">Export save</button><button class="big alt" id="svImport">Import save</button><input type="file" id="svFile" accept=".json,application/json" hidden></div>' +
-    '<button class="restart" id="svReset">Reset all progress</button><p class="note" id="svMsg"></p></div></div>';
+    '<div class="savebtns danger">' + (rookie ? '' : '<button class="restart" id="restartBtn">Restart campaign</button>') + '<button class="restart" id="svReset">Reset all progress</button></div><p class="note" id="svMsg"></p></div></div>';
 }
 /* veteran rank panel (Settings tab) */
 function vetHtml() {
