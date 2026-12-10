@@ -409,6 +409,84 @@ try {
     check(r.stimCures, 'a stim at full health cures injuries');
     check(r.bleedSafe, 'bleeding stops and never kills');
   }
+  // ===== Sector war map (10b-warmap.js) =====
+  console.log('Sector war map');
+  {
+    const r = await page.evaluate(() => {
+      const o = {}, keep = JSON.stringify(SAVE), daily = G.daily; G.daily = false;
+      // layout: 6-9 planets, connected, levels contiguous across sectors, deterministic
+      let okLayout = true, prevEnd = 0;
+      for (let s = 1; s <= 12; s++) {
+        const P = warPlanets(s); WAR_MEMO.delete(s); const Q = warPlanets(s);
+        if (P.length < 6 || P.length > 9 || JSON.stringify(P) !== JSON.stringify(Q) || JSON.stringify(P.lanes) !== JSON.stringify(Q.lanes)) okLayout = false;
+        if (P[0].level !== prevEnd + 1) okLayout = false;
+        P.forEach((pl, k) => { if (pl.level !== P[0].level + k || pl.i !== k) okLayout = false; if (k && !pl.adj.some(j => j < k)) okLayout = false; }); // every planet links back toward the landing planet
+        prevEnd = P[P.length - 1].level;
+      }
+      o.layout = okLayout;
+      o.fixed = warPlanets(1)[0].level === 1 && warBase(2) === warPlanets(1).length + 1 && warIndexOf(warPlanets(3)[2].level, 3) === 2;
+      o.stable = JSON.stringify(warPlanets(2).map(p => [p.level, p.x, p.y])) === JSON.stringify([[10, 94, 171], [11, 186, 342], [12, 286, 205], [13, 401, 335], [14, 427, 60], [15, 567, 323], [16, 677, 182], [17, 741, 339], [18, 903, 153]]);
+      o.sig2 = JSON.stringify(warPlanets(2).map(p => [p.level, p.x, p.y]));
+      // save repair and migration
+      const bad = sanitizeSave({ war: { s: 'x', p: [500, -3, 'a'], a: [{ i: 99, left: 0 }, 7], n: -1 } });
+      o.repair = bad.war.s === 1 && JSON.stringify(bad.war.p) === '[100,0,0]' && bad.war.a.length === 1 && bad.war.a[0].i === 11 && bad.war.a[0].left === 1 && bad.war.n === 0;
+      o.oldNull = sanitizeSave({ level: 3 }).war === null && sanitizeSave(null).war === null;
+      replaceSave({ level: 4, best: 4, lib: 0, sector: 1 });
+      let w = warState(); o.migBest = w.p[0] === 100 && w.p[1] === 100 && w.p[2] === 100 && w.p[3] === 0 && warStateOf(w, warPlanets(1), 3) === 'contested';
+      replaceSave({ level: 1, best: 1, lib: 50, sector: 1 });
+      w = warState(); const n1 = warPlanets(1).length; o.migLib = w.p.reduce((a, b) => a + b, 0) === Math.round(0.5 * n1 * 100) && w.p[0] === 100;
+      replaceSave({ level: 30, best: 30, lib: 90, sector: 1 });
+      w = warState(); o.migNoFree = w.p.some(v => v < 100);
+      o.migLevel = (warValidate(), warIndexOf(SAVE.level) >= 0);
+      // unlock rules
+      replaceSave({ level: 1, best: 1, sector: 1 });
+      w = warState(); let P = warPlanets(1);
+      o.freshOpen = P.filter(pl => warStateOf(w, P, pl.i) !== 'locked').map(pl => pl.i).join() === '0';
+      o.noPickLocked = !warPick(P[P.length - 1].level);
+      const g1 = warAfterMission(1, true, 1, false, () => 0.99); // Normal: +60
+      o.gain = g1.from === 0 && g1.to === 60 && g1.gain === 60 && SAVE.level === 1;
+      const g2 = warAfterMission(1, true, 1, false, () => 0.99);
+      o.liberate = g2.to === 100 && g2.opened.length === P[0].adj.length && P[0].adj.every(j => warStateOf(warState(), P, j) === 'contested') && SAVE.level !== 1 && warIndexOf(SAVE.level) > 0;
+      const lv = SAVE.level, k = warIndexOf(lv); warAfterMission(lv, true, 1, false, () => 0.99);
+      const before = warState().p[k]; warAfterMission(lv, false, 1, false, () => 0.99);
+      o.loss = warState().p[k] === Math.max(0, before - 10);
+      o.libSync = SAVE.lib === warLib(warState());
+      // defence events: start, tick, defend, fall
+      replaceSave({ level: 1, best: 1, sector: 1, war: { s: 1, p: P.map((_, i) => (i < 3 ? 100 : 0)), a: [], n: 5 } });
+      const ev = warAfterMission(P[3].level, true, 0, false, () => 0); // rnd 0 = an attack always starts
+      w = warState();
+      o.attack = !!ev.attack && w.a.length === 1 && w.a[0].left === WAR_DEF_LEFT && w.p[w.a[0].i] === 100 && warStateOf(w, P, w.a[0].i) === 'attack';
+      o.suggest = SAVE.level === P[w.a[0].i].level || warSuggest() === P[w.a[0].i].level;
+      const ti = w.a[0].i, other = P.find(pl => warStateOf(w, P, pl.i) === 'contested').level;
+      warAfterMission(other, false, 0, false, () => 0.99);
+      o.tick = warState().a[0].left === WAR_DEF_LEFT - 1;
+      const d = warAfterMission(P[ti].level, true, 0, false, () => 0.99);
+      o.defend = d.defended && warState().a.length === 0 && warState().p[ti] === 100;
+      replaceSave({ level: 1, best: 1, sector: 1, war: { s: 1, p: P.map((_, i) => (i < 3 ? 100 : 0)), a: [{ i: 1, left: 1 }], n: 5 } });
+      const f = warAfterMission(P[3].level, false, 0, false, () => 0.99);
+      o.fall = f.lost.length === 1 && warState().p[1] === 50 && warState().a.length === 0 && warStateOf(warState(), P, 1) === 'contested';
+      // sector freedom
+      replaceSave({ level: P[P.length - 1].level, best: 9, sector: 1, war: { s: 1, p: P.map((_, i) => (i < P.length - 1 ? 100 : 90)), a: [], n: 9 } });
+      const fr = warAfterMission(P[P.length - 1].level, true, 1, false, () => 0.99);
+      o.freed = fr.freed && SAVE.sector === 2 && SAVE.lib === 0 && SAVE.level === warPlanets(2)[0].level && warState().p.every(v => v === 0) && warState().s === 2;
+      // quitting never starts a defence event
+      replaceSave({ level: 1, best: 1, sector: 1, war: { s: 1, p: P.map((_, i) => (i < 3 ? 100 : 0)), a: [], n: 5 } });
+      warQuit(P[3].level); o.quit = warState().a.length === 0;
+      replaceSave(JSON.parse(keep)); G.daily = daily;
+      return o;
+    });
+    check(r.layout, 'every sector has 6-9 planets, connected by lanes, with levels following on from the sector before');
+    check(r.fixed && r.stable, 'the planet to mission level mapping stays stable' + (r.stable ? '' : ' ' + r.sig2));
+    check(r.repair && r.oldNull, 'the war save is repaired, old saves have none');
+    check(r.migBest && r.migLib && r.migNoFree && r.migLevel, 'old saves migrate: won missions and the sector % become liberated planets, never a free sector');
+    check(r.freshOpen && r.noPickLocked, 'a new sector opens only the landing planet; locked planets can not be picked');
+    check(r.gain && r.liberate, 'wins raise the planet, liberating it opens its neighbours and moves on');
+    check(r.loss && r.libSync, 'a loss lowers a contested planet; the sector bar is the planet average');
+    check(r.attack && r.suggest && r.tick, 'defence events hit a liberated planet, are suggested first and count down per mission');
+    check(r.defend && r.fall, 'winning there defends it, running out drops it to contested');
+    check(r.freed, 'liberating every planet frees the sector and starts the next one');
+    check(r.quit, 'an abandoned mission never starts a defence event');
+  }
 } catch (e) {
   failures.push('crashed: ' + (e && e.message || e));
   console.log('  FAIL crashed: ' + (e && e.stack || e));
