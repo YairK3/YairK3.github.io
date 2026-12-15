@@ -29,6 +29,7 @@ function startMission(level) {
   G.diff = Object.assign({ speed: 1 }, DIFFS[G.diffIdx]); // a copy: modifiers edit it
   G.mods = (G.daily ? dailyMods(dayKey()) : SAVE.mods).filter(id => modById(id)); G.modPay = 0;
   for (const id of G.mods) { const m = modById(id); m.apply(G.diff); G.modPay += m.pay; }
+  opApplyMods(); // 06e: operation-wide modifiers
   { const h = document.getElementById('hud'); if (h) h.classList.toggle('noMap', G.mods.includes('blackout')); }
   G.shots = 0; G.hits = 0; G.stratUsed = 0;
   G.kills = 0; G.deaths = 0; G.ffDeaths = 0; G.lastHit = G.lastCause = G.failWhy = null; G.medal = ''; G.breachName = null; G.stop = 0; G.lives = G.maxLives = G.diff.lives + (hasBooster('budget') ? 2 : 0); G.time = 0;
@@ -48,7 +49,7 @@ function startMission(level) {
     if (a) { a.emerge = 0; pushOut(a, a.r); }
   }
   // patrols: groups of 4-8 walking between points; when they spot you, one calls for help
-  const npat = Math.max(2, Math.round((4 + lvlScale(level)) * G.diff.group));
+  const npat = Math.max(2, Math.round((4 + lvlScale(level)) * G.diff.group * (G.diff.patrol || 1)));
   for (let g = 0; g < npat && room(); g++) {
     for (let tries = 0; tries < 30; tries++) {
       const x = rand(300, w.W - 300), y = rand(300, w.H - 300);
@@ -103,12 +104,12 @@ function spawnGroup(cx, cy, n, minR, maxR, aggro) {
 }
 /* fewer and smaller breaches as hive nests die: 1 with all nests alive, 0.3 with none left */
 function hiveFactor() { const n = G.world.nests.length; return n ? 0.3 + 0.7 * nestsLeft() / n : 1; }
-function doneCount() { const w = G.world; return w.main === 'evac' || w.main === 'demo' ? m2Done3(w) : w.main === 'cells' ? w.gen.cells : w.main === 'alpha' ? (w.alphaDead ? 3 : 0) : w.terminals.filter(t => t.done).length; } // main objective progress out of 3
+function doneCount() { const w = G.world; return w.main === 'blitz' || w.main === 'erad' ? qmDone3(w) : w.main === 'evac' || w.main === 'demo' ? m2Done3(w) : w.main === 'cells' ? w.gen.cells : w.main === 'alpha' ? (w.alphaDead ? 3 : 0) : w.terminals.filter(t => t.done).length; } // main objective progress out of 3
 function nestsLeft() { return G.world.nests.filter(n => !n.dead).length; }
 
 function checkObjectives() {
   if (G.phase !== 'obj') return;
-  if (mainDone() && nestsLeft() === 0) {
+  if (mainDone() && (nestsLeft() === 0 || G.world.nestFree)) { // nestFree: Eradication (06e), nests are optional
     G.phase = 'exfil';
     msg('Objectives complete. Go to extraction!', '#ffd23c');
     AU.play('done');
@@ -247,7 +248,7 @@ function bankOrder() {
 /* mission timer: warnings at 5 and 1 minutes, then the destroyer leaves: no stratagems (extraction still works) and no reinforcements */
 function updateClock(dt) {
   G.clock += dt;
-  const left = MISSION_LIMIT - G.clock;
+  const left = missionLimit() - G.clock; // 06e: Blitz and Eradication run shorter
   if (left <= 300 && G.warned < 1) { G.warned = 1; msg('5 minutes until the destroyer leaves orbit', '#ffd23c'); AU.play('alarm'); }
   if (left <= 60 && G.warned < 2) { G.warned = 2; msg('1 minute until the destroyer leaves orbit!', '#ff6b5a'); AU.play('alarm'); }
   if (left <= 0 && !G.departed) { G.departed = true; CM.ready = null; closeMenu(); msg('The destroyer has left orbit. No stratagems, no reinforcements!', '#ff6b5a'); AU.play('lose'); }
@@ -363,6 +364,7 @@ function endMission() {
   SAVE.lib = (SAVE.lib || 0) + G.libGain; G.libDone = false;
   if (SAVE.lib >= 100) { SAVE.lib = 0; SAVE.sector = (SAVE.sector || 1) + 1; G.libDone = true; }
   }
+  opAfterMission(win); // 06e: operation progress and its end bonus (after the war map, which may move SAVE.level)
   saveGame();
   AU.play(win ? 'victory' : 'lose');
   showResult(win);

@@ -17,7 +17,7 @@ function mulberry32(a) {
 /* ---------- save ---------- */
 const SAVE_KEY = 'hive_drop_v1'; // kept from the game's first name (Hive Drop) so existing saves still load
 const SAVE_VER = 2;
-const SAVE_DEFAULTS = () => ({ ver: SAVE_VER, level: 1, best: 1, wins: 0, kills: 0, deaths: 0, sound: true, vol: 1, sfxVol: 1, musVol: 0.8, loadout: null, gfx: 'high', difficulty: 1, melee: 'knife', tutDone: false, samples: { c: 0, r: 0 }, unlocked: null, primary: 'rifle', booster: 'vitals', sidearm: 'pistol', nade: 'frag', lib: 0, sector: 1, ship: {}, order: null, medals: {}, wpn: {}, acc: { shake: 1, flash: 1, stop: true, kick: 1, sticky: false }, mods: [], daily: {}, xp: 0, prestige: 0, armour: 'oathline', war: null });
+const SAVE_DEFAULTS = () => ({ ver: SAVE_VER, level: 1, best: 1, wins: 0, kills: 0, deaths: 0, sound: true, vol: 1, sfxVol: 1, musVol: 0.8, loadout: null, gfx: 'high', difficulty: 1, melee: 'knife', tutDone: false, samples: { c: 0, r: 0 }, unlocked: null, primary: 'rifle', booster: 'vitals', sidearm: 'pistol', nade: 'frag', lib: 0, sector: 1, ship: {}, order: null, medals: {}, wpn: {}, acc: { shake: 1, flash: 1, stop: true, kick: 1, sticky: false }, mods: [], daily: {}, xp: 0, prestige: 0, armour: 'oathline', war: null, op: null });
 /* Turns anything (a damaged, hand-edited, imported or old save) into a save the game can run on: every field the code
    relies on gets the right type and range, unknown fields are dropped. Never throws. */
 function sanitizeSave(s) {
@@ -44,6 +44,11 @@ function sanitizeSave(s) {
   def.lib = int(s.lib, 0, 0, 99); def.sector = int(s.sector, 1, 1, 9999);
   const wr = s.war; // sector war map (10b-warmap.js): null = old save, migrated from lib/best on first use
   if (wr && typeof wr === 'object' && Array.isArray(wr.p)) def.war = { s: int(wr.s, 1, 1, 9999), p: wr.p.slice(0, 12).map(v => int(v, 0, 0, 100)), a: (Array.isArray(wr.a) ? wr.a : []).filter(e => e && typeof e === 'object').slice(0, 4).map(e => ({ i: int(e.i, 0, 0, 11), left: int(e.left, 1, 1, 9) })), n: int(wr.n, 0, 0, 1e6) };
+  const op = s.op; // a running operation (06e-ops.js): old saves have none; a broken one is dropped
+  if (op && typeof op === 'object' && Array.isArray(op.steps) && op.steps.length >= 2 && op.steps.length <= 3 && op.steps.every(x => typeof x === 'string' && x.length < 12)) {
+    const n = op.steps.length, res = (Array.isArray(op.res) ? op.res : []).slice(0, n).map(v => (v ? 1 : 0)), i = int(op.i, res.length, 0, n - 1);
+    def.op = { lvl: int(op.lvl, 1, 1, 9999), name: str(op.name, 'Iron Psalm'), steps: op.steps.slice(), mods: (Array.isArray(op.mods) ? op.mods : []).filter(x => typeof x === 'string' && x.length < 12).slice(0, 2), i: Math.min(i, res.length), res: res.slice(0, Math.min(i, res.length)), di: int(op.di, 1, 0, 3) };
+  }
   const sm = s.samples && typeof s.samples === 'object' ? s.samples : {};
   def.samples = { c: int(sm.c, 0, 0, 1e9), r: int(sm.r, 0, 0, 1e9) };
   def.loadout = Array.isArray(s.loadout) ? s.loadout.filter(x => typeof x === 'string').slice(0, 12) : null;

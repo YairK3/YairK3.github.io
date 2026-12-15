@@ -1234,6 +1234,7 @@ try {
     check(r.down, 'killing it counts a kill and the Major Order, spills 4 samples and clears every part');
     check(r.front && r.core && r.gun, 'the walking factory: front plate bounces light rounds, the rear core takes crits, the chin gun can be shot off');
     check(r.drop, 'the walking factory drops a squad from its belly and does not tread on it');
+  }
   console.log('Planet terrain, round-6 hazards and boosters');
   {
     const r = await page.evaluate(() => {
@@ -1297,6 +1298,91 @@ try {
     check(r.warn && r.rainOn && r.exposed && r.shelter, 'acid rain warns first, hurts in the open and not under a shield dome');
     check(r.cryo, 'a cryo geyser burst freezes and slows the soldier');
     check(r.picker, 'the booster picker lists every booster and locks the new ones');
+  }
+  // ===== Operations, Blitz and Eradication (06e-ops.js) =====
+  console.log('Operations, Blitz and Eradication');
+  {
+    const r = await page.evaluate(() => {
+      const o = {}, keep = JSON.stringify(SAVE), daily = G.daily; G.daily = false;
+      // quick missions join the rotation from mission 3, never twice in a row
+      const ms = []; for (let L = 1; L <= 60; L++) ms.push(mainFor(L));
+      o.rotQuick = ms.includes('blitz') && ms.includes('erad') && ms.slice(0, 2).every(m => !QUICK.includes(m)) && ms.every((m, i) => !i || m !== ms[i - 1]);
+      // an operation picks the main objective of its planet (never on a Daily Op)
+      const fake = steps => ({ lvl: 7, name: 'Test', steps, mods: ['thin'], i: 0, res: [], di: 1 });
+      const facs = {};
+      for (const f of ['bugs', MACH_ID, 'coda']) {
+        window.__faction = f; SAVE.op = fake(['blitz', 'erad']);
+        const w = genWorld(7), base = (SAVE.op = null, genWorld(7));
+        const minD = Math.min(...w.nests.flatMap((a, i) => w.nests.slice(i + 1).map(b => Math.hypot(a.x - b.x, a.y - b.y))));
+        facs[f] = w.main === 'blitz' && w.limit === BLITZ_LIMIT && w.nests.length >= 6 && base.nests.length <= QM_BLITZ_NESTS && minD >= 429 && !w.terminals.length &&
+          w.nests.every(n => (f === MACH_ID ? n.fab : f === 'coda' ? n.spire : !n.fab && !n.spire) && Math.hypot(n.x - w.extract.x, n.y - w.extract.y) > 740);
+        SAVE.op = fake(['erad', 'blitz']); const we = genWorld(7); facs[f + 'E'] = we.main === 'erad' && !!we.camp && we.nestFree && we.limit === ERAD_LIMIT && freeSpot(we.camp.x, we.camp.y, 30);
+      }
+      o.facs = facs;
+      SAVE.op = fake(['blitz', 'erad']); G.daily = true; o.dailyNo = opMainFor(7) === null; G.daily = false;
+      // Blitz: the short clock, and extraction opens once every nest is gone
+      window.__faction = 'bugs'; SAVE.tutDone = true;
+      startMission(7); G.state = 'play'; G.result = null;
+      o.blitzClock = missionLimit() === BLITZ_LIMIT && G.mods.includes('thin') && G.diff.lives === Math.max(1, DIFFS[G.diffIdx].lives - 2) && mainDone();
+      G.world.nests.slice(1).forEach(n => { n.dead = true; }); checkObjectives(); const half = G.phase === 'obj' && doneCount() < 3;
+      G.world.nests[0].dead = true; checkObjectives(); o.blitzDone = half && G.phase === 'exfil' && qmCards((c, t, n) => t + ' ' + n).startsWith('BLITZ');
+      // Eradication: step in, kill the target number near the camp, the nests are optional
+      for (const f of ['bugs', MACH_ID, 'coda']) {
+        window.__faction = f; SAVE.op = fake(['erad', 'blitz']);
+        startMission(7); G.state = 'play'; G.result = null; G.intro = 0;
+        const C = G.world.camp, p = G.player;
+        const walls = EMP.list.filter(e => e.camp && e.k === 'barrier').length, gun = EMP.list.some(e => e.camp && e.k === 'hmgnest');
+        p.x = C.x; p.y = C.y; p.dropT = 0; updateQuick(0.016, true);
+        const on = C.st === 'on' && C.kills === 0 && C.need === eradNeed(G.diffIdx, 7);
+        C.waveT = 0; const n0 = G.aliens.length; updateQuick(0.016, true); const waves = G.aliens.length > n0;
+        const a = spawnAlien('skitter', C.x + 300, C.y, true); damageAlien(a, 1e6, 1, 0, true);
+        const counted = C.kills === 1;
+        const far = spawnAlien('skitter', C.x + 1500, C.y, true); damageAlien(far, 1e6, 1, 0, true);
+        C.kills = C.need - 1; const b = spawnAlien('skitter', C.x + 200, C.y, true); damageAlien(b, 1e6, 1, 0, true);
+        o['erad' + f] = walls === 3 && gun && on && waves && counted && C.kills === C.need && C.done && G.phase === 'exfil' && nestsLeft() > 0 && doneCount() === 3;
+      }
+      window.__faction = 'bugs';
+      startMission(7); G.state = 'play'; G.result = null; { const C = G.world.camp, p = G.player; p.x = C.x; p.y = C.y; p.dropT = 0; updateQuick(0.016, true); C.t = 0.01; updateQuick(0.05, true); o.eradFail = G.result === 'lose' && C.st === 'failed'; }
+      startMission(7); { const C = G.world.camp, p = G.player; p.nades = 0; p.x = C.crate.x; p.y = C.crate.y; o.crate = qmInteract(p) && p.nades === maxNades() && C.crateT > 0; }
+      // operation offers, pay and save repair
+      const f1 = opOffer(12, 3), f2 = opOffer(12, 3);
+      o.offer = JSON.stringify(f1) === JSON.stringify(f2) && f1.steps.length >= 2 && f1.steps.length <= 3 && new Set(f1.steps).size === f1.steps.length && f1.steps.some(s => QUICK.includes(s)) &&
+        f1.mods.length >= 1 && f1.mods.length <= 2 && f1.mods.every(id => OP_MODS.includes(id) && modById(id));
+      let all = true; for (let L = 3; L < 40; L++) for (let s = 0; s < 4; s++) { const f = opOffer(L, s); if (!f.steps.every(m => opPool(L).includes(m))) all = false; } o.pool = all;
+      o.modsHidden = !dailyMods('2026-12-10').some(id => modById(id).op) && MODIFIERS.filter(m => m.op).length === 2;
+      const pay = res => opPay(Object.assign(fake(['blitz', 'erad', 'uplink']), { res }), 1);
+      const p3 = pay([1, 1, 1]), p2 = pay([1, 0, 1]), p0 = pay([0, 0, 0]);
+      o.pay = p3.c > p2.c && p2.c > 0 && p0.c === 0 && p0.xp === 0 && p0.lib === 0 && p3.r === 2 && p3.grade === 'Flawless' && p0.grade === 'Failed' && p3.lib > p2.lib;
+      o.save = sanitizeSave({ level: 3 }).op === null && sanitizeSave({ op: { steps: 'x' } }).op === null && sanitizeSave({ op: { lvl: 5, name: 'A', steps: ['blitz', 'cells'], mods: ['thin', 9], i: 1, res: [0] } }).op.res.join() === '0' &&
+        JSON.stringify(sanitizeSave(JSON.parse(JSON.stringify(sanitizeSave({ op: fake(['erad', 'uplink', 'blitz']) })))).op.steps) === '["erad","uplink","blitz"]';
+      // a whole operation through endMission: a loss moves it on, the end pays out
+      replaceSave({ level: 1, best: 1, sector: 1, wins: 3, tutDone: true, difficulty: 1, samples: { c: 0, r: 0 }, loadout: DEFAULT_LOADOUT.slice() });
+      const L = warPlanets(1)[0].level;
+      o.canOffer = opCanOffer(L);
+      G.state = 'menu'; showStart(); setBriefTab('mission'); o.offerCard = !!document.getElementById('opStart') && /OPERATION/.test(document.querySelector('.op-card').textContent);
+      o.begin = opBegin(L) && !!SAVE.op && !opBegin(L);
+      const op = SAVE.op, n = op.steps.length;
+      startMission(L); o.firstMain = G.world.main === op.steps[0] && op.mods.every(id => G.mods.includes(id));
+      G.state = 'play'; o.card = /OPERATION 1\/\d/.test(opCard((c, t) => t));
+      G.result = 'win'; endMission(); o.after1 = SAVE.op && SAVE.op.i === 1 && SAVE.level === L && G.opRes && !G.opRes.done && /Operation mission 2 of/.test(document.getElementById('againBtn').textContent);
+      startMission(L); o.secondMain = G.world.main === op.steps[1];
+      G.result = 'lose'; endMission(); o.lossGoesOn = n === 2 ? !SAVE.op : SAVE.op.i === 2 && SAVE.op.res.join() === '1,0';
+      if (n === 3) { startMission(L); G.result = 'win'; endMission(); }
+      const pr = G.opRes;
+      o.end = !SAVE.op && pr && pr.done && pr.pay.wins === n - 1 && pr.pay.grade === opGrade(n - 1, n) && SAVE.samples.c >= pr.pay.c && /op-res end/.test(document.body.innerHTML);
+      replaceSave(JSON.parse(keep)); G.daily = daily; window.__faction = undefined; startMission(SAVE.level); G.state = 'menu';
+      return o;
+    });
+    check(r.rotQuick, 'Blitz and Eradication join the mission rotation from mission 3, never twice in a row');
+    check(['bugs', 'tithe', 'coda'].every(f => r.facs[f] !== false) && Object.values(r.facs).every(Boolean), 'a Blitz map has more nests close together for every faction; an Eradication map has a camp ' + JSON.stringify(r.facs));
+    check(r.dailyNo, 'a Daily Op ignores the running operation');
+    check(r.blitzClock && r.blitzDone, 'Blitz runs a 12-minute clock with the op modifiers, and extraction opens when every nest is gone');
+    check(r.eradbugs && r['erad' + 'tithe'] !== false && r.eradcoda && Object.keys(r).filter(k => k.startsWith('erad') && k !== 'eradFail').every(k => r[k]), 'Eradication: walls, gun, waves, kills near the camp count, the target opens extraction with nests alive (all factions) ' + JSON.stringify(Object.keys(r).filter(k => k.startsWith('erad')).map(k => k + ':' + r[k])));
+    check(r.eradFail && r.crate, 'the camp timer running out fails the mission; the camp crate refills grenades and restocks');
+    check(r.offer && r.pool && r.modsHidden, 'operation offers are seeded, 2-3 different missions with a quick one and 1-2 operation-only modifiers');
+    check(r.pay && r.save, 'the operation bonus grows with wins (nothing for none); the op save is repaired and old saves have none');
+    check(r.canOffer && r.offerCard && r.begin && r.firstMain && r.card, 'the briefing offers an operation; starting it sets the first mission and its modifiers');
+    check(r.after1 && r.secondMain && r.lossGoesOn && r.end, 'each mission moves the operation on, a loss lowers the grade, the last one pays the bonus');
   }
 } catch (e) {
   failures.push('crashed: ' + (e && e.message || e));

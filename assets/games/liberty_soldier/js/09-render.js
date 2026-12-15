@@ -704,7 +704,7 @@ function drawTacticalMap() {
   const gx = String.fromCharCode(65 + clamp(Math.floor(p.x / step), 0, 25)), gy = clamp(Math.floor(p.y / step), 0, 98) + 1;
   ctx.textAlign = 'left'; ctx.font = '700 18px "Barlow Condensed", sans-serif'; label('TACTICAL MAP · ' + w.name.toUpperCase(), ox, oy - 22, '#e8ecf1');
   ctx.textAlign = 'right'; ctx.font = '600 14px "Barlow Condensed", sans-serif';
-  const left = Math.max(0, MISSION_LIMIT - (G.clock || 0));
+  const left = Math.max(0, missionLimit() - (G.clock || 0));
   label('GRID ' + gx + gy + '  ·  ' + (G.phase === 'obj' ? mainShort() + '  ·  NESTS ' + (w.nests.length - nestsLeft()) + '/' + w.nests.length : 'EXTRACT') + '  ·  ' + (G.departed ? 'DESTROYER GONE' : 'DESTROYER ' + fmtTime(Math.ceil(left))), ox + S, oy - 22, '#c8d0da');
   // legend
   const items = [['#4fc3ff', 'sq', 'Uplink'], ['#ff9a3a', 'dia', nestWord(w, 1)], ['#ffd23c', 'ring', 'Extraction'], ['#e0c84a', 'sq', 'Supply cache'], ['#7dff6a', 'sq', 'Sentry'], ['#ff4632', 'dot', 'Hunting bug']];
@@ -727,6 +727,7 @@ function drawTelegraphs() {
   drawFlyerMarks();
   m2Marks(); // 06c: Sunder Charge blast zone and countdown
   coloMarks(); // 04i: worm lanes, drop rings, the boss health bar
+  qmMarks(); // 06e: Eradication kill bar
   for (const a of G.aliens) {
     if (a.hp <= 0 || a.state !== 1) continue;
     let len, w, ang;
