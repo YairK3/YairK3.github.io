@@ -1104,6 +1104,58 @@ try {
     check(r.kill && r.poolReset && r.hud, 'only primary bullet kills level the weapon; pooled bullets reset the flag; the HUD shows the glyphs');
     check(r.panel && r.click && r.clear && r.lockClick && r.lockFit, 'the customise panel lists every slot and stat and fits, clears and refuses attachments');
   }
+
+  console.log('Colossi (04i-colossi)');
+  {
+    const r = await page.evaluate(() => {
+      const o = {}; window.__faction = null; window.__colossus = null;
+      const kinds = {}; o.early = true; o.match = true;
+      for (let L = 1; L <= 60; L++) { const w = genWorld(L); if (!w.colo) continue; if (L < 6) o.early = false; kinds[w.colo.kind] = 1; if (COLO_KIND[w.faction] !== w.colo.kind) o.match = false; if (d2(w.colo.x, w.colo.y, w.start.x, w.start.y) < 1300 * 1300) o.match = false; }
+      o.kinds = Object.keys(kinds).sort().join();
+      window.__colossus = 'off'; o.off = [6, 8, 12, 16, 18].every(L => !genWorld(L).colo);
+      window.__colossus = 'worm'; window.__faction = 'bugs'; o.forced = genWorld(2).colo && genWorld(2).colo.kind === 'worm';
+      window.__colossus = null; window.__faction = null;
+      o.order = ORDER_TYPES.some(t => t.k === 'colossus' && t.min === 6);
+      // a worm in a running mission
+      startMission(7); G.state = 'play'; G.tut = null; G.diff = Object.assign({ speed: 1 }, DIFFS[2]); G.aliens.length = 0; G.colossi.length = 0; G.maxAliens = 40;
+      const p = G.player; p.dropT = 0; p.dead = false; p.hp = p.max = 1e9;
+      const B = spawnColossus('worm', p.x + 300, p.y); buildAlienGrid();
+      o.parts = B.parts.length === 12 && G.aliens.filter(a => a.colo).length === 12 && G.coloN === 12;
+      for (let i = 0; i < 40; i++) spawnAlien('skitter', p.x + 900, p.y, false); o.cap = G.aliens.length - G.coloN === 40;
+      o.asleep = !B.awake;
+      const h = B.head; o.underSafe = damageAlien(h, 500, 1, 0, true, 5) === 'bounce' && B.hp === B.max; // can't hurt it under the ground
+      h.under = false; B.state = 'arc';
+      const hp0 = B.hp; damageAlien(h, 100, 1, 0, true, 1); const small = hp0 - B.hp;
+      const hp1 = B.hp; damageAlien(h, 100, 1, 0, true, 5); const big = hp1 - B.hp;
+      o.armour = small > 0 && small < 15 && big >= 100 && B.awake;
+      B.state = 'hunt'; h.under = true;
+      let bad = 0;
+      for (let i = 0; i < 600; i++) { buildAlienGrid(); updateColossi(1 / 30); for (const a of B.parts) if (![a.x, a.y, a.h].every(Number.isFinite)) bad++; if (B.state === 'arc') o.surfaced = true; }
+      o.bad = bad; o.engaged = coloEngaged() === B;
+      const k0 = G.kills, s0 = G.world.samples.length; G.ord = 0; const ok = SAVE.order; SAVE.order = { k: 'colossus', goal: 2, prog: 0, n: 1, reward: { c: 8, r: 2 } };
+      coloDown(B, 1, 0); buildAlienGrid(); updateAliens(0.016);
+      o.down = B.dead && G.kills === k0 + 1 && G.world.samples.length === s0 + 4 && G.ord === 1 && !G.aliens.some(a => a.colo) && !coloEngaged();
+      SAVE.order = ok;
+      // the walking factory: chin gun shoots off, drops a squad, small arms bounce off the front
+      G.aliens.length = 0; G.colossi.length = 0; G.stop = 0;
+      const F = spawnColossus('foundry', p.x + 400, p.y); F.ang = Math.PI; foundryPlace(F); coloWake(F);
+      const f0 = F.hp; o.front = damageAlien(F.body, 100, 1, 0, true, 2) === 'bounce' && F.hp < f0 && f0 - F.hp < 10;
+      const f1 = F.hp; o.core = damageAlien(F.body, 100, -1, 0, true, 1) === 'crit' && f1 - F.hp > 100; // from behind: the core
+      damageAlien(F.gun, 1e6, 1, 0, true, 4); o.gun = F.gunDead && F.gun.hp <= 0 && F.hp > 0;
+      F.dropT = 0; let drop = 0; for (let i = 0; i < 300; i++) { buildAlienGrid(); updateColossi(1 / 30); updateAliens(1 / 30); } for (const a of G.aliens) if (a.esc === F && a.hp > 0) drop++;
+      o.drop = drop >= 3 && G.aliens.every(a => a.colo || a.d.mach);
+      G.aliens.length = 0; G.colossi.length = 0; updateColossi(0.016);
+      return o;
+    });
+    check(r.early && r.match && r.kinds === 'fermata,foundry,worm', 'colossi wait only on missions 6+, one per faction, far from the landing zone (' + r.kinds + ')');
+    check(r.off && r.forced && r.order, 'window.__colossus forces or blocks it; a Major Order counts giant kills');
+    check(r.parts && r.cap && r.asleep, 'a worm is 12 parts in the alien grid that do not count against the bug cap');
+    check(r.underSafe && r.armour, 'it cannot be hurt underground; small arms barely scratch it, heavy rounds bite and wake it');
+    check(r.surfaced && r.bad === 0 && r.engaged, 'the worm hunts and surfaces with finite positions, and the boss bar picks it up (' + r.bad + ')');
+    check(r.down, 'killing it counts a kill and the Major Order, spills 4 samples and clears every part');
+    check(r.front && r.core && r.gun, 'the walking factory: front plate bounces light rounds, the rear core takes crits, the chin gun can be shot off');
+    check(r.drop, 'the walking factory drops a squad from its belly and does not tread on it');
+  }
 } catch (e) {
   failures.push('crashed: ' + (e && e.message || e));
   console.log('  FAIL crashed: ' + (e && e.stack || e));

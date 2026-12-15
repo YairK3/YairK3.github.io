@@ -76,6 +76,7 @@ function drawMinimap() {
   mctx.strokeStyle = 'rgba(255,255,255,.22)'; mctx.lineWidth = 1;
   mctx.strokeRect((G.cam.x - VW / 2 / SCALE) * k, (G.cam.y - VH / 2 / SCALE) * k, VW / SCALE * k, VH / SCALE * k);
   for (const a of G.aliens) {
+    if (a.colo) continue; // colossi have their own marker (coloPoints)
     if (!(G.intel || a.aggro || d2(a.x, a.y, p.x, p.y) < 700 * 700)) continue;
     const big = a.type === 'brute' || a.type === 'charger' || a.type === 'titan' || a.type === 'spewer' || a.d.hvy;
     mctx.fillStyle = a.aggro ? 'rgba(255,70,50,.95)' : 'rgba(255,150,120,.55)';
@@ -206,6 +207,7 @@ function draw(dt) {
   }
   // sentries
   for (const t of G.turrets) if (vis(t.x, t.y, 30)) drawTurret(t);
+  drawColoGround(vis); // 04i: worm mounds, holes and shadows, the factory's shadow
   drawWalkers(vis); // parked walkers (the piloted one draws in drawPlayer)
   drawRovers(vis); // parked rovers (05c-rover)
   drawW2Ground(vis); // spent Gavel tubes
@@ -312,6 +314,7 @@ function draw(dt) {
   if (!hi) drawBooms(vis);
   // rocks (entities can't overlap them)
   for (const r of w.rocks) if (vis(r.x, r.y, r.r + 30)) drawRock(r);
+  drawColoAir(vis); // 04i: the surfaced worm, the walking factory, the conductor (tall: over the rocks)
   // jets
   for (const j of G.jets) {
     const f = j.t / j.max, dist = -1400 + f * 2800;
@@ -718,6 +721,7 @@ function drawTelegraphs() {
   const z = SCALE;
   drawFlyerMarks();
   m2Marks(); // 06c: Sunder Charge blast zone and countdown
+  coloMarks(); // 04i: worm lanes, drop rings, the boss health bar
   for (const a of G.aliens) {
     if (a.hp <= 0 || a.state !== 1) continue;
     let len, w, ang;
@@ -783,7 +787,7 @@ function drawMarkers() {
   for (const sd of G.sampleDrops) pts.push([sd.x, sd.y, '#7dff8a', 'SAMPLES']);
   const p = G.player;
   // keep markers inside a frame that leaves room for the compass on top and the weapon panel at the bottom
-  const mL = 40, mR = 40, mT = 74, mB = 46;
+  const mL = 40, mR = 40, mT = coloEngaged() ? 116 : 74, mB = 46; // 04i: clear the boss bar
   ctx.font = '700 12px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center';
   for (const q of pts) q.push(Math.hypot(q[0] - p.x, q[1] - p.y)); // nearest first, so it keeps its label when two crowd together
   pts.sort((a, b) => a[4] - b[4]);
