@@ -8,12 +8,12 @@ const MAINS = ['uplink', 'cells', 'alpha', 'evac', 'demo']; // evac and demo: 06
 /* the main objective for a level: never the same as the level before */
 function mainFor(level) {
   let m = 'uplink';
-  for (let L = 2; L <= level; L++) { const opts = MAINS.filter(x => x !== m && !((x === 'alpha' || x === 'demo') && factionFor(L) !== 'bugs') && !(x === 'evac' && factionFor(L) === CODA_ID)); /* no Cantor or brood heart on Tithe maps */ m = opts[(mulberry32((L * 7919) ^ 0x0b1ec7)() * opts.length) | 0]; }
+  for (let L = 2; L <= level; L++) { const q = typeof quickFor === 'function' ? quickFor(L, m) : null; if (q) { m = q; continue; } /* 06e: Blitz or Eradication */ const opts = MAINS.filter(x => x !== m && !((x === 'alpha' || x === 'demo') && factionFor(L) !== 'bugs') && !(x === 'evac' && factionFor(L) === CODA_ID)); /* no Cantor or brood heart on Tithe maps */ m = opts[(mulberry32((L * 7919) ^ 0x0b1ec7)() * opts.length) | 0]; }
   return m;
 }
 function genObjectives(w, level) {
   const rnd = mulberry32((level * 40503) ^ 0x0b7ec7), W = w.W, H = w.H;
-  w.main = mainFor(level);
+  w.main = (typeof opMainFor === 'function' && opMainFor(level)) || mainFor(level); // 06e: an operation picks its own mission chain
   const clear = (x, y, pad) => x > 200 && y > 200 && x < W - 200 && y < H - 200 &&
     !w.rocks.some(r => d2(x, y, r.x, r.y) < (r.r + pad) ** 2) && !w.pools.some(q => d2(x, y, q.x, q.y) < (q.r + pad) ** 2) && !w.maws.some(m => d2(x, y, m.x, m.y) < (m.r + pad) ** 2) && !w.props.some(o => d2(x, y, o.x, o.y) < (pad + 60) ** 2);
   const around = (cx, cy, lo, hi, pad) => {
@@ -35,6 +35,7 @@ function genObjectives(w, level) {
     w.terminals = [];
   } else if (w.main === 'evac') genEvac(w, slots, rnd, clear, around); // 06c: the shelter, the route and the lifter pad
   else if (w.main === 'demo') genDemo(w, slots, rnd); // 06c: the brood heart
+  else if (w.main === 'blitz' || w.main === 'erad') genQuick(w, slots, clear, level); // 06e: more nests, or the field camp
   // optionals: from mission 2, half the maps swap the tower / black box for one of the new ones (and power-cell maps never get the black box)
   let opt = w.optional;
   const swap = rnd() < 0.5;
@@ -74,6 +75,7 @@ function objStart() {
   if (w.main === 'alpha') spawnAlphaPack(w);
   m2Start(w); // 06c: evac and brood heart (after the Belfry flock, whose spawns respect the idle cap)
   poiStart(w); // 06d: points of interest
+  qmStart(w); // 06e: Eradication camp, Blitz message
 }
 function spawnAlphaPack(w) {
   const pt = { wx: w.den.x, wy: w.den.y, members: [], alerted: false };
@@ -92,6 +94,7 @@ function mainDone() {
   if (w.main === 'cells') return w.gen.done;
   if (w.main === 'alpha') return !!w.alphaDead;
   if (w.main === 'evac' || w.main === 'demo') return m2MainDone(w);
+  if (w.main === 'blitz' || w.main === 'erad') return qmMainDone(w); // 06e
   return w.terminals.every(t => t.done);
 }
 /* what the soldier is carrying with both hands (black box or a power cell), or null */
@@ -109,6 +112,7 @@ function dropCarried(p, cool) {
 /* E near the listening post starts planting it */
 function objInteract(p) {
   if (m2Interact(p)) return true; // 06c: shelter console, Sunder Charge
+  if (qmInteract(p)) return true; // 06e: camp crate
   if (poiInteract(p)) return true; // 06d: mast, wreck, strongbox
   const po = G.world.post;
   if (po && !po.done && !po.planting && d2(p.x, p.y, po.x, po.y) < 40 * 40) { po.planting = true; po.prog = 0; msg('Planting the listening post: stay unseen', '#9fd0ff'); AU.play('beep', 0); return true; }
@@ -196,6 +200,7 @@ function updateObjectives(dt) {
   }
   updateMissions2(dt, alive); // 06c
   updatePoi(dt, alive); // 06d
+  updateQuick(dt, alive); // 06e
   updateRoost(dt, alive);
 }
 function alphaDown(a) {
@@ -229,20 +234,22 @@ function bulletEgg(b) {
 /* ---------- HUD text ---------- */
 function mainCards(card, pips) {
   const w = G.world;
-  if (w.main === 'evac' || w.main === 'demo') return m2Cards(card, pips);
+  const op = opCard(card); // 06e: operation progress on top
+  if (w.main === 'blitz' || w.main === 'erad') return op + qmCards(card);
+  if (w.main === 'evac' || w.main === 'demo') return op + m2Cards(card, pips);
   if (w.main === 'cells') {
     const g = w.gen, c = carrying(), held = c && c !== w.blackbox && !c.shell;
-    let h = card('b' + (g.done ? ' ok' : ''), 'WAKE THE RELAY', g.cells + '/3', held ? 'Carry the core to the relay' : pips(g.cells, 3));
+    let h = op + card('b' + (g.done ? ' ok' : ''), 'WAKE THE RELAY', g.cells + '/3', held ? 'Carry the core to the relay' : pips(g.cells, 3));
     if (g.active && !g.done) h += card('b sub up', 'RELAY WAKING', Math.floor(g.spin * 100) + '%', 'Stay near the relay', g.spin);
     return h;
   }
   if (w.main === 'alpha') {
     const a = G.alpha;
-    if (w.alphaDead) return card('o ok', 'KILL THE CANTOR', '✔');
-    return card('o', 'KILL THE CANTOR', '', G.alphaSeen ? 'Its back is the weak spot' : 'Follow its song on the map', G.alphaSeen && a ? a.hp / a.max : null);
+    if (w.alphaDead) return op + card('o ok', 'KILL THE CANTOR', '✔');
+    return op + card('o', 'KILL THE CANTOR', '', G.alphaSeen ? 'Its back is the weak spot' : 'Follow its song on the map', G.alphaSeen && a ? a.hp / a.max : null);
   }
   const done = doneCount();
-  let h = card('b' + (done === 3 ? ' ok' : ''), 'UPLOAD DATA', done + '/3', pips(done, 3));
+  let h = op + card('b' + (done === 3 ? ' ok' : ''), 'UPLOAD DATA', done + '/3', pips(done, 3));
   for (const t of w.terminals) if (t.inside && !t.done && t.unlocked) h += card('b sub up', 'UPLOADING ' + t.label, Math.floor(t.progress * 100) + '%', '', t.progress);
   return h;
 }
@@ -255,6 +262,7 @@ function extraOptCard(card) {
 function mainShort() { // tactical map header
   const w = G.world;
   if (w.main === 'evac' || w.main === 'demo') return m2Short();
+  if (w.main === 'blitz' || w.main === 'erad') return qmShort(); // 06e
   if (w.main === 'cells') return 'CORES ' + w.gen.cells + '/3';
   if (w.main === 'alpha') return 'CANTOR ' + (w.alphaDead ? '✓' : 'AT LARGE');
   return 'UPLINKS ' + doneCount() + '/3';
@@ -262,6 +270,7 @@ function mainShort() { // tactical map header
 function mainStat() { // pause screen tile: [label, value]
   const w = G.world;
   if (w.main === 'evac' || w.main === 'demo') return m2Stat();
+  if (w.main === 'blitz' || w.main === 'erad') return qmStat(); // 06e
   if (w.main === 'cells') return ['Cores', w.gen.cells + '/3'];
   if (w.main === 'alpha') return ['Cantor', w.alphaDead ? 'DOWN' : 'ALIVE'];
   return ['Uplinks', doneCount() + '/3'];
@@ -269,6 +278,7 @@ function mainStat() { // pause screen tile: [label, value]
 function mainBrief(objRow) {
   const w = G.world;
   if (w.main === 'evac' || w.main === 'demo') return m2Brief(objRow);
+  if (w.main === 'blitz' || w.main === 'erad') return qmBrief(objRow); // 06e
   if (w.main === 'cells') return objRow('b', 'relay', 'Warden relay', 'Carry 3 Warden cores to the old relay, then hold it while it wakes. You can\'t shoot while carrying a core.');
   if (w.main === 'alpha') return objRow('o', 'cantor', 'The Cantor', 'Kill the Cantor, the huge brute that leads the Chorus here. Follow its song on the map and hit its back.');
   return objRow('b', 'uplink', '3 Uplinks', 'Upload data at 3 uplinks: type each one\'s code, then hold it for 16 s.');
@@ -296,6 +306,7 @@ function objPoints() {
     }
   }
   m2Points(out); // 06c
+  qmPoints(out); // 06e: the field camp
   const cl = w.clutch; if (cl && !cl.done && !cl.hatched) out.push([cl.x, cl.y, '#c8ff6a', 'BROOD FARM', 1, 'eggs']);
   const po = w.post; if (po && !po.done) out.push([po.x, po.y, '#9fd0ff', 'LISTENING POST', 1, 'post']);
   const ro = w.roost; if (ro && !ro.dead) out.push([ro.x, ro.y, '#ff8a5a', 'BELFRY', 1, 'roost']);
@@ -370,6 +381,7 @@ function drawObjectives(vis) {
   if (w.roost && vis(w.roost.x, w.roost.y - 60, 160)) drawRoost(w.roost);
   drawMissions2(vis); // 06c
   drawPoi(vis); // 06d
+  drawQuick(vis); // 06e
 }
 function drawCell(x, y, s) {
   ctx.fillStyle = '#1c2228'; ctx.fillRect(x - 6 * s, y - 9 * s, 12 * s, 18 * s);
@@ -406,6 +418,7 @@ function objLights(L, E) {
   if (G.alpha && G.alpha.hp > 0) L(G.alpha.x, G.alpha.y, 110, '255,70,40', 0.35);
   m2Lights(L, E); // 06c
   poiLights(L, E); // 06d
+  qmLights(L, E); // 06e
   const ro = w.roost; if (ro && !ro.dead) { const pu = 0.75 + 0.25 * Math.sin(t * 2.6 + ro.ph); L(ro.x, ro.y - 40, 190, '255,120,70', 0.5 * pu); E(ro.x + 4, ro.y - 92, 18, '255,150,90', pu); E(ro.x - 6, ro.y - 52, 9, '255,130,70', 0.6 * pu); }
 }
 

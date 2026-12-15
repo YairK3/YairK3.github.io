@@ -164,6 +164,8 @@ const ORDER_TYPES = [
 const SCALE_CAP = 10;
 function lvlScale(level) { return Math.min(level, SCALE_CAP); }
 const MISSION_LIMIT = 25 * 60; // seconds until the destroyer leaves orbit
+/* this map's limit: Blitz and Eradication maps set a shorter w.limit (06e-ops.js) */
+function missionLimit() { return (typeof G !== 'undefined' && G.world && G.world.limit) || MISSION_LIMIT; }
 
 /* Difficulty multipliers. "Hard" is the original balance; "Normal" is the default. */
 const DIFFS = [
@@ -181,6 +183,9 @@ const MODIFIERS = [
   { id: 'swarm', name: 'Swarming', desc: 'Bigger groups, and waves come 20% sooner.', pay: 0.3, apply: d => { d.group *= 1.3; d.wave *= 0.8; } },
   { id: 'slow', name: 'Long cooldowns', desc: 'Stratagem cooldowns are 40% longer.', pay: 0.15, apply: d => { d.cd *= 1.4; } },
   { id: 'blackout', name: 'Blackout', desc: 'No minimap.', pay: 0.2, apply: () => {} },
+  // op: operation-wide only (06e-ops.js): never a briefing toggle or a Daily Op pick
+  { id: 'thin', name: 'Thin ranks', desc: '2 fewer reinforcements.', pay: 0.15, op: true, apply: d => { d.lives = Math.max(1, d.lives - 2); } },
+  { id: 'patrol', name: 'Heavy patrols', desc: '50% more patrols.', pay: 0.15, op: true, apply: d => { d.patrol = (d.patrol || 1) * 1.5; } },
 ];
 const modById = id => MODIFIERS.find(m => m.id === id);
 /* Veteran rank: XP from every mission (win or loss) raises the rank (1..VET_MAX); some ranks add a small permanent perk.
@@ -204,7 +209,7 @@ const vetPay = () => (hasPerk('pay1') ? 0.05 : 0) + (hasPerk('pay2') ? 0.1 : 0) 
 function dayKey() { return new Date().toISOString().slice(0, 10); }
 function daySeed(k) { let h = 7; for (let i = 0; i < k.length; i++) h = (Math.imul(h, 31) + k.charCodeAt(i)) >>> 0; return h; }
 function dailyLevel(k) { return 3 + ((mulberry32(daySeed(k))() * 14) | 0); }
-function dailyMods(k) { const r = mulberry32(daySeed(k) ^ 0xda11), pool = MODIFIERS.map(m => m.id), out = []; while (out.length < 2) out.push(pool.splice((r() * pool.length) | 0, 1)[0]); return out; }
+function dailyMods(k) { const r = mulberry32(daySeed(k) ^ 0xda11), pool = MODIFIERS.filter(m => !m.op).map(m => m.id), out = []; while (out.length < 2) out.push(pool.splice((r() * pool.length) | 0, 1)[0]); return out; }
 function dailyScore(win, kills, samples, deaths, clock, pay) { return Math.max(0, Math.round((kills * 10 + samples * 25 + (win ? 2000 + Math.max(0, 1500 - clock) : 0) - deaths * 150) * (1 + pay))); }
 
 /* Melee (V or middle mouse). Picked on the briefing screen. */

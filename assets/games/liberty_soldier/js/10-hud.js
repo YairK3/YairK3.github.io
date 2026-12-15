@@ -117,6 +117,7 @@ function ocIcon(cls, text) {
   if (/\bhz\b/.test(cls)) return 'hazard';
   if (/\benv\b/.test(cls)) return envIconKey(); // 08b-daynight
   if (/\bpoi\b/.test(cls)) return poiIconKey(text); // 06d
+  { const q = qmIconKey(cls, text); if (q) return q; } // 06e: operation, Blitz, Eradication
   const t = text.toUpperCase();
   for (const [re, k] of [[/FABRICATOR|DROP/, 'fab'], [/SPIRE|RIFT/, 'spire'], [/EVACUATE|COLONIST/, 'evac'], [/HEART|SUNDER/, 'heart'], [/UPLOAD/, 'uplink'], [/NEST|BREACH|BROOD|HIVE/, t.includes('BROOD') ? 'eggs' : 'nest'], [/RELAY|CORE/, 'relay'], [/CANTOR/, 'cantor'], [/TOWER/, 'tower'], [/BLACK BOX/, 'blackbox'], [/POST/, 'post'], [/BELFRY/, 'roost'], [/EXTRACT|HERON|PAD/, 'extract'], [/ORDER/, 'order'], [/SAMPLE/, 'samples']]) if (re.test(t)) return k;
   return 'order';
@@ -212,10 +213,10 @@ function updateHUD(dt) {
   HUD.set('tut', 'cls', !G.tut ? 'hidden' : TUT_STEPS[G.tut.i].big ? 'big' : '');
 
   // mission info (top right, under the minimap) and objective cards
-  const left = Math.max(0, MISSION_LIMIT - (G.clock || 0)); // destroyer countdown
+  const lim = missionLimit(), left = Math.max(0, lim - (G.clock || 0)); // destroyer countdown (shorter on Blitz and Eradication maps)
   HUD.set('mission', 'html', '<b>' + w.name.toUpperCase() + '</b> · M' + G.level + ' · ' + w.pal.name.toUpperCase() + ' · <b class="fac" style="color:' + facInfo(w.faction).col + '">' + facInfo(w.faction).short + '</b>' +
     '<span class="' + (G.departed || left < 180 ? 'late' : '') + '"><small>DESTROYER</small>' + (G.departed ? 'LEFT ORBIT' : fmtTime(Math.ceil(left))) + '</span>' +
-    '<i class="tbar"><u style="width:' + (left / MISSION_LIMIT * 100).toFixed(1) + '%"></u></i>' +
+    '<i class="tbar"><u style="width:' + (left / lim * 100).toFixed(1) + '%"></u></i>' +
     '<em>' + SKULL + G.kills + (G.lives != null ? ' <svg viewBox="0 0 48 48">' + ICON.reinforce + '</svg>' + G.lives : '') + '</em>');
   const done = doneCount(), nl = nestsLeft();
   let obj = '';
@@ -224,7 +225,7 @@ function updateHUD(dt) {
   const pips = (n, of) => { let h = '<span class="opips">'; for (let i = 0; i < of; i++) h += '<i' + (i < n ? ' class="on"' : '') + '></i>'; return h + '</span>'; };
   if (G.phase === 'obj') {
     obj += mainCards(card, pips);
-    obj += card('o' + (nl === 0 ? ' ok' : ''), 'DESTROY ' + nestWord(w, 2).toUpperCase(), (w.nests.length - nl) + '/' + w.nests.length, w.nests.length <= 8 ? pips(w.nests.length - nl, w.nests.length) : '');
+    obj += card('o' + (nl === 0 ? ' ok' : '') + (w.nestFree ? ' opt' : ''), 'DESTROY ' + nestWord(w, 2).toUpperCase(), (w.nests.length - nl) + '/' + w.nests.length, w.nests.length <= 8 ? pips(w.nests.length - nl, w.nests.length) : '');
     if (w.optional === 'tower') obj += card('o opt' + (G.optDone ? ' ok' : ''), 'SPORE TOWER', G.optDone ? '✔' : '', '');
     else if (w.blackbox) obj += card('y opt' + (G.optDone ? ' ok' : ''), 'BLACK BOX', G.optDone ? '✔' : w.blackbox.carried ? 'CARRYING' : '', '');
     else obj += extraOptCard(card);
@@ -334,7 +335,7 @@ function drawCompass() {
 function compassMarks(p, w, head, span, px) {
   CMP_MARKS.length = 0;
   const add = (x, y, col, pri) => { const rel = wrapAng(Math.atan2(x - p.x, -(y - p.y)) - head); CMP_MARKS.push({ rel, sx: px(clamp(rel, -span, span)), off: Math.abs(rel) > span, col, dist: Math.hypot(x - p.x, y - p.y), pri }); };
-  if (G.phase === 'obj') { for (const t of w.terminals) if (!t.done) add(t.x, t.y, '#4fc3ff', 2); for (const n of w.nests) if (!n.dead) add(n.x, n.y, '#ff9a3a', 1); }
+  if (G.phase === 'obj') { for (const t of w.terminals) if (!t.done) add(t.x, t.y, '#4fc3ff', 2); for (const n of w.nests) if (!n.dead) add(n.x, n.y, '#ff9a3a', w.main === 'blitz' ? 2 : 1); }
   add(w.extract.x, w.extract.y, G.phase === 'exfil' ? '#ffd23c' : 'rgba(255,210,60,.45)', G.phase === 'exfil' ? 3 : 0);
   if (w.tower && !w.tower.dead) add(w.tower.x, w.tower.y, '#ff6a3a', 1);
   if (w.blackbox && !w.blackbox.delivered && !w.blackbox.carried) add(w.blackbox.x, w.blackbox.y, 'rgba(255,210,60,.8)', 1);
@@ -497,14 +498,14 @@ function showStart() {
       '</div>' +
       '<div class="war-r">' +
         '<nav class="br-tabs">' + BRIEF_TABS.map(([id, n], i) => '<button data-tab="' + id + '"><em>' + (i + 1) + '</em>' + n + (id === 'ship' ? '<b id="shipCount"></b>' : id === 'loadout' ? '<b id="loCount"></b>' : '') + '</button>').join('') + '</nav>' +
-        '<section class="br-tab" data-tab="mission">' + (typeof warAlertHtml === 'function' ? warAlertHtml() : '') +
+        '<section class="br-tab" data-tab="mission">' + (typeof warAlertHtml === 'function' ? warAlertHtml() : '') + opBriefHtml() + // 06e: operation offer or progress
           '<h3 class="br-h">Objectives</h3><div class="br-objs">' +
             mainBrief(objRow) +
-            (w.faction === CODA_ID ? objRow('o', 'spire', w.nests.length + ' ' + nestWord(w, w.nests.length), 'Shatter every spire. Explosives break the prongs round it.') : w.faction === MACH_ID ? objRow('o', 'fab', w.nests.length + ' ' + nestWord(w, w.nests.length), 'Destroy every fabricator. Throw a grenade into each vent, or hit it with a big blast.') : objRow('o', 'nest', w.nests.length + ' Nests', 'Destroy every hive nest. Grenades and explosives seal the holes.')) +
+            (w.nestFree ? qmNestRow(objRow, w) : w.faction === CODA_ID ? objRow('o', 'spire', w.nests.length + ' ' + nestWord(w, w.nests.length), 'Shatter every spire. Explosives break the prongs round it.') : w.faction === MACH_ID ? objRow('o', 'fab', w.nests.length + ' ' + nestWord(w, w.nests.length), 'Destroy every fabricator. Throw a grenade into each vent, or hit it with a big blast.') : objRow('o', 'nest', w.nests.length + ' Nests', 'Destroy every hive nest. Grenades and explosives seal the holes.')) +
             optBrief(objRow) + roostBrief(objRow) +
             objRow('y', 'extract', 'Extract', 'Call the Heron at the pad and hold for 60 s.') +
           '</div>' +
-          '<div class="br-chips"><span class="chip" data-tip="The Super Destroyer leaves orbit after ' + (MISSION_LIMIT / 60) + ' minutes. After that: no stratagems, and dying ends the mission.">⏱ ' + (MISSION_LIMIT / 60) + ' MIN</span>' +
+          '<div class="br-chips"><span class="chip" data-tip="The Super Destroyer leaves orbit after ' + (missionLimit() / 60) + ' minutes. After that: no stratagems, and dying ends the mission.">⏱ ' + (missionLimit() / 60) + ' MIN</span>' +
             (w.hazard ? '<span class="chip hz" style="--hz:' + HAZARDS[w.hazard].col + '" data-tip="' + HAZARDS[w.hazard].desc + '">⚠ ' + HAZARDS[w.hazard].name.toUpperCase() + '</span>' : '') + enemyChip(w) + envChips(w) + '</div>' +
           setupMissionHtml() +
           (rookie ? '' : '<div class="intel"><b>' + chapter().sub.toUpperCase() + ' · ' + chapter().title.toUpperCase() + '</b><span>' + (w.faction === MACH_ID ? titheIntel(SAVE.level) : w.faction === CODA_ID ? codaIntel(SAVE.level) : storyIntel()) + '</span></div>') +
@@ -532,12 +533,13 @@ function showStart() {
   $('mPrev').onclick = () => goMission(SAVE.level - 1);
   $('mNext').onclick = () => goMission(SAVE.level + 1);
   if (typeof bindWar === 'function') bindWar(); // war map tab, mission-tab alerts; the ◀ ▶ picker browses open planets
+  bindOp(); // 06e: operation buttons
   let armed = 0; // restart needs a second click within 4 s
   if ($('restartBtn')) $('restartBtn').onclick = e => {
     const b = e.currentTarget;
     if (!armed) { armed = setTimeout(() => { armed = 0; b.textContent = 'Restart campaign'; b.classList.remove('armed'); }, 4000); b.textContent = 'Click again: wipes missions, samples and unlocks'; b.classList.add('armed'); AU.init(); AU.play('err'); return; }
     clearTimeout(armed);
-    Object.assign(SAVE, { level: 1, best: 1, wins: 0, kills: 0, deaths: 0, samples: { c: 0, r: 0 }, unlocked: null, loadout: DEFAULT_LOADOUT.slice(), primary: 'rifle', lib: 0, sector: 1, ship: {}, order: null, medals: {}, war: null });
+    Object.assign(SAVE, { level: 1, best: 1, wins: 0, kills: 0, deaths: 0, samples: { c: 0, r: 0 }, unlocked: null, loadout: DEFAULT_LOADOUT.slice(), primary: 'rifle', lib: 0, sector: 1, ship: {}, order: null, medals: {}, war: null, op: null });
     saveGame(); startMission(1); showStart();
   };
 }
@@ -727,7 +729,7 @@ function modsHtml() {
   const k = dayKey(), on = G.daily ? dailyMods(k) : SAVE.mods;
   const pay = on.reduce((n, id) => n + (modById(id) ? modById(id).pay : 0), 0);
   return '<div class="set"><div class="set-h">' + (G.daily ? 'Daily modifiers' : 'Modifiers') + ' <b id="modPay">' + (pay ? '+' + Math.round(pay * 100) + '% samples' : '') + '</b></div><div class="modrow" id="modRow">' +
-    MODIFIERS.map(m => '<button class="mod' + (on.includes(m.id) ? ' on' : '') + '" data-mod="' + m.id + '"' + (G.daily ? ' disabled' : '') + ' data-tip="' + m.desc + ' +' + Math.round(m.pay * 100) + '% samples.">' + m.name + '</button>').join('') + '</div></div>';
+    MODIFIERS.filter(m => !m.op).map(m => '<button class="mod' + (on.includes(m.id) ? ' on' : '') + '" data-mod="' + m.id + '"' + (G.daily ? ' disabled' : '') + ' data-tip="' + m.desc + ' +' + Math.round(m.pay * 100) + '% samples.">' + m.name + '</button>').join('') + '</div></div>';
 }
 /* the Daily Op button sits under the mission picker in the planet column */
 function dailyHtml() {
@@ -921,7 +923,7 @@ function quitPenalty() { if (!quitCounts()) return; if (typeof warQuit === 'func
 function pauseGame() {
   if (G.state !== 'play') return;
   G.state = 'pause'; input.active = false; clearKeys(); closeMenu();
-  const w = G.world, left = Math.max(0, MISSION_LIMIT - (G.clock || 0)), di = G.diffIdx;
+  const w = G.world, left = Math.max(0, missionLimit() - (G.clock || 0)), di = G.diffIdx;
   const stat = (k, v, cls) => '<div class="pz-st' + (cls ? ' ' + cls : '') + '"><small>' + k + '</small><b>' + v + '</b></div>';
   showScreen(
     '<div class="pz">' +
@@ -999,13 +1001,13 @@ function showResult(win) {
       '<div class="res-side">' +
         '<div id="medal">' + (win ? '' : '<div class="res-x">✕</div>') + '</div>' + why +
         '<p class="lib-res up">+' + (G.xpGain || 0) + ' XP · rank ' + vetRank() + (G.rankUp ? ' · <b>RANK UP!</b>' + (VET_PERKS.find(p => p.r === G.rankUp) ? ' ' + VET_PERKS.find(p => p.r === G.rankUp).text : '') : '') + '</p>' +
-        (typeof warResHtml === 'function' ? warResHtml() : '') +
+        (typeof warResHtml === 'function' ? warResHtml() : '') + opResHtml() + // 06e: operation progress or summary
         '<div class="res-bar"><div><span>Sector ' + (G.libDone ? (SAVE.sector || 2) - 1 : (SAVE.sector || 1)) + ' liberation</span><b class="' + (G.libGain > 0 ? 'up' : G.libGain < 0 ? 'down' : '') + '">' + (G.libGain >= 0 ? '+' : '') + (G.libGain || 0) + '%</b></div><div class="lib-bar"><i id="libFill" style="width:' + libFrom + '%"></i></div>' + (G.libDone ? '<small class="up">SECTOR LIBERATED!</small>' : '<small>' + libTo + '%</small>') + '</div>' +
         (G.orderDone ? '<div class="res-bar mo"><div><span>Major order complete</span><b class="up">✔</b></div><small class="up">' + G.orderDone.text + ' · +' + G.orderDone.reward.c + ' samples, +' + G.orderDone.reward.r + ' rare</small></div>'
           : o && G.ord ? '<div class="res-bar mo"><div><span>Major order</span><b class="up">+' + G.ord + '</b></div><div class="lib-bar"><i style="width:' + Math.round(o.prog / o.goal * 100) + '%"></i></div><small>' + orderText(o) + ' · ' + o.prog + '/' + o.goal + '</small></div>' : '') +
       '</div>' +
     '</div>' +
-    '<button class="big" id="againBtn">' + (G.daily ? (win ? 'Back to briefing' : 'Retry Daily Op') : win ? 'Next mission (' + SAVE.level + ')' : 'Retry mission') + ' <kbd>Enter</kbd></button>' +
+    '<button class="big" id="againBtn">' + (G.daily ? (win ? 'Back to briefing' : 'Retry Daily Op') : opAgainText() || (win ? 'Next mission (' + SAVE.level + ')' : 'Retry mission')) + ' <kbd>Enter</kbd></button>' +
     (G.libDone ? '<p class="debrief end"><b>' + storyEnd().sub.toUpperCase() + ' COMPLETE · ' + storyEnd().title.toUpperCase() + '</b> ' + storyEnd().end + '</p>' : '') +
     '<p class="debrief">' + storyDebrief(win) + '</p>'
   , 'wide result', 'war-bg');
