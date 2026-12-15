@@ -120,7 +120,7 @@ function outGuardRoom(w) { return G.tut ? 0 : (w.outposts || []).reduce((s, q) =
 function fortGuards(q) {
   if (G.tut) return;
   const pt = { wx: q.x, wy: q.y, members: [], alerted: false }; // a fixed post: never joins G.patrols, so it doesn't wander off
-  const n = Math.min(fortGuardN(q), Math.round(G.maxAliens * 0.6) - G.aliens.length); // startMission keeps this room (outGuardRoom)
+  const n = Math.min(fortGuardN(q), Math.round(G.maxAliens * 0.6) - (G.aliens.length - (G.coloN || 0))); // giant parts don't count; startMission keeps this room (outGuardRoom)
   for (let i = 0; i < n; i++) {
     const ox = rand(-q.R * 0.65, q.R * 0.65), oy = rand(-q.R * 0.65, q.R * 0.65);
     const a = spawnAlien(i === 0 && q.big && G.level >= 5 ? 'brute' : alienType(), q.x + ox, q.y + oy, false, true);
