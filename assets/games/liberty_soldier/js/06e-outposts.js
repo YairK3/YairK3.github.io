@@ -53,8 +53,8 @@ function outKinds(fac, level) {
 }
 function genOutposts(w, level) {
   const rnd = mulberry32((level * 48611) ^ 0x0a7b05), W = w.W, H = w.H, fac = outFac(w);
-  const clear = (x, y, pad) => x > 240 && y > 240 && x < W - 240 && y < H - 240 &&
-    !w.rocks.some(r => d2(x, y, r.x, r.y) < (r.r + pad) ** 2) && !w.pools.some(q => d2(x, y, q.x, q.y) < (q.r + pad) ** 2) &&
+  const clear = (x, y, pad, noRock) => x > 240 && y > 240 && x < W - 240 && y < H - 240 &&
+    (noRock || !w.rocks.some(r => d2(x, y, r.x, r.y) < (r.r + pad) ** 2)) && !w.pools.some(q => d2(x, y, q.x, q.y) < (q.r + pad) ** 2) &&
     !w.maws.some(m => d2(x, y, m.x, m.y) < (m.r + pad) ** 2) && !w.props.some(o => d2(x, y, o.x, o.y) < (pad + 50) ** 2);
   const E = w.evac, keys = [w.start, w.extract, w.tower, w.blackbox, w.gen, w.den, w.clutch, w.post, w.roost, w.heart, E, E && E.pad, E && E.path[1]]
     .concat(w.terminals, w.cells || [], w.nests, w.pois || []).filter(Boolean);
@@ -68,12 +68,22 @@ function genOutposts(w, level) {
       if (k === 'aa' && d2(x, y, w.extract.x, w.extract.y) < (AA_R + 200) ** 2) continue; // never covers the landing pad
       if (keys.some(q => d2(x, y, q.x, q.y) < (500 * f) ** 2) || w.caches.some(c => d2(x, y, c.x, c.y) < (k === 'fort' ? R + 120 : 200) ** 2)) continue;
       if (w.outposts.some(q => d2(x, y, q.x, q.y) < (900 * f) ** 2)) continue;
-      if (!clear(x, y, k === 'fort' ? R * 1.45 + 10 : f < 0.7 ? 70 : 90)) continue;
+      if (!clear(x, y, k === 'fort' ? R * 1.45 + 10 : f < 0.7 ? 70 : 90, k === 'fort')) continue;
+      let cut = null;
+      if (k === 'fort') { // a camp is built on cleared ground: it takes out the few rocks in its footprint (rock-heavy maps had no room)
+        cut = w.rocks.filter(r => d2(x, y, r.x, r.y) < (r.r + R * 1.45 + 10) ** 2);
+        if (cut.length > (f < 0.7 ? 8 : 4)) continue;
+      }
       const q = { k, fac, x, y, ang: rnd() * TAU, found: false, done: false, dead: false };
-      if (k === 'fort') { q.R = R; q.big = big; q.gap = (rnd() * 4) | 0; forts++; }
+      if (k === 'fort') { q.R = R; q.big = big; q.gap = (rnd() * 4) | 0; forts++; if (cut.length) outCutRocks(w, cut); }
       w.outposts.push(q); break;
     }
   }
+}
+
+function outCutRocks(w, cut) {
+  w.rocks = w.rocks.filter(r => !cut.includes(r));
+  for (const cell of w.grid) for (let i = cell.length - 1; i >= 0; i--) if (cut.includes(cell[i])) cell.splice(i, 1);
 }
 
 /* ---------- runtime setup (from objStart) ---------- */
@@ -105,10 +115,12 @@ function fortWalls(q) {
   }
   return out;
 }
+const fortGuardN = q => Math.max(2, Math.round((q.big ? 5 + Math.min(2, G.level / 4) : 3) * G.diff.group));
+function outGuardRoom(w) { return G.tut ? 0 : (w.outposts || []).reduce((s, q) => s + (q.k === 'fort' ? fortGuardN(q) : 0), 0); }
 function fortGuards(q) {
   if (G.tut) return;
   const pt = { wx: q.x, wy: q.y, members: [], alerted: false }; // a fixed post: never joins G.patrols, so it doesn't wander off
-  const n = Math.max(2, Math.round((q.big ? 5 + Math.min(2, G.level / 4) : 3) * G.diff.group));
+  const n = Math.min(fortGuardN(q), Math.round(G.maxAliens * 0.6) - G.aliens.length); // startMission keeps this room (outGuardRoom)
   for (let i = 0; i < n; i++) {
     const ox = rand(-q.R * 0.65, q.R * 0.65), oy = rand(-q.R * 0.65, q.R * 0.65);
     const a = spawnAlien(i === 0 && q.big && G.level >= 5 ? 'brute' : alienType(), q.x + ox, q.y + oy, false, true);

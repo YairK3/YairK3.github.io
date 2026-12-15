@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-10 (round 6)
+- Enemy sites: new installations on top of the usual map, shown as a ? until you get near, then on the minimap, tactical map, compass and screen edge. Flak Arrays (Tithe) and Burst-Pod Beds (Brood) shoot down any jet strike thrown inside their red ring. Mortar Pits and Bile Mounds shell you from far off while any enemy can see you (red rings show where the shells land). Watch Pylons (Tithe) and Seer Lenses (Coda) sweep a light and call reinforcements the moment it holds you: shoot the lamp or type the code at the console. Blow these up with explosives or plant a charge with E. Walled camps (Redoubt, Brood Warren, Glass Bastion) hold guards round a supply crate with samples, grenades, stims and ammo. Each site cleared pays samples and XP and counts on the results.
+
 ## 2026-12-10
 - Weapon customisation: fit an optic, muzzle, magazine and underbarrel to your primary on the Loadout tab, with a live stat preview. Each part has a trade-off (a suppressor hides your shots but hits softer, a drum mag holds more but reloads slower, a rail light sees further at night but gets you spotted). Kills with a weapon level it up and unlock more parts.
 - New stratagem: Dustjack Rover (← ↓ ↑ ↓ →, 3 per mission). A two-seat recon buggy drops by pod; press E to drive. WASD steers and accelerates, pushing back brakes and then reverses, Shift drifts. Small bugs and Tithe runners go under the bull bar (harder the faster you go); brutes, Assessors and other heavies stop it dead and dent it. The roof gun follows the mouse and overheats after about 4 s of fire. The rover soaks most hits for you, but rocks dent it too, and when it's wrecked it throws you out and explodes.
