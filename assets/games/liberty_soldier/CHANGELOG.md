@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-10 (round 6)
+- Six new stratagems. Kestrel Launcher (↓→↓↓↑): hold your aim on a heavy for a second to lock on, then the missile steers into it; small bugs can't be locked. Stormrod Pylon (↓↑←→→): an arc tower that zaps chains of enemies for 50 s, and you too if you stand close (go prone). Orbital Lance (→→←↓→): one huge rail shot at the biggest, most armoured enemy near the beacon. Creeping Barrage (→↓↓←→): rows of shells walk away from you along your throw for 8 s. Orbital Veil (→↑→↓): a wall of smoke enemies can't see through. Pavise Shield (↓↑←↓→): a backpack plate that stops hits from the front while it holds.
+
 ## 2026-12-10
 - Weapon customisation: fit an optic, muzzle, magazine and underbarrel to your primary on the Loadout tab, with a live stat preview. Each part has a trade-off (a suppressor hides your shots but hits softer, a drum mag holds more but reloads slower, a rail light sees further at night but gets you spotted). Kills with a weapon level it up and unlock more parts.
 - New stratagem: Dustjack Rover (← ↓ ↑ ↓ →, 3 per mission). A two-seat recon buggy drops by pod; press E to drive. WASD steers and accelerates, pushing back brakes and then reverses, Shift drifts. Small bugs and Tithe runners go under the bull bar (harder the faster you go); brutes, Assessors and other heavies stop it dead and dent it. The roof gun follows the mouse and overheats after about 4 s of fire. The rover soaks most hits for you, but rocks dent it too, and when it's wrecked it throws you out and explodes.
