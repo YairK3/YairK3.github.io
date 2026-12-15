@@ -564,7 +564,7 @@ function queryAliens(x, y, rad) {
 }
 
 function spawnAlien(type, x, y, aggro, force) {
-  if (G.aliens.length >= (force ? G.maxAliens * 2 : G.maxAliens)) return null; // forced spawns (breaches, the titan) may pass the cap, but not without end
+  if (G.aliens.length - (G.coloN || 0) >= (force ? G.maxAliens * 2 : G.maxAliens)) return null; // forced spawns (breaches, the titan) may pass the cap, but not without end
   const was = type; if (G.faction === MACH_ID) type = machSwap(type); else if (G.faction === CODA_ID) type = codaSwap(type); // Tithe / Coda maps: bug types become their units (04f, 04h)
   const d = ALIENS[type];
   const hp = d.hp * (1 + (lvlScale(G.level) - 1) * 0.08) * G.diff.hp;
@@ -753,6 +753,7 @@ function lobBile(x, y, tx, ty) { G.lobs.push({ sx: x, sy: y, tx, ty, t: 0, fligh
 /* armour: pen below armour bounces off with sparks, equal pen does half damage, higher pen full. pen undefined = ignores armour (fire, lasers, crushing). */
 function damageAlien(a, dmg, kx, ky, quiet, pen) {
   if (a.hp <= 0) return;
+  if (a.colo) return coloHit(a, dmg, kx, ky, quiet, pen); // a colossus part: its own armour, damage goes to the boss (04i-colossi)
   if (a.under) dmg *= 0.5; // a tunnelling Undertone: only blasts reach it, at half
   if (a.shp > 0) return codaShieldHit(a, dmg, kx, ky, quiet, pen); // a Coda shield soaks the hit first (04h-coda)
   let kind = 'hit';
@@ -811,6 +812,7 @@ function updateAliens(dt) {
     const a = A[i];
     if (a.hp <= 0) continue;
     a.flash = Math.max(0, a.flash - dt); if (a.reveal > 0) a.reveal -= dt;
+    if (a.colo) { a.burn = a.stun = a.slow = 0; continue; } // colossus parts are moved by their boss (04i-colossi)
     if (a.emerge > 0) { a.emerge -= dt; continue; }
     if (a.burn > 0) { // burning: damage over time, ignores armour
       a.burn -= dt; damageAlien(a, 18 * dt, 0, 0, true);

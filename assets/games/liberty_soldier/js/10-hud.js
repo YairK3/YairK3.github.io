@@ -117,6 +117,7 @@ function ocIcon(cls, text) {
   if (/\bhz\b/.test(cls)) return 'hazard';
   if (/\benv\b/.test(cls)) return envIconKey(); // 08b-daynight
   if (/\bpoi\b/.test(cls)) return poiIconKey(text); // 06d
+  if (/\bcolo\b/.test(cls)) return coloIconKey(); // 04i
   const t = text.toUpperCase();
   for (const [re, k] of [[/FABRICATOR|DROP/, 'fab'], [/SPIRE|RIFT/, 'spire'], [/EVACUATE|COLONIST/, 'evac'], [/HEART|SUNDER/, 'heart'], [/UPLOAD/, 'uplink'], [/NEST|BREACH|BROOD|HIVE/, t.includes('BROOD') ? 'eggs' : 'nest'], [/RELAY|CORE/, 'relay'], [/CANTOR/, 'cantor'], [/TOWER/, 'tower'], [/BLACK BOX/, 'blackbox'], [/POST/, 'post'], [/BELFRY/, 'roost'], [/EXTRACT|HERON|PAD/, 'extract'], [/ORDER/, 'order'], [/SAMPLE/, 'samples']]) if (re.test(t)) return k;
   return 'order';
@@ -229,6 +230,7 @@ function updateHUD(dt) {
     else if (w.blackbox) obj += card('y opt' + (G.optDone ? ' ok' : ''), 'BLACK BOX', G.optDone ? '✔' : w.blackbox.carried ? 'CARRYING' : '', '');
     else obj += extraOptCard(card);
     obj += roostCard(card);
+    obj += coloCard(card); // 04i
     obj += poiCard(card); // 06d: shell carry, mast, wreck
   } else if (G.result === 'win') obj += card('y ok', 'EXTRACTED', '');
   else if (G.shuttle && G.shuttle.state === 'wait') obj += card('y act', 'BOARD THE HERON', '', 'Stand on the ramp', G.shuttle.board || 0);
@@ -501,7 +503,7 @@ function showStart() {
           '<h3 class="br-h">Objectives</h3><div class="br-objs">' +
             mainBrief(objRow) +
             (w.faction === CODA_ID ? objRow('o', 'spire', w.nests.length + ' ' + nestWord(w, w.nests.length), 'Shatter every spire. Explosives break the prongs round it.') : w.faction === MACH_ID ? objRow('o', 'fab', w.nests.length + ' ' + nestWord(w, w.nests.length), 'Destroy every fabricator. Throw a grenade into each vent, or hit it with a big blast.') : objRow('o', 'nest', w.nests.length + ' Nests', 'Destroy every hive nest. Grenades and explosives seal the holes.')) +
-            optBrief(objRow) + roostBrief(objRow) +
+            optBrief(objRow) + roostBrief(objRow) + coloBrief(objRow) +
             objRow('y', 'extract', 'Extract', 'Call the Heron at the pad and hold for 60 s.') +
           '</div>' +
           '<div class="br-chips"><span class="chip" data-tip="The Super Destroyer leaves orbit after ' + (MISSION_LIMIT / 60) + ' minutes. After that: no stratagems, and dying ends the mission.">⏱ ' + (MISSION_LIMIT / 60) + ' MIN</span>' +

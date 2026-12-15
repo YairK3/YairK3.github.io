@@ -60,6 +60,7 @@ function genObjectives(w, level) {
     w.post = { x: c.x, y: c.y, prog: 0, planting: false, done: false };
   }
   genRoost(w, level, clear);
+  genColossus(w, level, clear); // 04i: an optional giant from mission 6 (own RNG)
 }
 
 /* story lines for the new objectives (the Chorus campaign, 02b-story), shown like the uplink lines */
@@ -74,6 +75,7 @@ function objStart() {
   if (w.main === 'alpha') spawnAlphaPack(w);
   m2Start(w); // 06c: evac and brood heart (after the Belfry flock, whose spawns respect the idle cap)
   poiStart(w); // 06d: points of interest
+  coloStart(w); // 04i: the colossus (if this map has one)
 }
 function spawnAlphaPack(w) {
   const pt = { wx: w.den.x, wy: w.den.y, members: [], alerted: false };
@@ -197,6 +199,7 @@ function updateObjectives(dt) {
   updateMissions2(dt, alive); // 06c
   updatePoi(dt, alive); // 06d
   updateRoost(dt, alive);
+  updateColossi(dt); // 04i
 }
 function alphaDown(a) {
   const w = G.world; w.alphaDead = true;
@@ -299,6 +302,7 @@ function objPoints() {
   const cl = w.clutch; if (cl && !cl.done && !cl.hatched) out.push([cl.x, cl.y, '#c8ff6a', 'BROOD FARM', 1, 'eggs']);
   const po = w.post; if (po && !po.done) out.push([po.x, po.y, '#9fd0ff', 'LISTENING POST', 1, 'post']);
   const ro = w.roost; if (ro && !ro.dead) out.push([ro.x, ro.y, '#ff8a5a', 'BELFRY', 1, 'roost']);
+  coloPoints(out); // 04i
   return out;
 }
 function objMini(c, k, pulse) {
@@ -310,7 +314,7 @@ function objMini(c, k, pulse) {
     if (q[5] === 'ping') continue;
     const x = q[0] * k, y = q[1] * k; c.fillStyle = q[2];
     if (q[5] === 'gen') { c.fillRect(x - 4.5, y - 4.5, 9, 9); c.strokeStyle = 'rgba(79,195,255,' + (0.25 + 0.5 * pulse) + ')'; c.lineWidth = 1; c.strokeRect(x - 6 - pulse * 2, y - 6 - pulse * 2, 12 + pulse * 4, 12 + pulse * 4); }
-    else if (q[5] === 'alpha') { c.beginPath(); c.arc(x, y, 3.5 + pulse, 0, TAU); c.fill(); }
+    else if (q[5] === 'alpha' || (q[5] === 'colo' && q[4] > 1)) { c.beginPath(); c.arc(x, y, 3.5 + pulse, 0, TAU); c.fill(); }
     else { c.beginPath(); c.arc(x, y, 2.6, 0, TAU); c.fill(); }
   }
 }
@@ -406,6 +410,7 @@ function objLights(L, E) {
   if (G.alpha && G.alpha.hp > 0) L(G.alpha.x, G.alpha.y, 110, '255,70,40', 0.35);
   m2Lights(L, E); // 06c
   poiLights(L, E); // 06d
+  coloLights(L, E); // 04i
   const ro = w.roost; if (ro && !ro.dead) { const pu = 0.75 + 0.25 * Math.sin(t * 2.6 + ro.ph); L(ro.x, ro.y - 40, 190, '255,120,70', 0.5 * pu); E(ro.x + 4, ro.y - 92, 18, '255,150,90', pu); E(ro.x - 6, ro.y - 52, 9, '255,130,70', 0.6 * pu); }
 }
 

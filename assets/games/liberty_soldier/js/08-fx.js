@@ -220,6 +220,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   }
   // aliens: glowing eyes and acid sacs
   for (const a of G.aliens) {
+    if (a.colo) continue; // colossi light themselves (coloLights)
     if (a.d.mach) { if (vis(a.x, a.y, 60)) machLight(a, L, E); continue; }
     if (a.d.coda) { if (vis(a.x, a.y, 80)) codaLight(a, L, E); continue; }
     if (a.emerge > 0 || a.under || !vis(a.x, a.y, 40)) continue;

@@ -966,6 +966,7 @@ function bugJaws(a, R, open, dark) { // animated mandibles (and antennae on the 
   }
 }
 function drawAlien(a) {
+  if (a.colo) return; // colossus parts are drawn by drawColoAir (04i-colossi)
   if (a.d && a.d.mach) { drawMachine(a); return; }
   if (a.d && a.d.coda) { drawCoda(a); return; }
   if (a.type === 'flyer') { drawFlyerShadow(a); drawFlyer(a); return; }
