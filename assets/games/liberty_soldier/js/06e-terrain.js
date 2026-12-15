@@ -8,12 +8,12 @@
   Boosters: surefoot, lastwind (lastWind), muffle (alertPatrol), sense (terrMini/terrLights), pilot (startExtraction), rush (useStim).
 */
 const TERR_KIND = {
-  mud: { name: 'Mud', slow: 0.68, bug: 0.75, foot: { r: 6.5, c: 'rgba(20,11,4,.62)' } },
-  water: { name: 'Shallows', slow: 0.74, bug: 0.7, foot: false },
-  snow: { name: 'Deep snow', slow: 0.62, bug: 0.72, foot: { r: 7.5, c: 'rgba(64,88,128,.66)' } },
+  mud: { name: 'Mud', slow: 0.68, bug: 0.75, foot: { r: 8, c: 'rgba(20,11,4,.7)' }, tip: 'Mud: slow going' },
+  water: { name: 'Shallows', slow: 0.74, bug: 0.7, foot: false, tip: 'Shallow water: slow going, but it puts out fire' },
+  snow: { name: 'Deep snow', slow: 0.62, bug: 0.72, foot: { r: 10, c: 'rgba(58,84,128,.75)' }, tip: 'Deep snow: slow going' },
 };
 const TERR_BY_BIOME = { spores: ['mud', 'water', 'water'], ash: ['mud'], snow: ['snow'] };
-const TERR = { grid: null, gw: 0, gh: 0, cell: 400, here: null, ft: 0, ripples: [], whirls: [], gey: [], exposed: false, rainK: 0, drops: [], burnMsg: 0 };
+const TERR = { grid: null, gw: 0, gh: 0, cell: 400, here: null, ft: 0, ripples: [], whirls: [], gey: [], exposed: false, rainK: 0, drops: [], burnMsg: 0, told: {} };
 const GEY_R = 95, WHIRL_R = 30;
 
 /* ---------- world generation (own RNG) ---------- */
@@ -58,7 +58,7 @@ function terrAt(x, y) {
 /* ---------- mission start ---------- */
 function terrStart() {
   const w = G.world, p = G.player, C = TERR.cell;
-  TERR.ripples.length = 0; TERR.whirls.length = 0; TERR.here = null; TERR.exposed = false; TERR.rainK = 0; TERR.burnMsg = 0;
+  TERR.ripples.length = 0; TERR.whirls.length = 0; TERR.here = null; TERR.exposed = false; TERR.rainK = 0; TERR.burnMsg = 0; TERR.told = {};
   TERR.grid = null;
   if (w.terr && w.terr.length) {
     TERR.gw = Math.ceil(w.W / C); TERR.gh = Math.ceil(w.H / C);
@@ -95,6 +95,7 @@ function updateTerrain(dt) {
   const air = (p.jumpT || 0) > 0 || p.mech || p.car;
   const on = air ? null : terrAt(p.x, p.y);
   TERR.here = on;
+  if (on && !TERR.told[on.k] && !G.tut) { TERR.told[on.k] = 1; msg(TERR_KIND[on.k].tip + (hasBooster('surefoot') ? ' (Sure Footing: not for you)' : ''), '#cfd8e0'); }
   if (on && Math.hypot(p.vx, p.vy) > 30) { // ripples in water, splashes in mud, puffs in snow
     TERR.ft -= dt;
     if (TERR.ft <= 0) {
@@ -350,8 +351,8 @@ function drawHazardScreen(dt, hi) { // screen space: acid rain streaks, tint and
   if (k > 0.01) {
     const n = Math.round((hi ? 170 : 80) * k), D = TERR.drops, sl = 0.25 + (G.wind ? G.wind.x * 0.004 : 0);
     while (D.length < n) D.push({ x: Math.random() * VW, y: Math.random() * VH, l: rand(14, 30), s: rand(700, 1000) });
-    ctx.fillStyle = 'rgba(110,150,30,' + 0.09 * k + ')'; ctx.fillRect(0, 0, VW, VH);
-    ctx.strokeStyle = 'rgba(200,245,110,' + 0.4 * k + ')'; ctx.lineWidth = 1.2; ctx.beginPath();
+    ctx.fillStyle = 'rgba(110,150,30,' + 0.1 * k + ')'; ctx.fillRect(0, 0, VW, VH);
+    ctx.strokeStyle = 'rgba(215,255,120,' + 0.6 * k + ')'; ctx.lineWidth = 1.6; ctx.beginPath();
     for (let i = 0; i < n; i++) {
       const d = D[i]; d.y += d.s * dt; d.x += d.s * sl * dt;
       if (d.y > VH) { d.y = -d.l; d.x = Math.random() * (VW + 200) - 200; }
@@ -361,7 +362,7 @@ function drawHazardScreen(dt, hi) { // screen space: acid rain streaks, tint and
     ctx.stroke();
   }
   // the warning banner before it starts, then EXPOSED / SHELTERED while it falls
-  const warn = h.on <= 0 && h.t <= 8, cxp = VW / 2, y = Math.max(84, VH * 0.17);
+  const warn = h.on <= 0 && h.t <= 8, cxp = VW / 2, y = Math.max(150, VH * 0.27); // below the message lines
   if (!warn && !(h.on > 0)) return;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if (warn) {
@@ -373,7 +374,7 @@ function drawHazardScreen(dt, hi) { // screen space: acid rain streaks, tint and
   } else {
     const ex = TERR.exposed, pu = 0.75 + 0.25 * Math.sin(G.t * 9);
     ctx.fillStyle = ex ? 'rgba(60,14,8,.72)' : 'rgba(10,34,18,.65)'; ctx.fillRect(cxp - 120, y - 15, 240, 30);
-    ctx.fillStyle = ex ? 'rgba(255,110,80,' + pu + ')' : '#8fe8a0'; ctx.font = '700 18px "Barlow Condensed", sans-serif';
+    ctx.fillStyle = ex ? 'rgba(255,190,160,' + pu + ')' : '#8fe8a0'; ctx.font = '700 18px "Barlow Condensed", sans-serif';
     ctx.fillText(ex ? 'ACID RAIN · EXPOSED' : 'ACID RAIN · SHELTERED', cxp, y + 1);
   }
   ctx.textBaseline = 'alphabetic';

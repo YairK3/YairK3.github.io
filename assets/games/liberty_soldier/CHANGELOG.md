@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-10 (round 6)
+- Terrain: maps now have patches of mud, shallow water (hive worlds) and deep snow (frost worlds) that slow you and small bugs. Mud and snow leave deep boot prints, water ripples as you wade.
+- New planet hazards. Fire Whirls (ash and hive worlds): pillars of fire wander the map, set you and bugs alight and leave the ground burning; dive, or step into water or snow, to put yourself out. Acid Rain (hive worlds): a warning comes 8 s before each downpour; while it falls you take slow damage in the open, but not next to a big rock, in a bunker or under a shield dome. Cryo Geysers (frost worlds): vents hiss and show a ring, then burst with freezing mist that hurts and slows you for a few seconds (bugs too).
+- Six new boosters, bought with samples on the Loadout tab: Sure Footing (terrain and quakes don't slow you), Last Wind (sprint on an empty tank by burning health, down to 25), Signal Static (enemies take 5 s instead of 3 to call for help), Sample Sense (nearby samples show on the minimap and glow), Express Pickup (the Heron comes 15 s sooner) and Adrenal Dose (stims also give 6 s of faster, tireless running).
+
 ## 2026-12-10
 - Weapon customisation: fit an optic, muzzle, magazine and underbarrel to your primary on the Loadout tab, with a live stat preview. Each part has a trade-off (a suppressor hides your shots but hits softer, a drum mag holds more but reloads slower, a rail light sees further at night but gets you spotted). Kills with a weapon level it up and unlock more parts.
 - New stratagem: Dustjack Rover (← ↓ ↑ ↓ →, 3 per mission). A two-seat recon buggy drops by pod; press E to drive. WASD steers and accelerates, pushing back brakes and then reverses, Shift drifts. Small bugs and Tithe runners go under the bull bar (harder the faster you go); brutes, Assessors and other heavies stop it dead and dent it. The roof gun follows the mouse and overheats after about 4 s of fire. The rover soaks most hits for you, but rocks dent it too, and when it's wrecked it throws you out and explodes.
