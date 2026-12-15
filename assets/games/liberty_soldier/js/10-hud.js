@@ -233,10 +233,10 @@ function updateHUD(dt) {
   } else if (G.result === 'win') obj += card('y ok', 'EXTRACTED', '');
   else if (G.shuttle && G.shuttle.state === 'wait') obj += card('y act', 'BOARD THE HERON', '', 'Stand on the ramp', G.shuttle.board || 0);
   else if (G.shuttle) obj += card('y act', 'HOLD THE PAD', '', 'The Heron is landing');
-  else if (G.extractT >= 0) obj += card('y act', 'HOLD THE PAD', fmtTime(G.extractT + 0.99), '', 1 - G.extractT / 60);
+  else if (G.extractT >= 0) obj += card('y act', 'HOLD THE PAD', fmtTime(G.extractT + 0.99), '', 1 - G.extractT / (G.extractMax || 60));
   else obj += card('y', 'EXTRACT', '', 'Pad terminal · <span class="code">' + arrowsHtml('ULDRU') + '</span>');
   if (SAVE.order && !G.tut && !isRookie()) { const o = SAVE.order, n = Math.min(o.goal, o.prog + (G.ord || 0)); obj += card('mo', 'MAJOR ORDER', n + '/' + o.goal, '', n / o.goal); }
-  if (G.hz) { const hz = HAZARDS[G.hz.k], hn = G.hz.on > 0 ? 'Storm: ' + Math.ceil(G.hz.on) + ' s' : G.hz.quake > 0 ? 'Quake!' : ''; obj += card('hz' + (G.hz.on > 0 || G.hz.quake > 0 ? ' act' : ''), hz.name.toUpperCase(), '', hn); }
+  if (G.hz) { const hz = HAZARDS[G.hz.k], hx = typeof hazardNote === 'function' ? hazardNote(G.hz) : null, hn = hx ? hx.t : G.hz.on > 0 ? 'Storm: ' + Math.ceil(G.hz.on) + ' s' : G.hz.quake > 0 ? 'Quake!' : ''; obj += card('hz' + ((hx ? hx.act : G.hz.on > 0 || G.hz.quake > 0) ? ' act' : ''), hz.name.toUpperCase(), '', hn); } // acid rain, fire whirls, geysers: hazardNote (06e)
   obj += envCard(card); // time of day and weather (08b-daynight)
   if (G.carried.c + G.carried.r > 0 || G.sampleDrops.length) obj += card('g', 'SAMPLES', G.carried.c + (G.carried.r ? ' · ' + G.carried.r + ' rare' : ''), G.sampleDrops.length ? 'Recover dropped samples' : '');
   if ((G.breachBanner || 0) > 0) obj = card('o act', G.breachName || 'BUG BREACH', '') + obj;
@@ -817,8 +817,7 @@ function setupLoadoutHtml() {
     Object.keys(MELEE).map(k => '<button data-melee="' + k + '" data-tip="' + MELEE[k].desc + '">' + MELEE[k].name + '</button>').join('') + '</span></div>' +
     '<div class="set"><div class="set-h">Sidearm <kbd>3</kbd></div><span class="seg" id="sideSeg">' + lockSeg(SIDEARMS, 'side', k => WEAPONS[k].short, k => WEAPONS[k].name + ': ' + SIDEARM_DESC[k]) + '</span></div>' +
     '<div class="set"><div class="set-h">Throwable <kbd>G</kbd></div><span class="seg" id="nadeSeg">' + lockSeg(Object.keys(THROWABLES), 'nade', k => THROWABLES[k].short, k => { const T = THROWABLES[k]; return T.name + ': ' + T.desc + '&#10;Carry ' + (4 + T.extra) + (T.extra ? ' (' + (T.extra > 0 ? '+' : '') + T.extra + ' vs. frag)' : '') + '.'; }) + '</span></div>' +
-    '<div class="set"><div class="set-h">Booster</div><span class="seg" id="boostSeg">' +
-    Object.keys(BOOSTERS).map(k => '<button data-boost="' + k + '" data-tip="' + BOOSTERS[k].desc + '">' + BOOSTERS[k].name + '</button>').join('') + '</span></div>' +
+    '<div class="set"><div class="set-h">Booster</div><span class="seg" id="boostSeg">' + lockSeg(Object.keys(BOOSTERS), 'boost', k => BOOSTERS[k].name, k => BOOSTERS[k].name + ': ' + BOOSTERS[k].desc) + '</span></div>' +
     '</div></div>';
 }
 /* armour picker (Loadout tab): two sets per weight class, locked ones bought with samples like primaries */
@@ -859,7 +858,7 @@ function bindLockSeg(el, attr, key, label, done) {
       const c = UNLOCK_COST[id];
       if (SAVE.samples.c >= c.c && SAVE.samples.r >= c.r) { SAVE.samples.c -= c.c; SAVE.samples.r -= c.r; SAVE.unlocked.push(id); AU.play('pickup'); b.classList.remove('locked'); b.textContent = label(id); bindLoadout(); }
       else { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); AU.play('err'); $('primDesc').textContent = 'Not enough samples'; return; }
-    } else AU.play(attr === 'side' ? 'equip' : 'nade');
+    } else AU.play(attr === 'side' ? 'equip' : attr === 'boost' ? 'beep' : 'nade', attr === 'boost' ? 3 : undefined);
     SAVE[key] = id; saveGame(); done();
   };
 }
@@ -873,7 +872,7 @@ function bindSetup() {
     for (const b of $('primSeg').children) b.classList.toggle('on', b.dataset.prim === pid);
     $('primDesc').textContent = '';
     showPrimaryPreview(pid); attBind(); // customise panel (04g)
-    if (!BOOSTERS[SAVE.booster]) SAVE.booster = 'vitals';
+    if (!BOOSTERS[SAVE.booster] || !isUnlocked(SAVE.booster)) SAVE.booster = 'vitals';
     for (const b of $('boostSeg').children) b.classList.toggle('on', b.dataset.boost === SAVE.booster);
     const sid = sidearmId(), nid = nadeId();
     for (const b of $('sideSeg').children) b.classList.toggle('on', b.dataset.side === sid);
@@ -894,7 +893,7 @@ function bindSetup() {
   };
   $('primSeg').onmouseover = e => { const b = e.target.closest('[data-prim]'); if (b) showPrimaryPreview(b.dataset.prim); };
   $('primSeg').onmouseleave = () => showPrimaryPreview(primaryId());
-  $('boostSeg').onclick = e => { const b = e.target.closest('[data-boost]'); if (!b) return; SAVE.booster = b.dataset.boost; saveGame(); AU.init(); AU.play('beep', 3); show(); };
+  bindLockSeg($('boostSeg'), 'boost', 'booster', k => BOOSTERS[k].name, () => show()); // new boosters are bought with samples
   $('diff').oninput = e => { SAVE.difficulty = +e.target.value; saveGame(); show(); };
   $('meleeSeg').onclick = e => { const b = e.target.closest('[data-melee]'); if (!b) return; SAVE.melee = b.dataset.melee; saveGame(); AU.init(); AU.play('swing'); show(); };
   $('tutChk').onchange = e => { G.wantTut = e.target.checked; };

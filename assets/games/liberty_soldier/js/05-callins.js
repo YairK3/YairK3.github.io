@@ -543,7 +543,7 @@ function updateAreaEffects(dt) {
     if (Math.random() < dt * (SAVE.gfx === 'low' ? 1.5 : 3) && d2(f.x, f.y, G.cam.x, G.cam.y) < 1100 * 1100) { const q = part(f.x + rand(-f.r, f.r) * 0.5, f.y + rand(-f.r, f.r) * 0.5, G.wind.x * 2 + rand(-6, 6), -rand(20, 40), rand(3, 5), f.r * 0.3, 'rgba(38,32,28,.3)', 0.985, f.r * 0.35); q.kind = 3; } // smoke column
     queryAliens(f.x, f.y, f.r + ALIEN_REACH);
     for (let n = 0; n < nearN; n++) { const a = A[NEAR[n]]; if (d2(f.x, f.y, a.x, a.y) < (f.r + a.r) ** 2) damageAlien(a, 70 * dt, 0, 0, true); }
-    if (pAlive && d2(f.x, f.y, p.x, p.y) < (f.r + p.r) ** 2) { G.hitBy = 'your own fire'; G.stat.fire = 0.5; hurtPlayer(22 * dt, true); G.hitBy = null; }
+    if (pAlive && d2(f.x, f.y, p.x, p.y) < (f.r + p.r) ** 2) { G.hitBy = f.src || 'your own fire'; G.stat.fire = 0.5; hurtPlayer(22 * dt, true); G.hitBy = null; }
   }
   for (let i = G.gas.length - 1; i >= 0; i--) {
     const g = G.gas[i]; g.life -= dt;
@@ -614,7 +614,7 @@ function termArrow(dir) {
 
 /* ---------- extraction ---------- */
 function startExtraction() {
-  G.extractT = 60; G.extractSpawnT = 3; G.stratUsed++; bark('extract');
+  G.extractT = G.extractMax = hasBooster('pilot') ? 45 : 60; G.extractSpawnT = 3; G.stratUsed++; bark('extract'); // Express Pickup booster: 45 s
   if (G.level >= 4 && (G.level >= 6 || Math.random() < 0.6)) { // a Bile Titan comes for the pad
     const e = G.world.extract;
     for (let k = 0; k < 30; k++) { const a = Math.random() * TAU, x = e.x + Math.cos(a) * 800, y = e.y + Math.sin(a) * 800; if (!freeSpot(x, y, 64)) continue; const t = spawnAlien('titan', x, y, true, true); if (t) { t.emerge = 0; t.stT = 4; } break; }

@@ -16,7 +16,7 @@ function resize() {
   hurtVig = ctx.createRadialGradient(VW / 2, VH / 2, Math.hypot(VW, VH) * 0.5 * 0.55, VW / 2, VH / 2, Math.hypot(VW, VH) * 0.5);
   hurtVig.addColorStop(0, 'rgba(200,0,0,0)'); hurtVig.addColorStop(1, 'rgba(200,0,0,1)');
   statVig = {}; // status edge washes: burning, gas, bile, stim
-  for (const [k, c] of [['fire', '255,110,20'], ['gas', '130,210,60'], ['bile', '235,165,20'], ['stim', '90,240,120']]) {
+  for (const [k, c] of [['fire', '255,110,20'], ['gas', '130,210,60'], ['bile', '235,165,20'], ['stim', '90,240,120'], ['acid', '170,230,40'], ['cold', '150,215,255']]) {
     const g = ctx.createRadialGradient(VW / 2, VH / 2, Math.hypot(VW, VH) * 0.5 * 0.5, VW / 2, VH / 2, Math.hypot(VW, VH) * 0.5);
     g.addColorStop(0, 'rgba(' + c + ',0)'); g.addColorStop(1, 'rgba(' + c + ',1)'); statVig[k] = g;
   }
@@ -81,6 +81,7 @@ function drawMinimap() {
     mctx.fillStyle = a.aggro ? 'rgba(255,70,50,.95)' : 'rgba(255,150,120,.55)';
     const r = big ? 2 : 1.2; mctx.fillRect(a.x * k - r, a.y * k - r, r * 2, r * 2);
   }
+  if (typeof terrMini === 'function') terrMini(mctx, k); // Sample Sense booster, fire whirls (06e)
   for (const c of w.caches) if (!c.open && d2(c.x, c.y, p.x, p.y) < 900 * 900) { mctx.fillStyle = 'rgba(224,200,74,.75)'; mctx.fillRect(c.x * k - 1.5, c.y * k - 1.5, 3, 3); }
   mctx.font = '700 8px "Barlow Condensed", sans-serif'; mctx.textAlign = 'center'; mctx.textBaseline = 'middle';
   for (const n of w.nests) {
@@ -166,6 +167,7 @@ function draw(dt) {
   // nests
   for (const n of w.nests) if (vis(n.x, n.y, 200)) drawNest(n);
   drawAreaUnder(vis);
+  if (typeof drawTerrainUnder === 'function') drawTerrainUnder(vis); // ripples, geyser vents and mist (06e)
   drawBile(vis);
   drawBreaches();
   drawMachWorld(vis); // Tithe drop zones and rocket target rings
@@ -224,6 +226,7 @@ function draw(dt) {
   // aliens
   for (const a of G.aliens) if (vis(a.x, a.y, a.r * 2.2)) { if (a.type === 'flyer') drawFlyerShadow(a); else drawAlien(a); } // Descants: shadow now, body after the soldier
   drawAreaOver(vis);
+  if (typeof drawHazardOver === 'function') drawHazardOver(vis); // fire whirls, geyser bursts (06e)
   drawLobs();
   drawSmokes(vis);
   // player
@@ -329,6 +332,7 @@ function draw(dt) {
     drawAtmosphere(sx, sy, dt); fxChroma(dt); }
   else { for (const l of LIGHTS) if (l.life > 0) l.life -= dt; G.ca = 0; }
   drawEnvOverlay(dt, hi); // night (low gfx), fog, snow, storms, flares (08b-daynight)
+  if (typeof drawHazardScreen === 'function') drawHazardScreen(dt, hi); // acid rain streaks and warning banner (06e)
   if (G.flash > 0) { ctx.fillStyle = 'rgba(255,238,215,' + Math.min(0.9, G.flash) * SAVE.acc.flash + ')'; ctx.fillRect(0, 0, VW, VH); G.flash = Math.max(0, G.flash - dt * 2.2); }
 
   // screen space overlays
