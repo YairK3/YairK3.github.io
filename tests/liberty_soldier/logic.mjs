@@ -389,6 +389,66 @@ try {
     check(r.clean, 'emplacements and pings do not carry over to the next mission');
   }
 
+  console.log('Round-6 stratagems (05d-arsenal)');
+  {
+    const r = await page.evaluate(() => {
+      const o = {};
+      startMission(3); G.state = 'play'; G.aliens.length = 0; G.tut = null; const p = G.player; p.dropT = 0; p.inv = 0; G.cd = {};
+      o.defs = ['kestrel', 'stormrod', 'lance', 'creep', 'veil', 'pavise'].every(id => CALLIN_BY_ID[id] && ICON[CALLIN_BY_ID[id].icon] && UNLOCK_COST[id] && CALLIN_BY_ID[id].desc) && WEAPONS.kestrel && PACKS.pavise && WSIL.kestrel;
+      o.shapes = !!strikeShape(CALLIN_BY_ID.lance) && !!strikeShape(CALLIN_BY_ID.creep).along && !!strikeShape(CALLIN_BY_ID.veil);
+      // the barrage lane starts ahead of the beacon, away from the thrower
+      { const sh = strikeShape(CALLIN_BY_ID.creep); o.lane = inShape(sh, 0, 0, 0, 300, 0, 0) && !inShape(sh, 0, 0, 0, -200, 0, 0) && !inShape(sh, 0, 0, 0, 300, 300, 0); }
+      // lock: small bugs never; a heavy fills over 1 s; switching starts again
+      const sk = spawnAlien('skitter', p.x + 200, p.y, false, true), br = spawnAlien('brute', p.x + 200, p.y + 80, false, true);
+      o.small = !arsBig(sk) && arsBig(br);
+      const L = { t: null, k: 0 }; let n = 0; while (!lockStep(L, br, 0.05)) n++;
+      o.lockT = n >= 18 && n <= 20; lockStep(L, sk, 0.05); o.reset = L.k < 0.1 && L.t === sk;
+      // a guided missile turns into a target off to the side
+      G.aliens.length = 0; const tg = spawnAlien('brute', p.x + 250, p.y + 160, false, true); tg.emerge = 0; tg.hp = tg.max = 99999;
+      p.ang = 0; const b = launchMissile(p, WEAPONS.kestrel, tg); const hp0 = tg.hp;
+      for (let i = 0; i < 120 && b.on; i++) { buildAlienGrid(); steerMissiles(1 / 60); updateBullets(1 / 60); }
+      o.guided = tg.hp < hp0 - 1000;
+      // the lance picks the heaviest enemy near the beacon on every faction
+      o.lance = {};
+      for (const f of ['bugs', 'tithe', 'coda']) {
+        window.__faction = f; startMission(6); G.state = 'play'; G.tut = null; G.aliens.length = 0; G.maxAliens = 2000; const q = G.player; q.dropT = 0; q.inv = 0;
+        const small = spawnAlien('skitter', q.x + 500, q.y, false, true), big = spawnAlien('brute', q.x + 560, q.y + 60, false, true); small.emerge = big.emerge = 0;
+        big.hp = big.max = 2500; if (big.shp) big.shp = big.shMax = 300;
+        buildAlienGrid(); const t = fireLance({ x: q.x + 520, y: q.y, c: CALLIN_BY_ID.lance });
+        o.lance[f] = t === big && big.hp <= 0;
+      }
+      window.__faction = null;
+      // the pylon zaps a chain of enemies, and you if you stand close
+      startMission(3); G.state = 'play'; G.tut = null; G.aliens.length = 0; const q = G.player; q.dropT = 0; q.inv = 0;
+      const tw = spawnTower('stormrod', q.x + 400, q.y); tw.deploy = 0;
+      const hs = [0, 1, 2].map(i => { const a = spawnAlien('hunter', tw.x + 80 + i * 60, tw.y, false, true); a.emerge = 0; a.hp = a.max = 9999; return a; });
+      buildAlienGrid(); o.chain = towerZap(tw) === 3 && hs.every(a => a.hp < 9999);
+      G.aliens.length = 0; buildAlienGrid(); q.x = tw.x + 30; q.y = tw.y; const php = q.hp; o.self = towerZap(tw) === 'player' && q.hp < php;
+      q.hp = 100; q.proneT = 1; o.prone = towerZap(tw) !== 'player'; q.proneT = 0;
+      // the pavise takes frontal hits only
+      q.pack = makePack('pavise'); q.ang = 0; q.hp = 100;
+      hurtPlayer(30, true, q.x + 100, q.y); o.front = q.hp === 100 && q.pack.sh < q.pack.maxSh;
+      hurtPlayer(30, true, q.x - 100, q.y); o.back = q.hp < 100;
+      // the veil lays smoke that blocks sight, the barrage queues rows that walk away
+      const sm = G.smokes.length; arsTrigger({ x: q.x, y: q.y - 300, ang: 0, c: CALLIN_BY_ID.veil }); for (let i = 0; i < 60; i++) updateArsenal(1 / 60);
+      o.veil = G.smokes.length >= sm + 5;
+      const s0 = G.strikes.length; arsTrigger({ x: q.x + 300, y: q.y, ang: 0, c: CALLIN_BY_ID.creep }); const rows = G.strikes.slice(s0);
+      const first = rows.filter(s => s.t < 0.9), last = rows.filter(s => s.t > 7.5);
+      o.creep = rows.length === 27 && first.length && last.length && Math.min(...last.map(s => s.x)) > Math.max(...first.map(s => s.x));
+      spawnTower('stormrod', q.x, q.y); startMission(4); o.clean = ARS.towers.length === 0 && ARS.missiles.length === 0 && !ARS.lock.t;
+      return o;
+    });
+    check(r.defs && r.shapes, 'six new stratagems with icons, unlock costs, descriptions and danger shapes');
+    check(r.lane, 'the barrage lane runs ahead of the beacon along the throw');
+    check(r.small && r.lockT && r.reset, 'only heavies lock; the lock fills in 1 s and restarts on a new target');
+    check(r.guided, 'a locked Kestrel missile turns into its target');
+    check(r.lance.bugs && r.lance.tithe && r.lance.coda, 'the Orbital Lance picks and kills the heaviest enemy for bugs, Tithe and Coda (' + JSON.stringify(r.lance) + ')');
+    check(r.chain && r.self && r.prone, 'the Stormrod chains through enemies, zaps you up close, not when prone');
+    check(r.front && r.back, 'the pavise stops frontal hits, not hits from behind');
+    check(r.veil && r.creep, 'the Veil lays a smoke wall; the barrage rows walk away from you');
+    check(r.clean, 'missiles, pylons and the lock do not carry over');
+  }
+
   console.log('Descants, Belfry and Undertones');
   {
     const r = await page.evaluate(() => {

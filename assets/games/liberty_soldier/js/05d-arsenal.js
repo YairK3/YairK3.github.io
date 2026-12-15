@@ -179,7 +179,7 @@ function fireLance(b) {
 }
 /* a very heavy hit: a Coda shield takes the first blow, the rest still lands (damageAlien alone stops at the shield) */
 function arsHeavyHit(a, dmg, kx, ky) {
-  if (a.shp > 0) { damageAlien(a, dmg, kx, ky, false, 6); if (a.shp > 0) return; dmg *= 0.6; }
+  if (a.shp > 0) { damageAlien(a, dmg, kx, ky, false, 6); if (a.shp > 0) return; dmg *= 0.8; }
   const hk = damageAlien(a, dmg, kx, ky, false, 6);
   if (!G.ally) { G.hitMark.t = 0.18; G.hitMark.kill = a.hp <= 0; G.hitMark.kind = hk || 'hit'; }
 }
