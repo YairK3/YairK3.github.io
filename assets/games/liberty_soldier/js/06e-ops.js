@@ -100,6 +100,7 @@ function qmIconKey(cls, text) {
 /* from objStart: the camp's walls, gun and crate; a message for a Blitz */
 function qmStart(w) {
   qmIcons();
+  if (w.limit && w.clutch) w.clutch.hatchAt = Math.min(w.clutch.hatchAt, w.limit * 0.6); // the brood farm hatches before a short clock runs out
   if (w.main === 'blitz' && !G.tut) msg('Blitz: destroy every ' + nestWord(w, 1).toLowerCase() + ' in ' + Math.round(BLITZ_LIMIT / 60) + ' minutes', '#ff9a3a');
   const C = w.camp; if (!C) return;
   Object.assign(C, { st: 'idle', kills: 0, need: eradNeed(G.diffIdx, G.level), t: ERAD_TIME, waveT: 2, wave: 0, crateT: 0, warned: 0, done: false });
@@ -226,7 +227,7 @@ function qmLights(L, E) {
 function qmMarks() {
   const C = G.world && G.world.camp;
   if (!C || (C.st !== 'on' && !(C.done && C.st === 'done' && G.phase === 'exfil' && (G.clock || 0) - (C.doneAt || (C.doneAt = G.clock || 0)) < 4))) return;
-  const W = Math.min(420, VW * 0.4), H = 14, x = (VW - W) / 2, y = 74, f = clamp(C.kills / C.need, 0, 1);
+  const W = Math.min(420, VW * 0.4), H = 14, x = (VW - W) / 2, y = 82, f = clamp(C.kills / C.need, 0, 1);
   ctx.save();
   ctx.fillStyle = 'rgba(8,10,14,.78)'; ctx.fillRect(x - 6, y - 20, W + 12, H + 28);
   ctx.fillStyle = 'rgba(255,255,255,.1)'; ctx.fillRect(x, y, W, H);

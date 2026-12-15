@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-10 (round 6)
+- Operations: a contested planet now offers an operation on the Mission tab and the War map: 2 or 3 missions in a row on that planet, with 1 or 2 modifiers for the whole chain shown up front (two new ones only operations use: Thin ranks, 2 fewer reinforcements; Heavy patrols, 50% more patrols). The HUD shows "Operation 2/3". Losing a mission doesn't end the operation but lowers its grade; the last mission pays a bonus in samples, rare samples, XP and liberation for every mission won, and the results screen shows the summary. You can pause it by fighting elsewhere, resume it, or abandon it. Saves keep it.
+- New quick mission, Blitz: no main objective and a 12-minute clock; more nests, fabricators or spires close together. Extraction opens once every one is gone.
+- New quick mission, Eradication: a fortified field camp with three wall panels, a heavy gun and a resupply crate (E, restocks after 45 s). Step in and kill the target number of enemies within 5 minutes while waves come from several sides; a kill bar sits under the compass. Nests are optional here. Run out of time and the mission fails.
+- Blitz and Eradication come up on about 1 in 5 maps from mission 3, against every faction, and in operations.
+
 ## 2026-12-10
 - Weapon customisation: fit an optic, muzzle, magazine and underbarrel to your primary on the Loadout tab, with a live stat preview. Each part has a trade-off (a suppressor hides your shots but hits softer, a drum mag holds more but reloads slower, a rail light sees further at night but gets you spotted). Kills with a weapon level it up and unlock more parts.
 - New stratagem: Dustjack Rover (← ↓ ↑ ↓ →, 3 per mission). A two-seat recon buggy drops by pod; press E to drive. WASD steers and accelerates, pushing back brakes and then reverses, Shift drifts. Small bugs and Tithe runners go under the bull bar (harder the faster you go); brutes, Assessors and other heavies stop it dead and dent it. The roof gun follows the mouse and overheats after about 4 s of fire. The rover soaks most hits for you, but rocks dent it too, and when it's wrecked it throws you out and explodes.
