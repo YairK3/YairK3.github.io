@@ -35,6 +35,7 @@ function startMission(level) {
   G.clock = 0; G.departed = false; G.warned = 0; G.reinfT = 0; G.ord = 0; ensureOrder(); // mission timer: the destroyer leaves orbit at MISSION_LIMIT
   G.hz = w.hazard ? { k: w.hazard, t: w.hazard === 'meteor' ? 20 : rand(45, 70), on: 0, quake: 0 } : null;
   envStart(); // day/night and weather (08b-daynight)
+  if (typeof terrStart === 'function') terrStart(); // terrain patches, fire whirls, acid rain, cryo geysers (06e)
   G.phase = 'obj'; G.waveT = Math.max(28, 55 - lvlScale(level) * 3) * G.diff.wave; G.extractT = -1; G.shuttle = null; G.overT = -1; G.result = null;
   G.cd = {}; CM.open = false; CM.ready = null; CM.input = ''; G.tut = null;
   G.maxAliens = Math.round((50 + lvlScale(level) * 7) * G.diff.cap);
@@ -120,6 +121,7 @@ function updateMission(dt) {
   const alive = !p.dead && p.dropT <= 0;
   G.time += dt;
   updateEnv(dt); // weather gusts, wind, flares (08b-daynight)
+  if (typeof updateTerrain === 'function') updateTerrain(dt); // terrain patches, burning, chill, boosters (06e)
   if (G.tut) updateTutorial(dt);
   else if (!G.intro && G.result == null) { updateClock(dt); if (G.hz) updateHazard(dt); updateReinforce(dt); }
   // terminals
@@ -254,6 +256,7 @@ function updateClock(dt) {
 function updateHazard(dt) {
   const h = G.hz, p = G.player, alive = !p.dead && p.dropT <= 0;
   if (h.k === 'heat') return;
+  if (typeof updateHazard2 === 'function' && updateHazard2(h, dt)) return; // fire whirls, acid rain, cryo geysers (06e)
   h.t -= dt;
   if (h.k === 'ion') {
     if (h.on > 0) {

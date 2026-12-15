@@ -1155,6 +1155,69 @@ try {
     check(r.down, 'killing it counts a kill and the Major Order, spills 4 samples and clears every part');
     check(r.front && r.core && r.gun, 'the walking factory: front plate bounces light rounds, the rear core takes crits, the chin gun can be shot off');
     check(r.drop, 'the walking factory drops a squad from its belly and does not tread on it');
+  console.log('Planet terrain, round-6 hazards and boosters');
+  {
+    const r = await page.evaluate(() => {
+      const o = {}, keep = JSON.stringify(SAVE);
+      // hazard pick by biome
+      const sn = hazardKeys('snow'), sp = hazardKeys('spores'), as = hazardKeys('ash');
+      o.pick = !sn.includes('heat') && !sn.includes('firewhirl') && !sn.includes('acidrain') && sn.filter(k => k === 'cryo').length === 2 &&
+        sp.includes('acidrain') && sp.includes('firewhirl') && !sp.includes('cryo') && as.filter(k => k === 'firewhirl').length === 2 && !as.includes('acidrain') && !as.includes('cryo');
+      // terrain patches: deterministic, own RNG, clear of the start and extraction, only home kinds
+      const bad = [];
+      for (let L = 1; L <= 30; L++) {
+        const a = genWorld(L), b = genWorld(L), kinds = TERR_BY_BIOME[a.pal.weather];
+        if (JSON.stringify(a.terr) !== JSON.stringify(b.terr) || JSON.stringify(a.vents) !== JSON.stringify(b.vents)) bad.push(L + ' not deterministic');
+        if (!a.terr.length) bad.push(L + ' no patches');
+        if (a.terr.some(t => Math.hypot(t.x - a.start.x, t.y - a.start.y) < 380 + t.R || Math.hypot(t.x - a.extract.x, t.y - a.extract.y) < 260 + t.R)) bad.push(L + ' patch on start/extract');
+        if (a.terr.some(t => !kinds.includes(t.k))) bad.push(L + ' wrong kind');
+        if ((a.hazard === 'cryo') !== (a.vents.length > 0)) bad.push(L + ' vents');
+      }
+      o.gen = bad;
+      // a patch slows the soldier (not with Sure Footing) and small bugs
+      replaceSave({ tutDone: true }); startMission(3); G.state = 'play'; G.tut = null; G.aliens.length = 0;
+      const p = G.player, t = G.world.terr[0]; p.dropT = 0; p.inv = 0; p.x = t.x; p.y = t.y; p.vx = p.vy = 0;
+      updateTerrain(0.016); o.here = TERR.here === t && terrSpeed(p) < 0.8 && terrSpeed(p) === TERR_KIND[t.k].slow;
+      const bug = spawnAlien('skitter', t.x, t.y, false); o.bug = terrBugMul(bug) < 1;
+      SAVE.booster = 'surefoot'; o.lockedBoost = !hasBooster('surefoot');
+      SAVE.unlocked.push('surefoot', 'lastwind', 'pilot', 'rush', 'muffle', 'sense'); o.sure = hasBooster('surefoot') && terrSpeed(p) === 1;
+      // Last Wind: sprinting on empty costs health, never below 25
+      SAVE.booster = 'lastwind'; p.hp = 100; o.wind = lastWind(p, 1) && p.hp === 93; p.hp = 25; o.windStop = !lastWind(p, 1);
+      // Adrenal Dose and Express Pickup
+      SAVE.booster = 'rush'; p.hp = 60; p.stims = 2; p.stam = 0; useStim(); o.rush = p.rushT === 6 && p.stam === 1;
+      SAVE.booster = 'pilot'; startExtraction(); o.pilot = G.extractT === 45 && G.extractMax === 45; G.extractT = -1; G.aliens.length = 0;
+      SAVE.booster = 'vitals';
+      // fire whirl: touching it sets you alight and leaves fire; water puts it out
+      p.hp = 100; p.x = t.x + 700; p.y = t.y; TERR.here = null;
+      G.hz = { k: 'firewhirl', t: 0, on: 0, quake: 0 }; TERR.whirls.length = 0;
+      TERR.whirls.push({ x: p.x, y: p.y, vx: 0, vy: 0, tx: p.x + 500, ty: p.y, rt: 10, ft: 0, ph: 0, r: WHIRL_R });
+      const f0 = G.fires.length; updateHazard(0.05); o.whirl = p.burnT > 0 && p.hp < 100 && G.fires.length > f0;
+      TERR.whirls.length = 0; const wt = G.world.terr.find(q => q.k === 'water' || q.k === 'snow');
+      if (wt) { p.x = wt.x; p.y = wt.y; updateTerrain(0.016); o.douse = p.burnT === 0; } else o.douse = true;
+      p.burnT = 0;
+      // acid rain: a warning first, then it hurts in the open but not under a shield dome
+      G.hz = { k: 'acidrain', t: 7, on: 0, quake: 0, warned: false }; updateHazard(0.1); o.warn = G.hz.warned && /in \d+ s/.test(hazardNote(G.hz).t);
+      G.hz.t = 0.01; updateHazard(0.05); o.rainOn = G.hz.on > 0;
+      TERR.rainK = 1; p.x = t.x + 900; p.y = t.y + 50; p.hp = 100; updateHazard(1); o.exposed = TERR.exposed && p.hp < 100;
+      G.shields.push({ x: p.x, y: p.y, r: 115, life: 10, max: 10 }); const h1 = p.hp; updateHazard(1); o.shelter = !TERR.exposed && p.hp === h1; G.shields.length = 0;
+      // cryo geyser burst chills
+      G.hz = { k: 'cryo', t: 0, on: 0, quake: 0 }; TERR.gey = [{ x: p.x, y: p.y, st: 2, t: 1, hitP: false }]; updateHazard(0.05); o.cryo = p.chillT > 0 && terrSpeed(p) < 0.6;
+      G.hz = null; TERR.gey = [];
+      // briefing: the new boosters are listed and locked ones show as locked
+      replaceSave(JSON.parse(keep)); SAVE.unlocked = null; G.state = 'menu'; showStart(); setBriefTab('loadout');
+      const seg = document.getElementById('boostSeg');
+      o.picker = seg.children.length === Object.keys(BOOSTERS).length && !!seg.querySelector('[data-boost="surefoot"].locked') && !seg.querySelector('[data-boost="vitals"].locked');
+      replaceSave(JSON.parse(keep)); startMission(1); G.state = 'menu';
+      return o;
+    });
+    check(r.pick, 'hazards follow the biome: cryo only on frost, acid rain only on hive, fire whirls twice as likely on ash, no heat on frost');
+    check(r.gen.length === 0, 'terrain patches are deterministic, home kinds only, clear of start and extraction; vents only with cryo' + (r.gen.length ? ' ' + JSON.stringify(r.gen.slice(0, 5)) : ''));
+    check(r.here && r.bug && r.sure && r.lockedBoost, 'a patch slows the soldier and small bugs; Sure Footing ignores it; a locked booster does nothing');
+    check(r.wind && r.windStop && r.rush && r.pilot, 'Last Wind burns health down to 25, Adrenal Dose refills stamina, Express Pickup makes extraction 45 s');
+    check(r.whirl && r.douse, 'a fire whirl burns and sets you alight and leaves fire; water or snow puts you out');
+    check(r.warn && r.rainOn && r.exposed && r.shelter, 'acid rain warns first, hurts in the open and not under a shield dome');
+    check(r.cryo, 'a cryo geyser burst freezes and slows the soldier');
+    check(r.picker, 'the booster picker lists every booster and locks the new ones');
   }
 } catch (e) {
   failures.push('crashed: ' + (e && e.message || e));

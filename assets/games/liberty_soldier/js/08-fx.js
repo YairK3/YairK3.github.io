@@ -205,6 +205,7 @@ function renderLighting(w, sx, sy, vis, dt) {
     if (tm.done) { gg.globalAlpha = 1; gg.strokeStyle = 'rgba(120,255,170,.35)'; gg.lineWidth = 8 / SCALE; gg.beginPath(); gg.moveTo(tm.x + 12, tm.y - 10); gg.lineTo(tm.x + 12, cy - VH / 2 / SCALE - 60); gg.stroke(); }
   }
   objLights(L, E);
+  if (typeof terrLights === 'function') terrLights(L, E); // fire whirls, geysers (06e)
   walkerLights(L, E);
   roverLights(L, E, lg);
   w2Lights(L, E);

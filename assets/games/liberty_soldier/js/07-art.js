@@ -385,6 +385,7 @@ function bakeGroundTile(w, tx, ty) {
     g.restore();
     smoothBlob(g, p.x, p.y, p.r, p.edge); g.strokeStyle = 'rgba(' + pc[3] + ',.55)'; g.lineWidth = 1.2; g.stroke();
   }
+  if (w.terr) bakeTerrain(g, w, near); // mud, shallow water, deep snow, cryo vents (06e)
   // pebbles: cast shadow, body, lit cap
   g.fillStyle = 'rgba(12,10,8,.35)';
   for (const p of w.pebbles) { if (!near(p.x, p.y, p.r + 2)) continue; g.beginPath(); g.ellipse(p.x + p.r * 0.35, p.y + p.r * 0.45, p.r, p.r * 0.7, p.rot, 0, TAU); g.fill(); }

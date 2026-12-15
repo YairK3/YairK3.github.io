@@ -77,7 +77,7 @@ function msg(text, color) {
 function primaryId() { const id = SAVE.primary; return PRIMARIES.includes(id) && isUnlocked(id) ? id : 'rifle'; }
 function sidearmId() { const id = SAVE.sidearm; return SIDEARMS.includes(id) && isUnlocked(id) ? id : 'pistol'; }
 function nadeId() { const id = SAVE.nade; return THROWABLES[id] && isUnlocked(id) ? id : 'frag'; }
-function hasBooster(id) { return SAVE.booster === id; }
+function hasBooster(id) { return SAVE.booster === id && (!UNLOCK_COST[id] || isUnlocked(id)); } // a locked booster in an edited save does nothing
 function armourId() { const id = SAVE.armour; return ARMOUR_BY_ID[id] && isUnlocked(id) ? id : DEFAULT_ARMOUR; }
 function armour() { return ARMOUR_BY_ID[armourId()]; }
 function armourWt() { return ARMOUR_WT[armour().wt]; }
@@ -156,7 +156,7 @@ function throwGrenade() {
 function useStim() {
   const p = G.player;
   if (p.dead || p.stims <= 0 || (p.hp >= 100 && !(hasModule('medical') && p.stam < 1) && !injNeedsStim(p))) return; // with the Medical Bay a stim at full health still refills stamina; a stim also fixes hurt limbs and bleeding
-  p.stims--; p.healT = 1; G.stat.stim = 0.9; AU.play('stim'); if (hasModule('medical')) p.stam = 1; injStim(p);
+  p.stims--; p.healT = 1; G.stat.stim = 0.9; AU.play('stim'); if (hasModule('medical')) p.stam = 1; injStim(p); if (hasBooster('rush')) { p.rushT = 6; p.stam = 1; } // Adrenal Dose booster (06e)
   burst(p.x, p.y, 12, '#7dff8a', 80, 0.6, 3);
 }
 /* melee: V or middle mouse. Hits every alien in an arc in front of the soldier. */
@@ -292,7 +292,8 @@ function footprint(p) { // boot prints every 26 units walked, stamped into the g
   const dx = p.x - p.fpX, dy = p.y - p.fpY;
   if (dx * dx + dy * dy < 26 * 26) return;
   const a = Math.atan2(dy, dx), sd = (p.fpS = -(p.fpS || 1)) * 3.5, frost = G.world.pal.deco === 'frost';
-  addScar({ x: p.x - Math.sin(a) * sd, y: p.y + Math.cos(a) * sd, r: 5, k: 5, rot: a, t0: G.t, c: frost ? 'rgba(62,78,104,.5)' : 'rgba(26,16,8,.32)' });
+  const tf = typeof terrFoot === 'function' ? terrFoot(p) : null; // mud and deep snow leave deeper prints, water none (06e)
+  if (tf !== false) addScar({ x: p.x - Math.sin(a) * sd, y: p.y + Math.cos(a) * sd, r: tf ? tf.r : 5, k: 5, rot: a, t0: G.t, c: tf ? tf.c : frost ? 'rgba(62,78,104,.5)' : 'rgba(26,16,8,.32)' });
   p.fpX = p.x; p.fpY = p.y;
 }
 function updatePlayer(dt) {
@@ -371,11 +372,11 @@ function updatePlayer(dt) {
   if (len > 1) { mx /= len; my /= len; }
   const wantSprint = (keys.ShiftLeft || keys.ShiftRight) && len > 0.1;
   const wantFire = mouse.down && !mouse.consumed && !G.menu.ready && !G.menu.open && p.reloadT <= 0 && !(carrying() && !curWeapon().def.oneHand); // pulling the trigger ends a sprint
-  p.sprint = wantSprint && p.stam > 0.02 && !wantFire;
+  p.sprint = wantSprint && !wantFire && (p.stam > 0.02 || (typeof lastWind === 'function' && lastWind(p, dt))); // Last Wind booster burns HP (06e)
   const lungs = hasBooster('lungs'), heat = G.hz && G.hz.k === 'heat' ? 0.5 : 1;
   if (p.sprint) p.stam = Math.max(0, p.stam - dt * (lungs ? 0.18 : 0.28) * (injured('leg') ? 1.6 : 1)); else p.stam = Math.min(1, p.stam + dt * (len > 0.1 ? 0.12 : 0.22) * (lungs ? 1.4 : 1) * heat * envStam() * armourWt().stam);
   const wcur = curWeapon(), held = carrying();
-  const slow = (p.reloadT > 0 ? 0.85 : 1) * (wcur.def.heavy ? 0.85 : 1) * (held ? 0.65 : 1) * (G.hz && G.hz.quake > 0 ? 0.55 : 1);
+  const slow = (p.reloadT > 0 ? 0.85 : 1) * (wcur.def.heavy ? 0.85 : 1) * (held ? 0.65 : 1) * (G.hz && G.hz.quake > 0 && !hasBooster('surefoot') ? 0.55 : 1) * (typeof terrSpeed === 'function' ? terrSpeed(p) : 1); // mud, snow, cryo chill, Adrenal Dose (06e)
   const sp = 165 * (p.sprint ? (injured('leg') ? INJ.legSprint : 1.55) : 1) * slow * injSpeed(p, slow) * armourWt().spd; // a hurt leg limps (capped against the other slows)
   const k = 1 - Math.exp(-dt * 14);
   p.vx = lerp(p.vx, mx * sp, k); p.vy = lerp(p.vy, my * sp, k);
@@ -636,7 +637,7 @@ function alertPatrol(pt, spotter) {
   pt.alerted = true;
   for (const m of pt.members) if (m.hp > 0) m.aggro = true;
   const caller = pt.members.find(m => m.hp > 0 && (m.type === 'skitter' || m.type === 'hunter')) || spotter;
-  caller.calling = 3; caller.callMax = 3;
+  caller.calling = caller.callMax = hasBooster('muffle') ? 5 : 3; // Signal Static booster
   if (G.faction === MACH_ID) { msg('A ' + caller.d.name + ' is calling a drop: kill it!', '#ff5a48'); AU.play('lockon'); } else if (G.faction === CODA_ID) { msg('A ' + caller.d.name + ' is opening a rift: kill it!', CODA_COL); AU.play('orbcharge'); } else { msg('A bug is calling for help: kill it!', '#ff9a3a'); AU.play('roar'); }
 }
 /* bug breach: the ground cracks open with an orange glow, then 10-20 bugs climb out one after another */
@@ -964,6 +965,7 @@ function updateAliens(dt) {
       }
     }
     if (a.slow > 0) { a.slow -= dt; spd *= 0.4; } // choking in gas
+    if (TERR.grid && a.r < 16 && !a.d.fly) spd *= terrBugMul(a); // small bugs wade through mud, water and snow (06e)
     const k = 1 - Math.exp(-dt * (a.d.fly ? (a.state === 2 ? 40 : 4) : a.type === 'hunter' && a.state === 2 ? 60 : a.state === 2 ? 3 : 8));
     a.vx = lerp(a.vx, wantX * spd, k); a.vy = lerp(a.vy, wantY * spd, k);
     // separation
