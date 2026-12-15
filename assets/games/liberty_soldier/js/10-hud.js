@@ -501,7 +501,7 @@ function showStart() {
           '<h3 class="br-h">Objectives</h3><div class="br-objs">' +
             mainBrief(objRow) +
             (w.faction === CODA_ID ? objRow('o', 'spire', w.nests.length + ' ' + nestWord(w, w.nests.length), 'Shatter every spire. Explosives break the prongs round it.') : w.faction === MACH_ID ? objRow('o', 'fab', w.nests.length + ' ' + nestWord(w, w.nests.length), 'Destroy every fabricator. Throw a grenade into each vent, or hit it with a big blast.') : objRow('o', 'nest', w.nests.length + ' Nests', 'Destroy every hive nest. Grenades and explosives seal the holes.')) +
-            optBrief(objRow) + roostBrief(objRow) +
+            optBrief(objRow) + roostBrief(objRow) + outBrief(objRow) +
             objRow('y', 'extract', 'Extract', 'Call the Heron at the pad and hold for 60 s.') +
           '</div>' +
           '<div class="br-chips"><span class="chip" data-tip="The Super Destroyer leaves orbit after ' + (MISSION_LIMIT / 60) + ' minutes. After that: no stratagems, and dying ends the mission.">⏱ ' + (MISSION_LIMIT / 60) + ' MIN</span>' +
@@ -985,7 +985,7 @@ function showResult(win) {
   G.state = 'over'; input.active = false; clearKeys();
   const acc = G.shots ? Math.round(G.hits / G.shots * 100) : 0, w = G.world, di = G.diffIdx;
   const rows = [['Bugs killed', G.kills, ''], ['Accuracy', Math.min(100, acc), '%'], ['Stratagems used', G.stratUsed, ''], ['Reinforcements used', G.deaths, ''], ['Killed by own fire', G.ffDeaths || 0, ''],
-    win ? ['Samples extracted', G.earn ? G.earn.c + G.earn.r : 0, ''] : ['Samples lost', G.samples || 0, ''], ...poiRows(), ['Mission time', Math.round(G.clock || 0), 'time']].filter(r => r[0] !== 'Killed by own fire' || r[1]); // only show friendly-fire deaths when there were some
+    win ? ['Samples extracted', G.earn ? G.earn.c + G.earn.r : 0, ''] : ['Samples lost', G.samples || 0, ''], ...poiRows(), ...outRows(), ['Mission time', Math.round(G.clock || 0), 'time']].filter(r => r[0] !== 'Killed by own fire' || r[1]); // only show friendly-fire deaths when there were some
   const medal = G.medal || '';
   const why = win ? '<p class="lib-res' + (G.earn && G.earn.mult > 1 ? ' up' : '') + '">' + (G.earn && G.earn.mult !== 1 ? 'Pay ×' + G.earn.mult + ' · ' : '') + (G.dayScore ? 'Daily score ' + G.dayScore.score + (G.dayScore.best ? ' (best today)' : '') + ' · ' : '') + 'Bank <i class="smp"></i>' + SAVE.samples.c + ' <i class="smp r"></i>' + SAVE.samples.r + '</p>'
     : '<p class="lib-res down">' + (G.dayScore ? 'Daily score ' + G.dayScore.score + (G.dayScore.best ? ' (best today)' : '') + ' · ' : '') + (G.failWhy || 'Mission failed') + (G.lastCause ? ' · last killed by ' + G.lastCause : '') + (G.salvage ? ' · ' + G.salvage + ' samples salvaged' : G.samples ? ' · samples lost' : '') + '</p>';

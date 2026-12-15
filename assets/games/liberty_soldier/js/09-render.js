@@ -234,6 +234,7 @@ function draw(dt) {
   drawW2Fx(); // charge ring, charge bolts, heat beam
   drawMachAir(vis); // Tithe aim lasers, rockets, dropships
   drawCodaAir(vis); // Requiem beams
+  drawOutAir(vis); // 06e: mortar shells, flak
 
   // arc thrower bolts: jagged, flickering lines
   if (G.arcs.length) {

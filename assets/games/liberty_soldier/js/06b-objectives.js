@@ -74,6 +74,7 @@ function objStart() {
   if (w.main === 'alpha') spawnAlphaPack(w);
   m2Start(w); // 06c: evac and brood heart (after the Belfry flock, whose spawns respect the idle cap)
   poiStart(w); // 06d: points of interest
+  outStart(w); // 06e: enemy installations
 }
 function spawnAlphaPack(w) {
   const pt = { wx: w.den.x, wy: w.den.y, members: [], alerted: false };
@@ -110,6 +111,7 @@ function dropCarried(p, cool) {
 function objInteract(p) {
   if (m2Interact(p)) return true; // 06c: shelter console, Sunder Charge
   if (poiInteract(p)) return true; // 06d: mast, wreck, strongbox
+  if (outInteract(p)) return true; // 06e: tower console, supply crate, demolition charge
   const po = G.world.post;
   if (po && !po.done && !po.planting && d2(p.x, p.y, po.x, po.y) < 40 * 40) { po.planting = true; po.prog = 0; msg('Planting the listening post: stay unseen', '#9fd0ff'); AU.play('beep', 0); return true; }
   return false;
@@ -196,6 +198,7 @@ function updateObjectives(dt) {
   }
   updateMissions2(dt, alive); // 06c
   updatePoi(dt, alive); // 06d
+  updateOutposts(dt, alive); // 06e
   updateRoost(dt, alive);
 }
 function alphaDown(a) {
@@ -299,6 +302,7 @@ function objPoints() {
   const cl = w.clutch; if (cl && !cl.done && !cl.hatched) out.push([cl.x, cl.y, '#c8ff6a', 'BROOD FARM', 1, 'eggs']);
   const po = w.post; if (po && !po.done) out.push([po.x, po.y, '#9fd0ff', 'LISTENING POST', 1, 'post']);
   const ro = w.roost; if (ro && !ro.dead) out.push([ro.x, ro.y, '#ff8a5a', 'BELFRY', 1, 'roost']);
+  outPoints(out); // 06e: found enemy sites (glyphs drawn by outMini / outTactical)
   return out;
 }
 function objMini(c, k, pulse) {
@@ -306,8 +310,9 @@ function objMini(c, k, pulse) {
   if (G.world.main === 'alpha' && !G.world.alphaDead && !G.alphaSeen && pg) { const f = clamp(pg.t / 15, 0, 1); c.strokeStyle = 'rgba(255,106,58,' + (0.9 - f * 0.6) + ')'; c.lineWidth = 1.2; c.beginPath(); c.arc(pg.x * k, pg.y * k, Math.max(3, pg.r * k), 0, TAU); c.stroke(); }
   m2Mini(c, k, pulse); // 06c: colonists, the evac route, the blast zone
   poiMini(c, k, pulse); // 06d: sites (? until found), scanned caches and samples
+  outMini(c, k, pulse); // 06e
   for (const q of objPoints()) {
-    if (q[5] === 'ping') continue;
+    if (q[5] === 'ping' || q[5] === 'out') continue;
     const x = q[0] * k, y = q[1] * k; c.fillStyle = q[2];
     if (q[5] === 'gen') { c.fillRect(x - 4.5, y - 4.5, 9, 9); c.strokeStyle = 'rgba(79,195,255,' + (0.25 + 0.5 * pulse) + ')'; c.lineWidth = 1; c.strokeRect(x - 6 - pulse * 2, y - 6 - pulse * 2, 12 + pulse * 4, 12 + pulse * 4); }
     else if (q[5] === 'alpha') { c.beginPath(); c.arc(x, y, 3.5 + pulse, 0, TAU); c.fill(); }
@@ -318,6 +323,7 @@ function objTactical(c, ox, oy, k, label, pulse) {
   const pg = G.alphaPing;
   if (G.world.main === 'alpha' && !G.world.alphaDead && !G.alphaSeen && pg) { const f = clamp(pg.t / 15, 0, 1); c.strokeStyle = 'rgba(255,106,58,' + (0.9 - f * 0.6) + ')'; c.lineWidth = 2; c.setLineDash([6, 5]); c.beginPath(); c.arc(ox + pg.x * k, oy + pg.y * k, Math.max(6, pg.r * k), 0, TAU); c.stroke(); c.setLineDash([]); }
   for (const q of objPoints()) {
+    if (q[5] === 'out') continue; // 06e draws its own
     const x = ox + q[0] * k, y = oy + q[1] * k;
     c.fillStyle = q[2];
     if (q[5] === 'gen') c.fillRect(x - 6, y - 6, 12, 12);
@@ -325,6 +331,7 @@ function objTactical(c, ox, oy, k, label, pulse) {
     label(q[3] + (q[5] === 'gen' ? ' ' + G.world.gen.cells + '/3' : ''), x, y - 12, q[2]);
   }
   poiTactical(c, ox, oy, k, label, pulse); // 06d
+  outTactical(c, ox, oy, k, label, pulse); // 06e
 }
 
 /* ---------- world drawing (under the bugs) ---------- */
@@ -370,6 +377,7 @@ function drawObjectives(vis) {
   if (w.roost && vis(w.roost.x, w.roost.y - 60, 160)) drawRoost(w.roost);
   drawMissions2(vis); // 06c
   drawPoi(vis); // 06d
+  drawOutposts(vis); // 06e
 }
 function drawCell(x, y, s) {
   ctx.fillStyle = '#1c2228'; ctx.fillRect(x - 6 * s, y - 9 * s, 12 * s, 18 * s);
@@ -406,6 +414,7 @@ function objLights(L, E) {
   if (G.alpha && G.alpha.hp > 0) L(G.alpha.x, G.alpha.y, 110, '255,70,40', 0.35);
   m2Lights(L, E); // 06c
   poiLights(L, E); // 06d
+  outLights(L, E); // 06e
   const ro = w.roost; if (ro && !ro.dead) { const pu = 0.75 + 0.25 * Math.sin(t * 2.6 + ro.ph); L(ro.x, ro.y - 40, 190, '255,120,70', 0.5 * pu); E(ro.x + 4, ro.y - 92, 18, '255,150,90', pu); E(ro.x - 6, ro.y - 52, 9, '255,130,70', 0.6 * pu); }
 }
 

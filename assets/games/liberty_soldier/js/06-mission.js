@@ -337,7 +337,7 @@ function endMission() {
   } else G.medal = '';
   { // veteran XP: a win pays most, but a loss still counts; harder difficulty pays more
     const before = vetRank();
-    G.xpGain = Math.round(((win ? 150 : 40) + G.kills * 1.5 + (win && G.medal === 'gold' ? 50 : 0)) * (1 + 0.25 * G.diffIdx));
+    G.xpGain = Math.round(((win ? 150 : 40) + G.kills * 1.5 + (win && G.medal === 'gold' ? 50 : 0) + outXp()) * (1 + 0.25 * G.diffIdx));
     SAVE.xp += G.xpGain; G.rankUp = vetRank() > before ? vetRank() : 0;
   }
   G.dayScore = null;
