@@ -69,11 +69,12 @@ function strikeShape(c) {
     case 'mines': return { r: 150 };
     case 'battery': return { r: SALVO_SPREAD + SALVO_R * k }; // Battery Salvo (06d)
   }
-  return c.pod === 'shield' ? { r: 115 } : null;
+  return c.pod === 'shield' ? { r: 115 } : arsShape(c); // round-6 strikes (05d-arsenal)
 }
 function inShape(sh, cx, cy, ang, px, py, pad) {
   if (!sh) return false;
   if (sh.r) return d2(px, py, cx, cy) < (sh.r + pad) ** 2;
+  if (sh.along) { const dx = px - cx, dy = py - cy, u = dx * Math.cos(ang) + dy * Math.sin(ang) - sh.fwd, v = -dx * Math.sin(ang) + dy * Math.cos(ang); return Math.abs(u) < sh.len / 2 + pad && Math.abs(v) < sh.half + pad; } // a lane along the throw, starting fwd ahead (Creeping Barrage)
   const la = ang + Math.PI / 2, dx = px - cx, dy = py - cy, u = dx * Math.cos(la) + dy * Math.sin(la), v = -dx * Math.sin(la) + dy * Math.cos(la);
   return Math.abs(u) < sh.len / 2 + pad && Math.abs(v) < sh.half + pad;
 }
@@ -212,6 +213,7 @@ function updateCallins(dt) {
   updateWalkers(dt);
   updateRovers(dt);
   updateEmplace(dt); // emplacements, walls, pings (05c)
+  updateArsenal(dt); // Kestrel missiles, Stormrod pylons, pavise, veil shells (05d)
   updateTurrets(dt);
   updateAreaEffects(dt);
 }
@@ -312,6 +314,7 @@ function triggerCallinRaw(b) {
     AU.play('mines', 0, x, y);
   } else if (c.kind === 'flare') { launchFlare(x, y); // 08b-daynight
   } else if (c.kind === 'battery') { poiSalvo(b); // 06d: the loaded gun battery fires
+  } else if (c.kind === 'lance' || c.kind === 'creep' || c.kind === 'veil') { arsTrigger(b); // 05d-arsenal
   } else if (c.kind === 'pod') {
     G.pods.push({ kind: c.pod, x, y, fall: 1.0, landed: false, used: false, life: 0 });
     AU.play('podfall', 0, x, y);
@@ -336,6 +339,8 @@ function updatePods(dt) {
           spawnWalker(pod.x, pod.y); G.pods.splice(i, 1);
         } else if (pod.kind === 'rover') {
           spawnRover(pod.x, pod.y); G.pods.splice(i, 1);
+        } else if (TOWER_DEF[pod.kind]) {
+          spawnTower(pod.kind, pod.x, pod.y); G.pods.splice(i, 1); // Stormrod pylon (05d)
         } else if (EMP_DEF[pod.kind]) {
           spawnEmplace(pod.kind, pod.x, pod.y); G.pods.splice(i, 1); // 05c
         } else if (pod.kind === 'shield') {

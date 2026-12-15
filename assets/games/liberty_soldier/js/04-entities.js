@@ -222,6 +222,7 @@ function hurtPlayer(dmg, quiet, sx, sy) {
   if (p.mech) { walkerHurt(p.mech, dmg, quiet, sx, sy); return; } // the walker takes the hit
   if (p.car) { dmg = roverHurt(p.car, dmg, quiet, sx, sy); if (dmg <= 0) return; } // the rover soaks most of it (05c-rover)
   if (p.emp && (dmg = empShield(p, dmg, quiet, sx, sy)) <= 0) return; // the gun shield takes frontal hits (05c-emplace)
+  if (p.pack && p.pack.id === 'pavise' && (dmg = pavBlock(p, dmg, quiet, sx, sy)) <= 0) return; // the pavise plate takes frontal hits (05d-arsenal)
   dmg *= armourWt().dmg; // armour weight class (the walker's own armour ignores it)
   const k = p.pack;
   if (k && k.id === 'shieldpack' && k.sh > 0) { // the shield bubble soaks damage first
@@ -387,6 +388,7 @@ function updatePlayer(dt) {
   // weapon
   const w = curWeapon(), d = w.def;
   if (d.w2) { w2Fire(p, w, d, dt, held); return; } // charge cannon, tubes, autocannon, heat beam (04e-weapons2)
+  if (d.lock) { lockFire(p, w, d, dt, held); return; } // Kestrel lock-on launcher (05d-arsenal)
   p.fireT -= dt;
   if (p.reloadT > 0) {
     p.reloadT -= dt;
