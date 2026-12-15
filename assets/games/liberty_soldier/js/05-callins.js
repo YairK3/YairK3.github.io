@@ -228,6 +228,7 @@ function crossLine(b, n, len, fn) {
 }
 /* Targeting Computer: strikes pushed by a stratagem get a wider area (and more damage at tier 3) */
 function triggerCallin(b) {
+  if (typeof outAirBlock === 'function' && outAirBlock(b)) return; // 06e: flak cover shoots the jet down
   const n0 = G.strikes.length; triggerCallinRaw(b);
   const L = moduleLvl('targeting'), k = tgtMul();
   let last = 0;

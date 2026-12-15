@@ -972,6 +972,85 @@ try {
     check(r.tithe, 'Tithe maps get points of interest too');
   }
 
+  // ===== Enemy installations (06e-outposts.js) =====
+  console.log('Enemy installations');
+  {
+    const r = await page.evaluate(() => {
+      const o = { gen: [], far: [], kinds: {} };
+      for (const fac of ['bugs', 'tithe', 'coda']) {
+        window.__faction = fac;
+        for (let L = 1; L <= 30; L++) {
+          const w = genWorld(L), w2 = genWorld(L); G.world = w;
+          if (JSON.stringify(w.outposts) !== JSON.stringify(w2.outposts) || !w.outposts.some(q => q.k === 'fort')) o.gen.push(fac + L);
+          const keys = [w.start, w.extract].concat(w.terminals, w.nests, w.pois);
+          for (const q of w.outposts) {
+            o.kinds[fac + q.k] = 1;
+            if (keys.some(k => d2(q.x, q.y, k.x, k.y) < 250 * 250) || !freeSpot(q.x, q.y, 30) || (q.k === 'aa' && d2(q.x, q.y, w.extract.x, w.extract.y) < AA_R * AA_R)) o.far.push(fac + L + q.k);
+          }
+        }
+      }
+      // the points of interest don't move when the sites are added
+      { const w = genWorld(7), pois = JSON.stringify(w.pois); w.outposts = []; o.poiSame = JSON.stringify(genWorld(7).pois) === pois; }
+      window.__faction = 'tithe'; startMission(8); G.state = 'play'; G.result = null; delete window.__faction;
+      const p = G.player, w = G.world, S = w.outposts, aa = S.find(q => q.k === 'aa'), mo = S.find(q => q.k === 'mortar'), wt = S.find(q => q.k === 'watch'), ft = S.find(q => q.k === 'fort');
+      o.have = !!(aa && mo && wt && ft);
+      p.dropT = 0; p.dead = false; p.inv = 999; p.diveT = 0; p.ragT = 0;
+      G.aliens.length = 0; buildAlienGrid();
+      o.hidden = S.every(q => !q.found);
+      const at = (x, y, t = 0.016) => { p.x = x; p.y = y; p.vx = p.vy = 0; buildAlienGrid(); updateOutposts(t, true); };
+      at(aa.x + 400, aa.y); o.found = aa.found && objPoints().some(q => q[5] === 'out');
+      // AA: a jet strike inside the ring is shot down, one outside lands
+      const C = CALLIN_BY_ID.strafe, n0 = G.strikes.length;
+      triggerCallin({ c: C, x: aa.x + 300, y: aa.y, ang: 0 }); o.blocked = G.strikes.length === n0 && G.outFlak.length > 0;
+      triggerCallin({ c: CALLIN_BY_ID.barrage || CALLIN_BY_ID.precision, x: aa.x + 300, y: aa.y, ang: 0 }); o.orbital = G.strikes.length > n0;
+      const n1 = G.strikes.length; triggerCallin({ c: C, x: aa.x + AA_R + 200, y: aa.y, ang: 0 }); o.outside = G.strikes.length > n1;
+      G.strikes.length = 0;
+      // a big blast destroys it, and the ring lifts
+      p.x = aa.x + 3000; explode(aa.x + 30, aa.y, 120, 900, true);
+      o.aaDead = aa.dead && aa.done && G.outDone === 1 && !outAAAt(aa.x, aa.y);
+      // mortar: shells only when a spotter has eyes on you, then a charge (E) takes it out
+      at(mo.x + 600, mo.y, 0.5); for (let i = 0; i < 20; i++) updateOutposts(0.5, true); o.noSpot = G.outShells.length === 0;
+      const sp = spawnAlien(alienType(), mo.x + 750, mo.y, true); if (sp) { sp.emerge = 0; sp.los = true; sp.aggro = true; }
+      G.outSpotT = 0; for (let i = 0; i < 20 && !G.outShells.length; i++) { p.x = mo.x + 600; p.y = mo.y; updateOutposts(0.5, true); }
+      o.shell = G.outShells.length > 0 && G.outShells.every(s => Math.hypot(s.tx - p.x, s.ty - p.y) < 200);
+      G.outShells.length = 0; if (sp) sp.hp = 0; G.aliens.length = 0; buildAlienGrid();
+      p.x = mo.x + OUT_DEF.mortar.solid + 20; p.y = mo.y; o.plant = outInteract(p) && G.outCharges.length === 1;
+      p.x = mo.x + 3000; for (let i = 0; i < 12; i++) updateOutposts(0.5, true);
+      o.charge = mo.dead && G.outCharges.length === 0;
+      // watch tower: its light holding you starts a drop; the console code shuts it off
+      const nb = (G.breaches || []).length, nd = (G.drops || []).length;
+      wt.sweep = 0; wt.ang = 0; p.x = wt.x + 200; p.y = wt.y; wt.losT = 0;
+      for (let i = 0; i < 40 && wt.cd <= 0; i++) { p.x = wt.x + 200; p.y = wt.y; wt.sweep = 0; updateOutposts(0.1, true); }
+      o.spotted = wt.cd > 0 && wt.lock > 0;
+      G.termPanel = null; p.x = wt.con.x; p.y = wt.con.y; o.panel = outInteract(p) && G.termPanel && G.termPanel.t === wt;
+      for (const d of wt.code) termArrow(d); updateOutposts(0.016, true);
+      o.hacked = wt.off && wt.done && !wt.dead && G.outDone === 3;
+      // fortified camp: walls stop you, the crate pays out once
+      o.guards = ft.guards.members.length >= 2 && ft.walls.length === 5;
+      const s0 = ft.walls.find(s => Math.abs(s.x1 - s.x0) > 40 || Math.abs(s.y1 - s.y0) > 40), mx = (s0.x0 + s0.x1) / 2, my = (s0.y0 + s0.y1) / 2;
+      p.jumpT = 0; p.x = mx + 2; p.y = my + 2; updateOutposts(0.016, true); o.wall = Math.hypot(p.x - mx, p.y - my) >= p.r + 6;
+      const c0 = G.carried.c; p.nades = 0; p.x = ft.x + 10; p.y = ft.y; outInteract(p);
+      o.loot = ft.open && G.carried.c > c0 && p.nades === maxNades() && G.outDone === 4;
+      o.rows = outRows()[0][1] === 4 && outXp() > 0;
+      o.brief = /Flak Array/.test(outBrief((c, i, t, tip) => t + tip));
+      G.result = null; startMission(1); G.state = 'menu';
+      return o;
+    });
+    check(r.gen.length === 0, 'every map gets enemy sites (at least a fortified camp), the same each time' + (r.gen.length ? ' ' + r.gen.slice(0, 8) : ''));
+    check(r.far.length === 0, 'sites stay on free ground clear of the start, extraction, terminals, nests and points of interest' + (r.far.length ? ' ' + r.far.slice(0, 8) : ''));
+    check(['tithe' + 'aa', 'bugs' + 'aa', 'tithe' + 'mortar', 'bugs' + 'mortar', 'tithe' + 'watch', 'coda' + 'watch', 'coda' + 'fort'].every(k => r.kinds[k]), 'each faction gets its own sites: flak and mortars for the Tithe and the Brood, watch towers for the Tithe and the Coda');
+    check(r.poiSame, 'adding the sites does not move the points of interest');
+    check(r.have && r.hidden && r.found, 'a mission-8 Tithe map has all four kinds; they start hidden and show once you get near');
+    check(r.blocked && r.orbital && r.outside, 'a jet strike inside flak cover is shot down; orbitals and strikes outside the ring land');
+    check(r.aaDead, 'explosives destroy the flak site and lift its cover');
+    check(r.noSpot && r.shell, 'the mortar only fires while an enemy sees you, and lands near you');
+    check(r.plant && r.charge, 'a demolition charge (E) destroys a site after its fuse');
+    check(r.spotted, 'a watch tower that holds you in its light calls reinforcements');
+    check(r.panel && r.hacked, 'typing the code at the tower console shuts it off');
+    check(r.guards && r.wall && r.loot, 'the fortified camp has guards and walls, and its crate pays samples and refills kit');
+    check(r.rows && r.brief, 'sites cleared count on the results and pay XP; the briefing lists them');
+  }
+
   // ===== Sector war map (10b-warmap.js) =====
   console.log('Sector war map');
   {

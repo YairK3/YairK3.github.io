@@ -173,6 +173,7 @@ function genWorld(level) {
   genObjectives(w, level); // main objective rotation and extra optionals (06b), own RNG
   genPoi(w, level); // points of interest (06d), own RNG
   if (typeof genTerrain === 'function') genTerrain(w, level); // mud/water/snow patches and cryo vents (06e), own RNG
+  genOutposts(w, level); // enemy installations (06e), own RNG
   return w;
 }
 

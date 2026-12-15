@@ -241,6 +241,7 @@ function draw(dt) {
   drawMachAir(vis); // Tithe aim lasers, rockets, dropships
   drawCodaAir(vis); // Requiem beams
   drawArsAir(vis); // Kestrel exhaust, Orbital Lance (05d)
+  drawOutAir(vis); // 06e: mortar shells, flak
 
   // arc thrower bolts: jagged, flickering lines
   if (G.arcs.length) {

@@ -1051,6 +1051,7 @@ function updateBullets(dt) {
         if ((w.evac || w.heart) && m2Bullet(b)) { dead = true; break; } // colonists (friendly fire) and the brood heart, 06c
         if (w.tower && !w.tower.dead && d2(b.x, b.y, w.tower.x, w.tower.y) < w.tower.r * w.tower.r) { damageTower(b.dmg * (b.pen >= 2 ? 1 : 0.25)); dead = true; break; }
         if (w.roost && !w.roost.dead && bulletRoost(b)) { dead = true; break; }
+        if (w.outposts && w.outposts.length && outBullet(b)) { dead = true; break; } // enemy installations, 06e
         if (b.flame) for (const nst of w.nests) if (!nst.dead) for (const h of nst.holes) if (!h.dead && d2(b.x, b.y, h.x, h.y) < h.r * h.r) damageHole(nst, h, b.dmg * 0.1, true); // bug holes only fear explosives
       } else if (EMP.list.length && empBullet(b)) { // a wall or emplacement stops enemy shots (05c)
         dead = true; break;
@@ -1142,6 +1143,7 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
   if (G.world.clutch) damageEggs(x, y, r, dmg);
   if (G.world.evac) m2Blast(x, y, r, dmg); // colonists, 06c
   if (G.world.pois) poiBlast(x, y, r, dmg); // strongbox doors, 06d
+  if (G.world.outposts) outBlast(x, y, r, dmg); // enemy installations, 06e
   walkerBlast(x, y, r, dmg);
   roverBlast(x, y, r, dmg);
   empBlast(x, y, r, dmg); // walls and emplacements (05c)
