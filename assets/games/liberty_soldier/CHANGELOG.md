@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-10 (round 6)
+- New: colossi. From mission 6, about 2 in 5 maps hide one giant as an optional target (on the briefing and the map; it wakes when you get close, and on some maps it comes for the pad during extraction). Each has a health bar under the compass while you fight it, boss music, and spills 4 samples (1 rare) when it dies, with a big shake and a chain of blasts.
+- Diapason (Brood): a huge burrowing worm. It hunts you as a moving mound; a red lane and ring show where it will burst up and arc across the ground, flinging and crushing whatever the low parts of its body hit. Sometimes it rears up out of a hole and spits bile. Hit its mouth and the joints that glow down its body with heavy weapons and explosives; small arms barely scratch it.
+- Escheat (Tithe): a slow four-legged walking factory. Its feet stomp, its chin gun fires bursts (shoot it off), and every so often an alarm and a red ring warn that its belly will open and drop a Bailiff squad. The front plate stops all but the heaviest rounds; the belly is soft while open and the hot core at the back takes extra damage.
+- Fermata (Coda): a hovering conductor that keeps the shields of every Coda near it full and fires orb fans. Its shell opens for a few seconds after each volley.
+- New Major Order: kill 2 giants (from mission 6).
+
 ## 2026-12-10
 - Weapon customisation: fit an optic, muzzle, magazine and underbarrel to your primary on the Loadout tab, with a live stat preview. Each part has a trade-off (a suppressor hides your shots but hits softer, a drum mag holds more but reloads slower, a rail light sees further at night but gets you spotted). Kills with a weapon level it up and unlock more parts.
 - New stratagem: Dustjack Rover (← ↓ ↑ ↓ →, 3 per mission). A two-seat recon buggy drops by pod; press E to drive. WASD steers and accelerates, pushing back brakes and then reverses, Shift drifts. Small bugs and Tithe runners go under the bull bar (harder the faster you go); brutes, Assessors and other heavies stop it dead and dent it. The roof gun follows the mouse and overheats after about 4 s of fire. The rover soaks most hits for you, but rocks dent it too, and when it's wrecked it throws you out and explodes.
